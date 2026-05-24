@@ -1,15 +1,11 @@
 package com.loloyta.model;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
+import jakarta.persistence.*;
 
 @Entity
 @Table(name = "locales")
@@ -29,8 +25,14 @@ public class Locales {
 
     private Boolean activo;
 
+	private Boolean tieneAreas = false;
+
     @Column(name = "fecha_creacion")
     private LocalDateTime fechaCreacion;
+
+	@OneToMany(mappedBy = "local", cascade = CascadeType.ALL, orphanRemoval = true)
+	@JsonManagedReference
+	private List<Area> areas = new ArrayList<>();
 
 	public Locales() {
 	}
@@ -89,7 +91,28 @@ public class Locales {
 	public void setAlmacen(Almacenes almacen) {
 		this.almacen = almacen;
 	}
-    
+
+	public Boolean getTieneAreas() {
+		return tieneAreas;
+	}
+
+	public void setTieneAreas(Boolean tieneAreas) {
+		this.tieneAreas = tieneAreas;
+	}
+
+	public List<Area> getAreas() {
+		return areas;
+	}
+
+	public void setAreas(List<Area> areas) {
+		this.areas = areas;
+		if (areas != null) {
+
+			for (Area area : areas) {
+				area.setLocal(this);
+			}
+		}
+	}
     
 
 }

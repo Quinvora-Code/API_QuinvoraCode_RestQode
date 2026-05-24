@@ -210,6 +210,8 @@ public class SalidaServiceImpl implements SalidaService {
         throw new RuntimeException("Tipo de destino inválido");
     }
 
+    salida.setAreasDestino(salidaActualizada.getAreasDestino());
+
     salida.setUsuario(authService.obtenerUsuarioAutenticado());
 
     return salidaRepository.save(salida);
@@ -315,6 +317,8 @@ public class SalidaServiceImpl implements SalidaService {
             mov.setUsuario(authService.obtenerUsuarioAutenticado());
             mov.setSalida(salida);
             mov.setProducto(d.getProducto());
+
+            mov.setAreasDestino(salida.getAreasDestino());
 
             movimientoRepository.save(mov);
 

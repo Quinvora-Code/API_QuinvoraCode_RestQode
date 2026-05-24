@@ -36,6 +36,8 @@ public class MovimientoDetalleDto {
     private Integer totalItems;
     private BigDecimal importeTotalCalculado;
 
+    private String areasDestino;
+
     private List<MovimientoDetalleItemDto> productos;
 
     public MovimientoDetalleDto() {
@@ -231,6 +233,14 @@ public class MovimientoDetalleDto {
 
     public void setDetallesTraspaso(List<MovimientoDetalleItemDto> detallesTraspaso) {
         this.detallesTraspaso = detallesTraspaso;
+    }
+
+    public String getAreasDestino() {
+        return areasDestino;
+    }
+
+    public void setAreasDestino(String areasDestino) {
+        this.areasDestino = areasDestino;
     }
 
     public List<MovimientoDetalleItemDto> getProductos() {

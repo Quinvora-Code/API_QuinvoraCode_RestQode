@@ -1,6 +1,7 @@
 let localesGlobal = [];
 let almacenesLocalesGlobal = [];
 let modalLocalInstance = null;
+let areasTemporalesCrud = [];
 
 
 async function initLocales() {
@@ -154,20 +155,41 @@ function editarLocal(id) {
     document.getElementById("localActivo").value = String(Boolean(local.activo));
     document.getElementById("localAlmacenId").value = local.almacen?.id ? String(local.almacen.id) : "";
 
+    // CARGAR ÁREAS SI TIENE
+    const check = document.getElementById("localTieneAreas");
+    if (check) {
+        check.checked = !!local.tieneAreas;
+        toggleSeccionAreasCrud();
+    }
+
+    if (local.areas && local.areas.length > 0) {
+        areasTemporalesCrud = local.areas.map(a => a.nombre);
+        renderListaAreasCrud();
+    }
+
     modalLocalInstance?.show();
 }
-
 async function guardarLocal() {
     if (!validarFormularioLocal()) return;
 
     const id = document.getElementById("localId").value;
+    const tieneAreas = document.getElementById("localTieneAreas")?.checked || false;
+
+    if (tieneAreas && areasTemporalesCrud.length === 0) {
+        mostrarInfoLocal("Si activas el manejo de áreas, debes registrar al menos una.");
+        return;
+    }
+
     const payload = {
         nombre: document.getElementById("localNombre").value.trim(),
         ubicacion: document.getElementById("localUbicacion").value.trim(),
         activo: document.getElementById("localActivo").value === "true",
         almacen: {
             id: Number(document.getElementById("localAlmacenId").value)
-        }
+        },
+        tieneAreas: tieneAreas,
+        // Convertimos el array de strings a objetos que JPA entienda como la entidad Area
+        areas: tieneAreas ? areasTemporalesCrud.map(nombreArea => ({ nombre: nombreArea })) : []
     };
 
     try {
@@ -255,6 +277,11 @@ function limpiarFormularioLocal() {
     document.getElementById("localUbicacion").value = "";
     document.getElementById("localActivo").value = "true";
     document.getElementById("localAlmacenId").value = "";
+
+    const check = document.getElementById("localTieneAreas");
+    if (check) check.checked = false;
+    areasTemporalesCrud = [];
+    toggleSeccionAreasCrud();
 }
 
 function setTituloModalLocal(titulo, subtitulo) {
@@ -355,4 +382,58 @@ async function leerMensajeErrorLocal(response) {
     } catch {
         return null;
     }
+}
+
+function toggleSeccionAreasCrud() {
+    const check = document.getElementById("localTieneAreas");
+    const seccion = document.getElementById("seccionAreasCrud");
+    if (check && seccion) {
+        seccion.classList.toggle("d-none", !check.checked);
+        if (!check.checked) {
+            areasTemporalesCrud = [];
+            renderListaAreasCrud();
+        }
+    }
+}
+
+function agregarAreaAListaCrud() {
+    const input = document.getElementById("inputNuevaAreaCrud");
+    const nombre = input?.value.trim();
+    if (!nombre) return;
+
+    if (areasTemporalesCrud.some(a => a.toLowerCase() === nombre.toLowerCase())) {
+        mostrarInfoLocal("Esta área ya ha sido agregada.");
+        return;
+    }
+
+    areasTemporalesCrud.push(nombre);
+    input.value = "";
+    renderListaAreasCrud();
+}
+
+function eliminarAreaDeListaCrud(index) {
+    areasTemporalesCrud.splice(index, 1);
+    renderListaAreasCrud();
+}
+
+function renderListaAreasCrud() {
+    const lista = document.getElementById("listaAreasCrud");
+    if (!lista) return;
+    lista.innerHTML = "";
+
+    if (areasTemporalesCrud.length === 0) {
+        lista.innerHTML = `<li class="list-group-item text-muted small text-center py-2">No hay áreas agregadas todavía.</li>`;
+        return;
+    }
+
+    areasTemporalesCrud.forEach((area, index) => {
+        lista.innerHTML += `
+            <li class="list-group-item d-flex justify-content-between align-items-center py-1 px-3 small">
+                <span><i class="bi bi-geo-alt text-secondary me-2"></i>${escapeHtmlLocal(area)}</span>
+                <button type="button" class="btn btn-link text-danger p-0 border-0" onclick="eliminarAreaDeListaCrud(${index})">
+                    <i class="bi bi-trash-fill"></i>
+                </button>
+            </li>
+        `;
+    });
 }

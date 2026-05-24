@@ -42,6 +42,9 @@ public class Movimiento {
 
     private LocalDateTime fecha;
 
+	@Column(name = "areas_destino")
+	private String areasDestino;
+
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "usuario_id")
     private Usuario usuario;
@@ -51,6 +54,9 @@ public class Movimiento {
 	public String getTipo() {
 		return tipo;
 	}
+
+	public String getAreasDestino() { return areasDestino; }
+	public void setAreasDestino(String areasDestino) { this.areasDestino = areasDestino; }
 
 	public void setTipo(String tipo) {
 		this.tipo = tipo;

@@ -30,6 +30,9 @@ public class Salida {
     @JoinColumn(name = "local_id")
     private Locales locales;
 
+	@Column(name = "areas_destino")
+	private String areasDestino;
+
     @ManyToOne
     @JoinColumn(name = "usuario_id")
     private Usuario usuario;
@@ -108,8 +111,9 @@ public class Salida {
 	public void setAlmacenDestino(Almacenes almacenDestino) {
 	    this.almacenDestino = almacenDestino;
 	}
-	
-	
+
+	public String getAreasDestino() { return areasDestino; }
+	public void setAreasDestino(String areasDestino) { this.areasDestino = areasDestino; }
 	
     
     

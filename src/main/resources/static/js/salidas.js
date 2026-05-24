@@ -32,14 +32,16 @@ async function initSalidas() {
         if (input) input.value = "";
     });
 
-    document.getElementById("localSalida")?.addEventListener("change", () => {
-        actualizarFlujoSalidaVisual();
-    });
 
+    document.getElementById("localSalida")?.addEventListener("change", async function() {
+        actualizarFlujoSalidaVisual();
+        await cargarAreasDelLocalSeleccionado(this.value);
+    });
     document.getElementById("almacenDestinoSalida")?.addEventListener("change", async () => {
         await cargarProductosSalidaPorAlmacen();
         actualizarFlujoSalidaVisual();
     });
+
 
     configurarBuscadorSalida();
     actualizarEstadoBotonesSalida();
@@ -272,8 +274,6 @@ function agregarLoteATablaSalida(lote) {
     }
 
     const tbody = document.querySelector("#tablaSalida tbody");
-    
-    // Validar si ese LOTE en específico ya está en la tabla
     const yaExiste = [...tbody.querySelectorAll("tr")].some(tr => String(tr.dataset.loteid) === String(lote.loteId));
     if (yaExiste) {
         mostrarInfoSalida("Este lote ya está en la lista. Puedes modificar su cantidad en la tabla principal.");
@@ -281,38 +281,50 @@ function agregarLoteATablaSalida(lote) {
     }
 
     const producto = productoSeleccionadoTemp;
+    const stockActual = Number(producto.stockActual || 0);
     const stockMinimo = Number(producto.stockMinimo || 0);
     const codigoLote = lote.codigoLote || `LT-${lote.loteId}`;
     const precio = Number(producto.precioActual || lote.costoUnitario || 0);
 
+    const fechaCompra = lote.fechaIngreso ? new Date(lote.fechaIngreso).toLocaleDateString('es-PE') : "-";
+
     const fila = document.createElement("tr");
     fila.dataset.id = producto.id;
     fila.dataset.loteid = lote.loteId;
-    fila.dataset.stockActual = lote.cantidadDisponible; // Ahora el stock es el disponible del lote
+    fila.dataset.stockActual = stockActual;
     fila.dataset.stockMinimo = stockMinimo;
+    fila.dataset.stockLote = lote.cantidadDisponible;
+
 
     fila.innerHTML = `
-        <td>${escapeHtml(producto.categoria?.nombre || "-")}</td>
-        <td>
-            ${escapeHtml(producto.nombre || "-")} 
-            <br><span class="badge bg-secondary mt-1">${codigoLote}</span>
-        </td>
-        <td>${escapeHtml(producto.unidadMedida || "-")}</td>
-        <td class="text-muted small">${lote.cantidadDisponible} max.</td>
-        <td>
-            <div class="cantidad-salida-wrap">
+        <td class="align-middle">${escapeHtml(producto.categoria?.nombre || "-")}</td>
+        
+        <td class="align-middle fw-medium">${escapeHtml(producto.nombre || "-")}</td>
+        
+        <td class="align-middle"><span class="badge bg-secondary">${codigoLote}</span></td>
+        
+        <td class="align-middle text-muted">${fechaCompra}</td>
+        
+        <td class="align-middle">${escapeHtml(producto.unidadMedida || "-")}</td>
+        
+        <td class="align-middle text-muted">${lote.cantidadDisponible} max.</td>
+        
+        <td class="align-middle">
+            <div class="cantidad-salida-wrap position-relative mx-auto" style="max-width: 120px;">
                 <div class="cantidad-alerta-container"></div>
                 <input type="number"
                        class="form-control cantidad-salida-item text-center"
                        value="${cantidadRequerida}"
-                       max="${lote.cantidadDisponible}"
                        min="0.01"
                        step="0.01">
             </div>
         </td>
-        <td class="precio-item">${precio.toFixed(2)}</td>
-        <td class="subtotal-item fw-semibold text-center">S/ 0.00</td>
-        <td>
+        
+        <td class="align-middle precio-item">${precio.toFixed(2)}</td>
+        
+        <td class="align-middle subtotal-item fw-semibold text-center">S/ 0.00</td>
+        
+        <td class="align-middle">
             <button type="button" class="btn btn-sm btn-danger" onclick="eliminarFilaSalida(this)">
                 <i class="bi bi-trash"></i>
             </button>
@@ -323,30 +335,29 @@ function agregarLoteATablaSalida(lote) {
 
     const input = fila.querySelector(".cantidad-salida-item");
 
-    input?.addEventListener("input", function() {
-        if (Number(this.value) > lote.cantidadDisponible) {
-            mostrarInfoSalida("No puedes exceder el stock disponible de este lote.");
-            this.value = lote.cantidadDisponible;
-        }
+    input?.addEventListener("input", () => {
         recalcularFilaSalida(fila);
         actualizarEstadoCantidadSalida(fila, true);
         actualizarResumenSalida();
     });
 
-    input?.addEventListener("mouseenter", () => mostrarAlertaHoverCantidadSalida(fila));
-    input?.addEventListener("mouseleave", () => ocultarAlertaCantidadSalida(fila));
+    input?.addEventListener("mouseenter", () => {
+        mostrarAlertaHoverCantidadSalida(fila);
+    });
+
+    input?.addEventListener("mouseleave", () => {
+        ocultarAlertaCantidadSalida(fila);
+    });
 
     recalcularFilaSalida(fila);
     actualizarEstadoCantidadSalida(fila, true);
     actualizarResumenSalida();
 
-    inputCantidad.value = ""; 
-    modalLotesInstance.hide(); 
+    inputCantidad.value = "";
+    modalLotesInstance.hide();
 }
 
-// -------------------------------------------------------------
-// RESTO DE FUNCIONES EXISTENTES
-// -------------------------------------------------------------
+
 
 function recalcularFilaSalida(fila) {
     const cantidadInput = fila.querySelector(".cantidad-salida-item");
@@ -422,19 +433,75 @@ async function cargarProductosSalidaPorAlmacen() {
 
 function evaluarEstadoCantidadSalida(fila) {
     const input = fila.querySelector(".cantidad-salida-item");
-    const stockActual = Number(fila.dataset.stockActual || 0); // Este ahora es el stock del lote
+    const stockActual = Number(fila.dataset.stockActual || 0);
+    const stockMinimo = Number(fila.dataset.stockMinimo || 0);
+    const stockLote = Number(fila.dataset.stockLote || 0);
     const cantidad = Number(input?.value || 0);
     const restante = stockActual - cantidad;
 
     if (!Number.isFinite(cantidad) || cantidad <= 0) {
-        return { tipo: "invalido", valido: false, restante, mensaje: "Ingresa una cantidad válida mayor a cero." };
+        return {
+            tipo: "invalido",
+            valido: false,
+            restante,
+            mensaje: "Ingresa una cantidad válida mayor a cero."
+        };
     }
 
+    // NUEVO: Validación de Lote (se aprovecha el color rojo de "negativo")
+    if (cantidad > stockLote) {
+        return {
+            tipo: "negativo",
+            valido: false,
+            restante,
+            mensaje: `No puedes sacar ${formatearNumero(cantidad)} de este lote. El físico disponible de este lote es ${formatearNumero(stockLote)}.`
+        };
+    }
+
+    // A PARTIR DE AQUÍ, TODO ES EXACTAMENTE TU CÓDIGO ORIGINAL
     if (restante < 0) {
-        return { tipo: "negativo", valido: false, restante, mensaje: `El stock disponible del lote es ${formatearNumero(stockActual)}.` };
+        return {
+            tipo: "negativo",
+            valido: false,
+            restante,
+            mensaje: `No puedes despachar ${formatearNumero(cantidad)}. El stock actual es ${formatearNumero(stockActual)}.`
+        };
     }
 
-    return { tipo: "ok", valido: true, restante, mensaje: "" };
+    if (restante < stockMinimo) {
+        const diferencia = stockMinimo - restante;
+        return {
+            tipo: "critico",
+            valido: true,
+            restante,
+            mensaje: `Atención: después del despacho quedarán ${formatearNumero(restante)} unidad(es), es decir ${formatearNumero(diferencia)} por debajo del stock mínimo (${formatearNumero(stockMinimo)}).`
+        };
+    }
+
+    if (restante === stockMinimo) {
+        return {
+            tipo: "limite",
+            valido: true,
+            restante,
+            mensaje: `Atención: después del despacho el stock quedará exactamente en el mínimo permitido (${formatearNumero(stockMinimo)}).`
+        };
+    }
+
+    if (restante === stockMinimo + 1) {
+        return {
+            tipo: "advertencia",
+            valido: true,
+            restante,
+            mensaje: `Atención: después del despacho quedará solo 1 unidad por encima del stock mínimo. Stock final: ${formatearNumero(restante)}.`
+        };
+    }
+
+    return {
+        tipo: "ok",
+        valido: true,
+        restante,
+        mensaje: ""
+    };
 }
 
 function actualizarEstadoCantidadSalida(fila, mostrarTemporal = false) {
@@ -442,20 +509,50 @@ function actualizarEstadoCantidadSalida(fila, mostrarTemporal = false) {
     if (!input) return;
 
     const estado = evaluarEstadoCantidadSalida(fila);
-    input.classList.remove("salida-input-alerta-roja", "salida-input-alerta-amarilla", "is-invalid");
+
+    input.classList.remove(
+        "salida-input-alerta-roja",
+        "salida-input-alerta-amarilla",
+        "is-invalid"
+    );
 
     if (estado.tipo === "negativo" || estado.tipo === "invalido") {
         input.classList.add("salida-input-alerta-roja", "is-invalid");
-        if (mostrarTemporal) mostrarAlertaCantidadSalida(fila, estado.mensaje, "roja", true);
+        if (mostrarTemporal) {
+            mostrarAlertaCantidadSalida(fila, estado.mensaje, "roja", true);
+        }
+        return;
+    }
+
+    if (estado.tipo === "critico") {
+        input.classList.add("salida-input-alerta-roja");
+        if (mostrarTemporal) {
+            mostrarAlertaCantidadSalida(fila, estado.mensaje, "roja", true);
+        }
+        return;
+    }
+
+    if (estado.tipo === "limite" || estado.tipo === "advertencia") {
+        input.classList.add("salida-input-alerta-amarilla");
+        if (mostrarTemporal) {
+            mostrarAlertaCantidadSalida(fila, estado.mensaje, "amarilla", true);
+        }
         return;
     }
 
     ocultarAlertaCantidadSalida(fila);
 }
 
+
+
 function mostrarAlertaHoverCantidadSalida(fila) {
     const estado = evaluarEstadoCantidadSalida(fila);
-    if (estado.tipo === "negativo" || estado.tipo === "invalido") {
+
+    if (estado.tipo === "critico") {
+        mostrarAlertaCantidadSalida(fila, estado.mensaje, "roja", false);
+    } else if (estado.tipo === "limite" || estado.tipo === "advertencia") {
+        mostrarAlertaCantidadSalida(fila, estado.mensaje, "amarilla", false);
+    } else if (estado.tipo === "negativo" || estado.tipo === "invalido") {
         mostrarAlertaCantidadSalida(fila, estado.mensaje, "roja", false);
     }
 }
@@ -500,6 +597,15 @@ function validarSalida() {
     const almacenDestinoId = document.getElementById("almacenDestinoSalida")?.value;
     const filas = document.querySelectorAll("#tablaSalida tbody tr");
 
+    const bloqueAreas = document.getElementById("bloqueAreasDestinoSalida");
+    if (tipoDestino === "LOCAL" && bloqueAreas && !bloqueAreas.classList.contains("d-none")) {
+        const areasSeleccionadas = obtenerAreasDestinoConcatenadas();
+        if (!areasSeleccionadas) {
+            mostrarInfoLocal("Este local requiere que selecciones al menos un área de destino para el despacho.");
+            return false;
+        }
+    }
+
     if (!almacenId) { mostrarInfoSalida("Selecciona un almacén."); return false; }
     if (tipoDestino === "LOCAL" && !localId) { mostrarInfoSalida("Selecciona un local destino."); return false; }
     if (tipoDestino === "ALMACEN" && !almacenDestinoId) { mostrarInfoSalida("Selecciona un almacén destino."); return false; }
@@ -539,7 +645,13 @@ async function crearSalida() {
     const tipoDestino = document.getElementById("tipoDestinoSalida")?.value || "LOCAL";
     const almacenDestinoId = document.getElementById("almacenDestinoSalida")?.value;
 
-    const payload = { almacenes: { id: Number(almacenId) }, tipoDestino };
+    const areasDestino = obtenerAreasDestinoConcatenadas();
+
+    const payload = {
+        almacenes: { id: Number(almacenId) },
+        tipoDestino,
+        areasDestino: tipoDestino === "LOCAL" ? areasDestino : null // <--- PASAMOS LAS ÁREAS AQUÍ
+    };
     if (tipoDestino === "LOCAL") payload.locales = { id: Number(localId) };
     else payload.almacenDestino = { id: Number(almacenDestinoId) };
 
@@ -593,7 +705,13 @@ async function guardarCambiosSalida() {
     const tipoDestino = document.getElementById("tipoDestinoSalida")?.value || "LOCAL";
     const almacenDestinoId = document.getElementById("almacenDestinoSalida")?.value;
 
-    const payload = { almacenes: { id: Number(almacenId) }, tipoDestino };
+    const areasDestino = obtenerAreasDestinoConcatenadas();
+
+    const payload = {
+        almacenes: { id: Number(almacenId) },
+        tipoDestino,
+        areasDestino: tipoDestino === "LOCAL" ? areasDestino : null // <--- PASAMOS LAS ÁREAS AQUÍ
+    };
     if (tipoDestino === "LOCAL") payload.locales = { id: Number(localId) };
     else payload.almacenDestino = { id: Number(almacenDestinoId) };
 
@@ -668,6 +786,9 @@ function limpiarFormularioSalida() {
     if (tipoDestinoSelect) tipoDestinoSelect.value = "LOCAL";
     const almacenDestinoSelect = document.getElementById("almacenDestinoSalida");
     if (almacenDestinoSelect) almacenDestinoSelect.value = "";
+    document.getElementById("bloqueAreasDestinoSalida")?.classList.add("d-none");
+    const gridCheckboxes = document.getElementById("checkboxesAreasDestinoContainer");
+    if (gridCheckboxes) gridCheckboxes.innerHTML = "";
 
     configurarTipoDestinoSalida();
     actualizarEstadoBotonesSalida();
@@ -773,18 +894,96 @@ async function cargarLocalAutomaticoPorAlmacenSalida() {
     const almacenId = document.getElementById("almacenSalida")?.value;
     const select = document.getElementById("localSalida");
     if (!select) return;
+
     select.innerHTML = `<option value="">Seleccione local</option>`;
+
+    // Limpiamos las áreas por si venía de otra selección previa
+    const bloqueAreas = document.getElementById("bloqueAreasDestinoSalida");
+    if (bloqueAreas) bloqueAreas.classList.add("d-none");
+
     if (!almacenId) return;
 
     try {
         const res = await fetch(`/api/locales/almacen/${almacenId}`);
         if (!res.ok) throw new Error("No se pudieron cargar los locales del almacén.");
+
         const data = await res.json();
         const localesActivos = (data || []).filter(l => l.activo !== false);
-        localesActivos.forEach(local => select.innerHTML += `<option value="${local.id}">${escapeHtml(local.nombre)}</option>`);
-        if (localesActivos.length === 1) select.value = String(localesActivos[0].id);
+
+        localesActivos.forEach(local => {
+            select.innerHTML += `<option value="${local.id}">${escapeHtml(local.nombre)}</option>`;
+        });
+
+        // Si hay un solo local, lo autoseleccionamos Y cargamos sus áreas
+        if (localesActivos.length === 1) {
+            select.value = String(localesActivos[0].id);
+
+            // NUEVO: Cargar las áreas automáticamente
+            if (typeof cargarAreasDelLocalSeleccionado === "function") {
+                await cargarAreasDelLocalSeleccionado(select.value);
+            }
+        }
     } catch (error) {
         console.error(error);
         select.innerHTML = `<option value="">No disponible</option>`;
     }
+}
+
+async function cargarAreasDelLocalSeleccionado(localId) {
+    const contenedorBloque = document.getElementById("bloqueAreasDestinoSalida");
+    const gridCheckboxes = document.getElementById("checkboxesAreasDestinoContainer");
+    const checkTodas = document.getElementById("checkTodasAreasSalida");
+
+    if (!contenedorBloque || !gridCheckboxes) return;
+
+    // Reseteamos UI inicial
+    contenedorBloque.classList.add("d-none");
+    gridCheckboxes.innerHTML = "";
+    if (checkTodas) checkTodas.checked = false;
+
+    if (!localId) return;
+
+    try {
+        const res = await fetch(`/api/locales/${localId}`);
+        if (!res.ok) return;
+        const local = await res.json();
+
+        if (local.tieneAreas && local.areas && local.areas.length > 0) {
+            local.areas.forEach(area => {
+                gridCheckboxes.innerHTML += `
+                    <div class="col-6 col-md-4 col-lg-3">
+                        <div class="form-check">
+                            <input class="form-check-input check-area-item" type="checkbox" value="${escapeHtml(area.nombre)}" id="chkArea_${area.id}" onchange="evaluarEstadoCheckTodasAreas()">
+                            <label class="form-check-label text-truncate w-100" for="chkArea_${area.id}" title="${escapeHtml(area.nombre)}">
+                                ${escapeHtml(area.nombre)}
+                            </label>
+                        </div>
+                    </div>
+                `;
+            });
+            contenedorBloque.classList.remove("d-none");
+        }
+    } catch (error) {
+        console.error("Error al traer áreas del local:", error);
+    }
+}
+
+function seleccionarTodasLasAreasSalida(masterCheckbox) {
+    const checks = document.querySelectorAll(".check-area-item");
+    checks.forEach(chk => chk.checked = masterCheckbox.checked);
+}
+
+function evaluarEstadoCheckTodasAreas() {
+    const checks = document.querySelectorAll(".check-area-item");
+    const checkTodas = document.getElementById("checkTodasAreasSalida");
+    if (!checkTodas || checks.length === 0) return;
+
+    const todosMarcados = [...checks].every(chk => chk.checked);
+    checkTodas.checked = todosMarcados;
+}
+
+function obtenerAreasDestinoConcatenadas() {
+    const checks = document.querySelectorAll(".check-area-item:checked");
+    if (checks.length === 0) return null;
+    return [...checks].map(chk => chk.value).join(", ");
 }

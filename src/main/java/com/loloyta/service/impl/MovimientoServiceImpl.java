@@ -282,6 +282,8 @@ public class MovimientoServiceImpl implements MovimientoService {
                     salida.getLocales() != null ? salida.getLocales().getNombre() : null
             );
 
+            dto.setAreasDestino(salida.getAreasDestino());
+
             List<DetalleSalida> detalles = detalleSalidaRepository.findBySalidaId(salida.getId());
 
             for (DetalleSalida d : detalles) {

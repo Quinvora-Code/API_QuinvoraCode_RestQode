@@ -280,6 +280,12 @@ function renderDocumentoRelacionado(m) {
                             <small class="text-muted d-block">Local destino</small>
                             <strong>${m.localDestinoNombre ?? "-"}</strong>
                         </div>
+                        ${m.areasDestino ? `
+                        <div class="col-md-12">
+                            <small class="text-muted d-block">Áreas destino</small>
+                            <strong>${m.areasDestino}</strong>
+                        </div>
+                        ` : ''}
                     </div>
                 </div>
             </div>

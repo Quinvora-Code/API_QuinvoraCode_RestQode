@@ -351,16 +351,26 @@ body {
 		        transform: translateY(0);
 		    }
 		}
-		.search-input-group {
-		    position: relative;
-		    display: flex;
-		    align-items: center;
-		    max-width: 420px;
-		}
 
-		.search-icon {
-		    position: absolute;
-		    left: 14px;
+        .no-print {
+            display: inline-block;
+        }
+
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            body {
+                background: white !important;
+            }
+            .page-wrap,
+            .main-card,
+            .table-card {
+                box-shadow: none !important;
+                border: none !important;
+            }
+        }
+
 		    z-index: 2;
 		    color: #6b7280;
 		    font-size: 1rem;

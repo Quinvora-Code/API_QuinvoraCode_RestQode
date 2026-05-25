@@ -449,6 +449,12 @@ async function confirmarOrden() {
         cerrarCargando();
         mostrarExito("Orden confirmada correctamente");
 
+        try {
+            await imprimirOrden(ordenId);
+        } catch (printError) {
+            console.warn("No se pudo imprimir la orden confirmada:", printError);
+        }
+
         limpiarOrdenUI();
 
     } catch (error) {
@@ -738,6 +744,16 @@ function renderizarEstadoOrden() {
     } else {
         box.innerHTML = `<span class="text-muted">Sin orden en edición.</span>`;
     }
+
+    actualizarBotonImprimirOrden();
+}
+
+function actualizarBotonImprimirOrden() {
+    const btn = document.getElementById("btnImprimirOrden");
+    if (!btn) return;
+
+    const items = obtenerProductosEnTabla();
+    btn.disabled = items.length === 0;
 }
 
 function bloquearBotones(bloquear) {

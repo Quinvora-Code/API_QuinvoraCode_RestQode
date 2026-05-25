@@ -61,12 +61,20 @@ async function cargarMovimientos() {
 			<td>${m.usuarioNombre || '-'}</td>
 
             <td>
-                <button 
-                    class="btn btn-sm btn-outline-primary"
-                    onclick="verMovimiento('${m.referencia}')"
-                >
-                    <i class="bi bi-eye"></i> Ver
-                </button>
+                <div class="d-flex justify-content-center gap-2">
+                    <button 
+                        class="btn btn-sm btn-outline-primary"
+                        onclick="verMovimiento('${m.referencia}')"
+                    >
+                        <i class="bi bi-eye"></i> Ver
+                    </button>
+                    <button 
+                        class="btn btn-sm btn-outline-secondary"
+                        onclick="imprimirMovimiento('${m.referencia}')"
+                    >
+                        <i class="bi bi-printer"></i>
+                    </button>
+                </div>
             </td>
         `;
 

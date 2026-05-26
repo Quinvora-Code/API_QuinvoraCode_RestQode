@@ -452,8 +452,8 @@
 }
 
 .topbar-brand-dot {
-    width: 28px;
-    height: 28px;
+    width: 35px;
+    height: 35px;
     border-radius: 9px;
     display: inline-flex;
     align-items: center;
@@ -775,4 +775,17 @@ topbar-nav-link[data-permiso] {
     .roles-permisos-grid {
         grid-template-columns: 1fr;
     }
+}
+
+.topbar-logo {
+    width: 45px;
+    height: 45px;
+    object-fit: contain;
+}
+
+.topbar-brand-dot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
 }

@@ -120,6 +120,138 @@ async function imprimirOrden(ordenIdParametro = null) {
     }
 }
 
+async function imprimirOrdenPorProveedor(ordenIdParametro = null) {
+    const ordenUI = obtenerOrdenPorProveedorDesdeUI();
+    if (ordenUI.productos.length === 0) {
+        mostrarInfo('Agrega productos a la orden antes de imprimir por proveedor.');
+        return;
+    }
+
+    const html = generarHtmlOrdenPorProveedorPrintable(ordenUI);
+    abrirDocumentoImprimible(html, `Orden por proveedor ${ordenUI.referencia}`);
+}
+
+function obtenerOrdenPorProveedorDesdeUI() {
+    const almacenSelect = document.getElementById('almacenSelect');
+    const almacenNombre = almacenSelect?.selectedOptions?.[0]?.textContent?.trim() || 'No seleccionado';
+    const filas = Array.from(document.querySelectorAll('#tablaProductos tbody tr'));
+
+    const productos = filas.map(fila => {
+        const nombre = fila.querySelector('td[data-id]')?.textContent?.trim() || '-';
+        const cantidad = Number(fila.querySelector('.cantidad-item')?.value || 0);
+        const precioUnitario = Number(fila.querySelector('.precio-item')?.value || 0);
+        const metodoPago = fila.querySelector('.metodo-pago-item')?.value || '-';
+        const proveedor = fila.dataset.proveedor?.trim() || 'Sin proveedor';
+        const importe = cantidad * precioUnitario;
+
+        return { productoNombre: nombre, cantidad, precioUnitario, metodoPago, proveedor, importe };
+    });
+
+    const grupos = agruparPorProveedor(productos);
+    const total = productos.reduce((sum, item) => sum + item.importe, 0);
+    const referencia = window.ordenId ? `OC-${window.ordenId}` : 'BORRADOR';
+
+    return { almacenNombre, referencia, fecha: new Date().toISOString(), estado: 'PENDIENTE', total, productos, grupos };
+}
+
+function agruparPorProveedor(productos) {
+    const ordenados = [...productos].sort((a, b) => {
+        const pa = a.proveedor || 'Sin proveedor';
+        const pb = b.proveedor || 'Sin proveedor';
+
+        if (pa === 'Sin proveedor' && pb !== 'Sin proveedor') return 1;
+        if (pa !== 'Sin proveedor' && pb === 'Sin proveedor') return -1;
+        return pa.localeCompare(pb);
+    });
+
+    const grupos = [];
+    ordenados.forEach(item => {
+        const key = item.proveedor || 'Sin proveedor';
+        let grupo = grupos.find(g => g.proveedor === key);
+        if (!grupo) {
+            grupo = { proveedor: key, items: [] };
+            grupos.push(grupo);
+        }
+        grupo.items.push(item);
+    });
+
+    return grupos;
+}
+
+function generarHtmlOrdenPorProveedorPrintable(orden) {
+    const fecha = formatearFechaHora(orden.fecha);
+    const almacenNombre = escapeHtml(orden.almacenNombre || 'No seleccionado');
+    const referencia = escapeHtml(orden.referencia || 'BORRADOR');
+    const estado = escapeHtml(orden.estado || 'PENDIENTE');
+
+    const gruposHtml = orden.grupos.map(grupo => {
+        const filas = grupo.items.map((item, index) => `
+            <tr>
+                <td class="text-center">${index + 1}</td>
+                <td>${escapeHtml(item.productoNombre)}</td>
+                <td class="text-end">${formatearNumero(item.cantidad)}</td>
+                <td class="text-end">${formatearMoneda(item.precioUnitario)}</td>
+                <td class="text-center">${escapeHtml(item.metodoPago)}</td>
+                <td class="text-end">${formatearMoneda(item.importe)}</td>
+            </tr>
+        `).join('');
+
+        return `
+            <div class="mb-4">
+                <div class="mb-2 fw-semibold">Proveedor: ${escapeHtml(grupo.proveedor)}</div>
+                <div class="table-responsive">
+                    <table class="table table-bordered">
+                        <thead>
+                            <tr>
+                                <th class="text-center">#</th>
+                                <th>Producto</th>
+                                <th class="text-end">Cantidad</th>
+                                <th class="text-end">Precio unit.</th>
+                                <th class="text-center">Método</th>
+                                <th class="text-end">Importe</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${filas}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    return `
+        <div class="print-card">
+            <div class="d-flex justify-content-between align-items-start page-title">
+                <div>
+                    <h2 class="mb-1">Orden de Compra por proveedor</h2>
+                    <div class="text-muted">Referencia ${referencia}</div>
+                </div>
+                <div class="text-end">
+                    <div class="badge-print">${estado}</div>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-4">
+                    <small class="text-muted">Fecha</small>
+                    <div>${fecha}</div>
+                </div>
+                <div class="col-4">
+                    <small class="text-muted">Almacén</small>
+                    <div>${almacenNombre}</div>
+                </div>
+                <div class="col-4">
+                    <small class="text-muted">Total estimado</small>
+                    <div>${formatearMoneda(orden.total)}</div>
+                </div>
+            </div>
+
+            ${gruposHtml}
+        </div>
+    `;
+}
+
 function obtenerOrdenDesdeUI() {
     const almacenSelect = document.getElementById('almacenSelect');
     const almacenNombre = almacenSelect?.selectedOptions?.[0]?.textContent?.trim() || 'No seleccionado';

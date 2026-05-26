@@ -255,6 +255,7 @@ function agregarProductoTabla(producto) {
     }
 
     const fila = document.createElement("tr");
+    fila.dataset.proveedor = escapeHtml(producto.proveedor?.nombre || "");
     const precioInicial = Number(producto.precioActual || 0);
 
     fila.innerHTML = `
@@ -657,6 +658,7 @@ function restaurarBorradorLocal() {
             if (!producto) return;
 
             const fila = document.createElement("tr");
+            fila.dataset.proveedor = escapeHtml(producto.proveedor?.nombre || "");
             fila.innerHTML = `
                 <td data-id="${producto.id}">${escapeHtml(producto.nombre)}</td>
                 <td>
@@ -745,15 +747,17 @@ function renderizarEstadoOrden() {
         box.innerHTML = `<span class="text-muted">Sin orden en edición.</span>`;
     }
 
-    actualizarBotonImprimirOrden();
+    actualizarBotonesImprimirOrden();
 }
 
-function actualizarBotonImprimirOrden() {
-    const btn = document.getElementById("btnImprimirOrden");
-    if (!btn) return;
-
+function actualizarBotonesImprimirOrden() {
+    const btnNormal = document.getElementById("btnImprimirOrden");
+    const btnProveedor = document.getElementById("btnImprimirOrdenProveedor");
     const items = obtenerProductosEnTabla();
-    btn.disabled = items.length === 0;
+    const disabled = items.length === 0;
+
+    if (btnNormal) btnNormal.disabled = disabled;
+    if (btnProveedor) btnProveedor.disabled = disabled;
 }
 
 function bloquearBotones(bloquear) {

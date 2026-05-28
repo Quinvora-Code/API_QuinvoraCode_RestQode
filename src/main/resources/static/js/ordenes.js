@@ -911,8 +911,7 @@ async function guardarOrdenInmediata() {
 
     if (!almacenId) return;
 
-    // Si la tabla queda vacía y no hay orden registrada en BD, no hacemos nada.
-    // Si ya hay una orden creada y quitamos todos los elementos, permitimos que continúe para limpiar la BD.
+
     if (items.length === 0 && !ordenId) return;
 
     if (guardadoEnProceso) {
@@ -922,7 +921,7 @@ async function guardarOrdenInmediata() {
 
     try {
         guardadoEnProceso = true;
-        console.log("=== INICIANDO GUARDADO AUTOMÁTICO ===");
+        console.log("INICIANDO GUARDADO AUTOMÁTICO");
 
         if (!ordenId) {
             console.log("Enviando petición para crear cabecera...");
@@ -933,13 +932,13 @@ async function guardarOrdenInmediata() {
             await actualizarCabeceraOrden();
         }
 
-        console.log("Enviando detalles al backend para sobrescribir...");
+
         await sobrescribirDetallesOrden();
-        console.log("=== GUARDADO COMPLETADO CON ÉXITO ===");
+        console.log("GUARDADO COMPLETADO CON ÉXITO");
 
         renderizarEstadoOrden();
     } catch (error) {
-        console.error("🚨 ERROR CRÍTICO EN EL GUARDADO AUTOMÁTICO:", error);
+        console.error("ERROR EN EL GUARDADO AUTOMÁTICO:", error);
     } finally {
         guardadoEnProceso = false;
     }
@@ -948,7 +947,6 @@ async function guardarOrdenInmediata() {
 async function cargarBorradorRemoto() {
     const almacenId = document.getElementById("almacenSelect")?.value;
 
-    // Limpiamos la pantalla por defecto
     ordenId = null;
     const tbody = document.querySelector("#tablaProductos tbody");
     if (tbody) tbody.innerHTML = "";
@@ -969,7 +967,7 @@ async function cargarBorradorRemoto() {
         const data = await res.json();
         console.log("Datos del borrador remoto recibidos desde el backend:", data);
 
-        // DETECTIVE CAPTURE 1: Spring Boot suele mandar 'id', el código viejo buscaba 'ordenId'
+
         const actualOrdenId = data.id || data.ordenId;
         const detalles = data.detalles || data.detalleOrdenCompra || [];
 
@@ -978,7 +976,6 @@ async function cargarBorradorRemoto() {
             console.log(`Borrador identificado con ID de Orden: #${ordenId}. Procesando detalles...`);
 
             detalles.forEach((item, index) => {
-                // DETECTIVE CAPTURE 2: En JPA suele ser 'item.producto.id', el código viejo buscaba 'item.productoId'
                 const targetProductoId = item.producto?.id || item.productoId;
 
                 const producto = productosGlobal.find(p => String(p.id) === String(targetProductoId));
@@ -991,7 +988,6 @@ async function cargarBorradorRemoto() {
                 const fila = document.createElement("tr");
                 fila.dataset.proveedor = escapeHtml(producto.proveedor?.nombre || "");
 
-                // Aseguramos valores por defecto si vienen vacíos de la BD
                 const cantidad = item.cantidad || 1;
                 const precioUnitario = item.precioUnitario || producto.precioActual || 0;
                 const metodoPago = item.metodoPago || "EFECTIVO";

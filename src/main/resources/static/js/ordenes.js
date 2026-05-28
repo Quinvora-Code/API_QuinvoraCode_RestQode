@@ -1,7 +1,7 @@
 let productosGlobal = [];
 let ordenId = null;
 
-const ORDEN_STORAGE_KEY = "loloyta_orden_borrador";
+//const ORDEN_STORAGE_KEY = "loloyta_orden_borrador";
 
 let modalAccionOrdenInstance = null;
 let modalLoadingOrdenInstance = null;
@@ -10,17 +10,20 @@ let accionPendienteOrden = null;
 async function initOrdenes() {
     await cargarAlmacenesOrden();
     configurarBuscador();
-    restaurarBorradorLocal();
+    //restaurarBorradorLocal();
     renderizarEstadoOrden();
     actualizarResumenOrden();
 
+
     document.getElementById("almacenSelect")?.addEventListener("change", async function () {
         await cargarProductosPorAlmacenOrden();
-        guardarBorradorLocal();
+        await cargarBorradorRemoto();
     });
+
 
     if (document.getElementById("almacenSelect")?.value) {
         await cargarProductosPorAlmacenOrden();
+        await cargarBorradorRemoto();
     }
     
     // Verificar si hay un producto seleccionado para ingreso rápido desde notificaciones
@@ -286,29 +289,29 @@ function agregarProductoTabla(producto) {
 
     cantidadInput.addEventListener("input", () => {
         recalcularFila(fila);
-        guardarBorradorLocal();
+        dispararAutoguardado()
         actualizarResumenOrden();
     });
 
     precioInput.addEventListener("input", () => {
         recalcularFila(fila);
-        guardarBorradorLocal();
+        dispararAutoguardado()
         actualizarResumenOrden();
     });
 
     metodoSelect.addEventListener("change", () => {
-        guardarBorradorLocal();
+        dispararAutoguardado()
     });
 
     recalcularFila(fila);
-    guardarBorradorLocal();
+    dispararAutoguardado()
     actualizarResumenOrden();
     renderizarEstadoOrden();
 }
 
 function eliminarFila(btn) {
     btn.closest("tr").remove();
-    guardarBorradorLocal();
+    dispararAutoguardado()
     actualizarResumenOrden();
     renderizarEstadoOrden();
 }
@@ -403,7 +406,7 @@ async function guardarOrden() {
         cerrarCargando();
         mostrarExito("Orden guardada correctamente");
 
-        guardarBorradorLocal();
+        //guardarBorradorLocal();
         renderizarEstadoOrden();
         actualizarResumenOrden();
 
@@ -623,7 +626,7 @@ function limpiarOrdenUI() {
     actualizarResumenOrden();
 }
 
-function guardarBorradorLocal() {
+/*function guardarBorradorLocal() {
     const almacenId = document.getElementById("almacenSelect")?.value || "";
     const productos = obtenerProductosEnTabla();
 
@@ -634,8 +637,9 @@ function guardarBorradorLocal() {
     };
 
     localStorage.setItem(ORDEN_STORAGE_KEY, JSON.stringify(payload));
-}
+}*/
 
+/*
 function restaurarBorradorLocal() {
     try {
         const data = JSON.parse(localStorage.getItem(ORDEN_STORAGE_KEY));
@@ -707,7 +711,7 @@ function restaurarBorradorLocal() {
         console.error("No se pudo restaurar el borrador:", error);
         localStorage.removeItem(ORDEN_STORAGE_KEY);
     }
-}
+}*/
 
 function actualizarResumenOrden() {
     const items = obtenerProductosEnTabla();
@@ -892,3 +896,95 @@ async function cancelarOrden() {
 }
 
 console.log("ordenes.js cargado");
+
+let timerAutoguardado = null;
+
+function dispararAutoguardado() {
+
+    clearTimeout(timerAutoguardado);
+
+    timerAutoguardado = setTimeout(() => {
+        guardarOrdenSilenciosa();
+    }, 1000);
+}
+
+async function guardarOrdenSilenciosa() {
+    const almacenId = document.getElementById("almacenSelect")?.value;
+    const items = obtenerProductosEnTabla();
+
+
+    if (!almacenId || items.length === 0) return;
+
+    try {
+        if (!ordenId) {
+            await crearCabeceraOrden();
+        } else {
+            await actualizarCabeceraOrden();
+        }
+        await sobrescribirDetallesOrden();
+        renderizarEstadoOrden();
+    } catch (error) {
+        console.warn("Fallo el autoguardado silencioso:", error);
+    }
+}
+async function cargarBorradorRemoto() {
+    const almacenId = document.getElementById("almacenSelect")?.value;
+
+    // Limpiamos la pantalla por defecto
+    ordenId = null;
+    const tbody = document.querySelector("#tablaProductos tbody");
+    if (tbody) tbody.innerHTML = "";
+    actualizarResumenOrden();
+    renderizarEstadoOrden();
+
+    if (!almacenId) return;
+
+    try {
+        const res = await fetch(`/api/ordenes-compra/borrador/almacen/${almacenId}`);
+        const data = await res.json();
+
+
+        if (data && data.ordenId) {
+            ordenId = data.ordenId;
+
+            data.detalles.forEach(item => {
+                const producto = productosGlobal.find(p => String(p.id) === String(item.productoId));
+                if (!producto) return;
+
+
+                const fila = document.createElement("tr");
+                fila.dataset.proveedor = escapeHtml(producto.proveedor?.nombre || "");
+                fila.innerHTML = `
+                    <td data-id="${producto.id}">${escapeHtml(producto.nombre)}</td>
+                    <td><input type="number" class="form-control cantidad-item" min="0.01" step="0.01" value="${item.cantidad}"></td>
+                    <td><input type="number" class="form-control precio-item" min="0" step="0.01" value="${item.precioUnitario}"></td>
+                    <td>
+                        <select class="form-select metodo-pago-item">
+                            <option value="EFECTIVO" ${item.metodoPago === "EFECTIVO" ? "selected" : ""}>EFECTIVO</option>
+                            <option value="YAPE" ${item.metodoPago === "YAPE" ? "selected" : ""}>YAPE</option>
+                        </select>
+                    </td>
+                    <td class="importe-item text-end fw-semibold">S/ 0.00</td>
+                    <td><button type="button" class="btn btn-sm btn-danger" onclick="eliminarFila(this)">X</button></td>
+                `;
+
+                tbody.appendChild(fila);
+
+
+                const cantidadInput = fila.querySelector(".cantidad-item");
+                const precioInput = fila.querySelector(".precio-item");
+                const metodoSelect = fila.querySelector(".metodo-pago-item");
+
+                cantidadInput.addEventListener("input", () => { recalcularFila(fila); actualizarResumenOrden(); dispararAutoguardado(); });
+                precioInput.addEventListener("input", () => { recalcularFila(fila); actualizarResumenOrden(); dispararAutoguardado(); });
+                metodoSelect.addEventListener("change", () => dispararAutoguardado());
+
+                recalcularFila(fila);
+            });
+            actualizarResumenOrden();
+            renderizarEstadoOrden();
+        }
+    } catch (error) {
+        console.error("Error al cargar el borrador remoto:", error);
+    }
+}

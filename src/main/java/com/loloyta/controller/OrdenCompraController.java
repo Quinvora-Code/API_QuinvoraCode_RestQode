@@ -1,8 +1,13 @@
 package com.loloyta.controller;
 
-import java.util.List;
+import java.util.*;
 
+import com.loloyta.model.DetalleOrdenCompra;
+import com.loloyta.repository.DetalleOrdenCompraRepository;
+import com.loloyta.repository.OrdenCompraRepository;
+import com.loloyta.service.AuthService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.loloyta.model.OrdenCompra;
@@ -14,6 +19,15 @@ public class OrdenCompraController {
 
     @Autowired
     private OrdenCompraService ordenCompraService;
+
+    @Autowired
+    private DetalleOrdenCompraRepository detalleRepository;
+
+    @Autowired
+    private AuthService authService;
+
+    @Autowired
+    private OrdenCompraRepository ordenCompraRepository;
 
     @GetMapping
     public List<OrdenCompra> listar() {
@@ -43,5 +57,37 @@ public class OrdenCompraController {
     @DeleteMapping("/{id}")
     public void eliminar(@PathVariable Long id) {
         ordenCompraService.eliminar(id);
+    }
+
+    @GetMapping("/borrador/almacen/{almacenId}")
+    public ResponseEntity<?> obtenerBorradorPorAlmacen(@PathVariable Long almacenId) {
+        Long usuarioId = authService.obtenerUsuarioAutenticado().getId();
+
+        Optional<OrdenCompra> ordenPendiente = ordenCompraRepository
+                .findFirstByAlmacenesIdAndUsuarioIdAndEstadoOrderByIdDesc(almacenId, usuarioId, "PENDIENTE");
+
+        if (ordenPendiente.isEmpty()) {
+            return ResponseEntity.ok(Collections.emptyMap());
+        }
+
+        OrdenCompra orden = ordenPendiente.get();
+        List<DetalleOrdenCompra> detalles = detalleRepository.findByOrdenCompraId(orden.getId());
+
+
+        Map<String, Object> respuesta = new HashMap<>();
+        respuesta.put("ordenId", orden.getId());
+
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (DetalleOrdenCompra d : detalles) {
+            Map<String, Object> item = new HashMap<>();
+            item.put("productoId", d.getProducto().getId());
+            item.put("cantidad", d.getCantidad());
+            item.put("precioUnitario", d.getPrecioUnitario());
+            item.put("metodoPago", d.getMetodoPago());
+            items.add(item);
+        }
+        respuesta.put("detalles", items);
+
+        return ResponseEntity.ok(respuesta);
     }
 }

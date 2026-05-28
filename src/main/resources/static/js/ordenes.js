@@ -287,33 +287,34 @@ function agregarProductoTabla(producto) {
     const precioInput = fila.querySelector(".precio-item");
     const metodoSelect = fila.querySelector(".metodo-pago-item");
 
-    cantidadInput.addEventListener("input", () => {
+
+    cantidadInput.addEventListener("change", () => {
         recalcularFila(fila);
-        dispararAutoguardado()
         actualizarResumenOrden();
+        guardarOrdenInmediata();
     });
 
-    precioInput.addEventListener("input", () => {
+    precioInput.addEventListener("change", () => {
         recalcularFila(fila);
-        dispararAutoguardado()
         actualizarResumenOrden();
+        guardarOrdenInmediata();
     });
 
     metodoSelect.addEventListener("change", () => {
-        dispararAutoguardado()
+        guardarOrdenInmediata();
     });
 
     recalcularFila(fila);
-    dispararAutoguardado()
     actualizarResumenOrden();
     renderizarEstadoOrden();
+    guardarOrdenInmediata();
 }
 
 function eliminarFila(btn) {
     btn.closest("tr").remove();
-    dispararAutoguardado()
     actualizarResumenOrden();
     renderizarEstadoOrden();
+    guardarOrdenInmediata();
 }
 
 function recalcularFila(fila) {
@@ -453,6 +454,8 @@ async function confirmarOrden() {
         cerrarCargando();
         mostrarExito("Orden confirmada correctamente");
 
+        await new Promise(resolve => setTimeout(resolve, 2000));
+
         try {
             await imprimirOrden(ordenId);
         } catch (printError) {
@@ -497,6 +500,9 @@ async function ejecutarConfirmacionOrden() {
         ocultarLoadingOrdenConRetardo();
         limpiarOrdenUI();
         mostrarToastOrden("Orden confirmada correctamente.", "success");
+        await new Promise(resolve => setTimeout(resolve, 1800));
+
+
     } catch (error) {
         console.error(error);
         ocultarLoadingOrden();
@@ -620,7 +626,7 @@ function limpiarOrdenUI() {
     if (resultados) resultados.innerHTML = "";
     if (almacenSelect) almacenSelect.value = "";
 
-    localStorage.removeItem(ORDEN_STORAGE_KEY);
+    //localStorage.removeItem(ORDEN_STORAGE_KEY);
 
     renderizarEstadoOrden();
     actualizarResumenOrden();
@@ -897,36 +903,48 @@ async function cancelarOrden() {
 
 console.log("ordenes.js cargado");
 
-let timerAutoguardado = null;
+let guardadoEnProceso = false;
 
-function dispararAutoguardado() {
-
-    clearTimeout(timerAutoguardado);
-
-    timerAutoguardado = setTimeout(() => {
-        guardarOrdenSilenciosa();
-    }, 1000);
-}
-
-async function guardarOrdenSilenciosa() {
+async function guardarOrdenInmediata() {
     const almacenId = document.getElementById("almacenSelect")?.value;
     const items = obtenerProductosEnTabla();
 
+    if (!almacenId) return;
 
-    if (!almacenId || items.length === 0) return;
+    // Si la tabla queda vacía y no hay orden registrada en BD, no hacemos nada.
+    // Si ya hay una orden creada y quitamos todos los elementos, permitimos que continúe para limpiar la BD.
+    if (items.length === 0 && !ordenId) return;
+
+    if (guardadoEnProceso) {
+        setTimeout(guardarOrdenInmediata, 300);
+        return;
+    }
 
     try {
+        guardadoEnProceso = true;
+        console.log("=== INICIANDO GUARDADO AUTOMÁTICO ===");
+
         if (!ordenId) {
+            console.log("Enviando petición para crear cabecera...");
             await crearCabeceraOrden();
+            console.log(`Cabecera creada exitosamente. Asignado ordenId = ${ordenId}`);
         } else {
+            console.log(`Actualizando cabecera existente para ordenId = ${ordenId}...`);
             await actualizarCabeceraOrden();
         }
+
+        console.log("Enviando detalles al backend para sobrescribir...");
         await sobrescribirDetallesOrden();
+        console.log("=== GUARDADO COMPLETADO CON ÉXITO ===");
+
         renderizarEstadoOrden();
     } catch (error) {
-        console.warn("Fallo el autoguardado silencioso:", error);
+        console.error("🚨 ERROR CRÍTICO EN EL GUARDADO AUTOMÁTICO:", error);
+    } finally {
+        guardadoEnProceso = false;
     }
 }
+
 async function cargarBorradorRemoto() {
     const almacenId = document.getElementById("almacenSelect")?.value;
 
@@ -940,28 +958,52 @@ async function cargarBorradorRemoto() {
     if (!almacenId) return;
 
     try {
+        console.log(`Solicitando borrador remoto para el almacén ID: ${almacenId}...`);
         const res = await fetch(`/api/ordenes-compra/borrador/almacen/${almacenId}`);
+
+        if (!res.ok) {
+            console.warn(`El servidor respondió con código ${res.status}. Es posible que no haya borrador aún.`);
+            return;
+        }
+
         const data = await res.json();
+        console.log("Datos del borrador remoto recibidos desde el backend:", data);
 
+        // DETECTIVE CAPTURE 1: Spring Boot suele mandar 'id', el código viejo buscaba 'ordenId'
+        const actualOrdenId = data.id || data.ordenId;
+        const detalles = data.detalles || data.detalleOrdenCompra || [];
 
-        if (data && data.ordenId) {
-            ordenId = data.ordenId;
+        if (data && actualOrdenId) {
+            ordenId = actualOrdenId;
+            console.log(`Borrador identificado con ID de Orden: #${ordenId}. Procesando detalles...`);
 
-            data.detalles.forEach(item => {
-                const producto = productosGlobal.find(p => String(p.id) === String(item.productoId));
-                if (!producto) return;
+            detalles.forEach((item, index) => {
+                // DETECTIVE CAPTURE 2: En JPA suele ser 'item.producto.id', el código viejo buscaba 'item.productoId'
+                const targetProductoId = item.producto?.id || item.productoId;
 
+                const producto = productosGlobal.find(p => String(p.id) === String(targetProductoId));
+
+                if (!producto) {
+                    console.error(`Error en ítem [${index}]: El producto con ID ${targetProductoId} no existe en la lista de productos de este almacén.`);
+                    return;
+                }
 
                 const fila = document.createElement("tr");
                 fila.dataset.proveedor = escapeHtml(producto.proveedor?.nombre || "");
+
+                // Aseguramos valores por defecto si vienen vacíos de la BD
+                const cantidad = item.cantidad || 1;
+                const precioUnitario = item.precioUnitario || producto.precioActual || 0;
+                const metodoPago = item.metodoPago || "EFECTIVO";
+
                 fila.innerHTML = `
                     <td data-id="${producto.id}">${escapeHtml(producto.nombre)}</td>
-                    <td><input type="number" class="form-control cantidad-item" min="0.01" step="0.01" value="${item.cantidad}"></td>
-                    <td><input type="number" class="form-control precio-item" min="0" step="0.01" value="${item.precioUnitario}"></td>
+                    <td><input type="number" class="form-control cantidad-item" min="0.01" step="0.01" value="${cantidad}"></td>
+                    <td><input type="number" class="form-control precio-item" min="0" step="0.01" value="${precioUnitario}"></td>
                     <td>
                         <select class="form-select metodo-pago-item">
-                            <option value="EFECTIVO" ${item.metodoPago === "EFECTIVO" ? "selected" : ""}>EFECTIVO</option>
-                            <option value="YAPE" ${item.metodoPago === "YAPE" ? "selected" : ""}>YAPE</option>
+                            <option value="EFECTIVO" ${metodoPago === "EFECTIVO" ? "selected" : ""}>EFECTIVO</option>
+                            <option value="YAPE" ${metodoPago === "YAPE" ? "selected" : ""}>YAPE</option>
                         </select>
                     </td>
                     <td class="importe-item text-end fw-semibold">S/ 0.00</td>
@@ -970,21 +1012,24 @@ async function cargarBorradorRemoto() {
 
                 tbody.appendChild(fila);
 
-
                 const cantidadInput = fila.querySelector(".cantidad-item");
                 const precioInput = fila.querySelector(".precio-item");
                 const metodoSelect = fila.querySelector(".metodo-pago-item");
 
-                cantidadInput.addEventListener("input", () => { recalcularFila(fila); actualizarResumenOrden(); dispararAutoguardado(); });
-                precioInput.addEventListener("input", () => { recalcularFila(fila); actualizarResumenOrden(); dispararAutoguardado(); });
-                metodoSelect.addEventListener("change", () => dispararAutoguardado());
+                cantidadInput.addEventListener("change", () => { recalcularFila(fila); actualizarResumenOrden(); guardarOrdenInmediata(); });
+                precioInput.addEventListener("change", () => { recalcularFila(fila); actualizarResumenOrden(); guardarOrdenInmediata(); });
+                metodoSelect.addEventListener("change", () => guardarOrdenInmediata());
 
                 recalcularFila(fila);
             });
+
             actualizarResumenOrden();
             renderizarEstadoOrden();
+            console.log("¡Tabla de productos restaurada con éxito desde el backend!");
+        } else {
+            console.log("El backend respondió, pero no se encontró ninguna estructura de orden pendiente válida.");
         }
     } catch (error) {
-        console.error("Error al cargar el borrador remoto:", error);
+        console.error("Error crítico al procesar el borrador remoto:", error);
     }
 }

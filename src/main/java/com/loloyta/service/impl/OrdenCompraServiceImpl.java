@@ -80,7 +80,7 @@ public class OrdenCompraServiceImpl implements OrdenCompraService {
         }
 
         orden.setAlmacenes(ordenActualizada.getAlmacenes());
-        orden.setUsuario(ordenActualizada.getUsuario());
+        //orden.setUsuario(ordenActualizada.getUsuario());
 
         return ordenCompraRepository.save(orden);
     }

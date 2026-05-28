@@ -448,7 +448,7 @@ async function initDashboardHome() {
 		    fetch("/api/movimientos"),
 		    fetch("/api/almacenes"),
 		    fetch("/api/locales"),
-		    fetch("/api/ordenes"),
+		    fetch("/api/ordenes-compra/"),
 		    fetch("/api/salidas"),
 		    fetch("/api/mermas/resumen-dashboard")
 		]);

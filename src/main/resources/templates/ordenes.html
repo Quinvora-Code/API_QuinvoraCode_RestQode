@@ -62,25 +62,23 @@
     </div>
 </div>
 
-<div class="d-flex flex-wrap gap-2">
-
-
-    <button id="btnConfirmarOrden" onclick="confirmarOrden()" class="btn btn-primary btn-icon">
+<div class="floating-actions-bar">
+    <button id="btnConfirmarOrden" onclick="confirmarOrden()" class="btn btn-success btn-icon shadow-sm">
         <i class="bi bi-check2-circle me-2"></i>
         <span>Confirmar Orden</span>
     </button>
 
-    <button id="btnImprimirOrden" onclick="imprimirOrden(ordenId)" class="btn btn-outline-primary btn-icon" disabled>
+    <button id="btnImprimirOrden" onclick="imprimirOrden(ordenId)" class="btn btn-outline-primary btn-icon shadow-sm" disabled>
         <i class="bi bi-printer me-2"></i>
         <span>Imprimir</span>
     </button>
 
-    <button id="btnImprimirOrdenProveedor" onclick="imprimirOrdenPorProveedor(ordenId)" class="btn btn-outline-secondary btn-icon" disabled>
+    <button id="btnImprimirOrdenProveedor" onclick="imprimirOrdenPorProveedor(ordenId)" class="btn btn-outline-secondary btn-icon shadow-sm" disabled>
         <i class="bi bi-printer me-2"></i>
         <span>Imprimir por proveedor</span>
     </button>
 
-    <button id="btnCancelarOrden" onclick="cancelarOrden()" class="btn btn-outline-secondary btn-icon">
+    <button id="btnCancelarOrden" onclick="cancelarOrden()" class="btn btn-outline-secondary btn-icon shadow-sm">
         <i class="bi bi-x-circle me-2"></i>
         <span>Cancelar</span>
     </button>

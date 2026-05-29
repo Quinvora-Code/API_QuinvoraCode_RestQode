@@ -916,7 +916,7 @@ async function cargarNotificacionesPanel() {
 
         if (!stocks || stocks.length === 0) {
             panel.innerHTML = `
-                <div style="text-align:center; padding: 12px; color:#6b7280;">
+                <div style="text-align:center; padding: 12px; color:#6b7280; font-size: 13px;">
                     Sin notificaciones
                 </div>
             `;
@@ -924,7 +924,6 @@ async function cargarNotificacionesPanel() {
         }
 
         let html = "";
-
         stocks.forEach(stock => {
             const producto = stock.producto || {};
             const almacen = stock.almacenes || {};
@@ -957,9 +956,9 @@ async function cargarNotificacionesPanel() {
         document.querySelectorAll(".notif-item").forEach(item => {
             item.addEventListener("click", () => {
                 const id = item.getAttribute("data-id");
-
                 sessionStorage.setItem("productoParaIngreso", id);
-                document.getElementById("panelNotificaciones").style.display = "none";
+
+                panel.classList.remove("show");
 
                 cargar({ preventDefault() {} }, "/ordenes");
             });
@@ -970,13 +969,26 @@ async function cargarNotificacionesPanel() {
     }
 }
 
-function toggleNotificaciones() {
+function toggleNotificaciones(event) {
+    if (event) event.stopPropagation();
+
     const panel = document.getElementById("panelNotificaciones");
 
-    if (panel.style.display === "none" || panel.style.display === "") {
-        cargarNotificacionesPanel(); 
-        panel.style.display = "block";
+    if (!panel.classList.contains("show")) {
+        cargarNotificacionesPanel();
+        panel.classList.add("show");
     } else {
-        panel.style.display = "none";
+        panel.classList.remove("show");
     }
 }
+
+document.addEventListener("click", function (event) {
+    const panel = document.getElementById("panelNotificaciones");
+    const botonNotif = document.querySelector(".topbar-icon-btn[title='Notificaciones']");
+
+    if (panel && panel.classList.contains("show")) {
+        if (!panel.contains(event.target) && !botonNotif.contains(event.target)) {
+            panel.classList.remove("show");
+        }
+    }
+});

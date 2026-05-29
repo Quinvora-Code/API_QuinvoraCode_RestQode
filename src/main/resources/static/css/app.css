@@ -12,18 +12,42 @@
 
 /* Badge de notificación en la campanita */
 .notification-badge {
-    position: absolute;
-    top: -5px;
-    right: -5px;
-    background: #dc2626;
-    color: white;
-    font-size: 0.7rem;
-    font-weight: bold;
-    padding: 2px 6px;
-    border-radius: 10px;
-    min-width: 18px;
-    text-align: center;
-    border: 2px solid white;
+	position: absolute;
+	top: -5px;
+	right: -5px;
+	background: #dc2626;
+	color: white;
+	font-size: 0.7rem;
+	font-weight: bold;
+	padding: 2px 6px;
+	border-radius: 10px;
+	min-width: 18px;
+	text-align: center;
+	border: 2px solid white;
+}
+
+.panel-notificaciones-moderno {
+	position: absolute;
+	top: 45px;
+	right: 0;
+	width: 320px;
+	max-height: 400px;
+	overflow-y: auto;
+	background: white;
+	border-radius: 12px;
+	box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+	z-index: 9999;
+	padding: 8px;
+	opacity: 0;
+	visibility: hidden;
+	transform: translateY(-10px);
+	transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s;
+}
+
+.panel-notificaciones-moderno.show {
+	opacity: 1;
+	visibility: visible;
+	transform: translateY(0);
 }
 
 .topbar-icon-btn {
@@ -375,7 +399,7 @@ body {
 		    color: #6b7280;
 		    font-size: 1rem;
 		    pointer-events: none;
-		}
+}
 
 		.search-input-pro {
 		    padding-left: 42px !important;

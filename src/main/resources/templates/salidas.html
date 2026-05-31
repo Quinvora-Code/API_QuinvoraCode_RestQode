@@ -140,21 +140,21 @@
     </div>
 </div>
 
-<div class="d-flex flex-wrap gap-2">
-    <button id="btnGuardarSalida" onclick="guardarOSobrescribirSalida()" class="btn btn-success btn-icon">
+<div class="floating-actions-bar">
+    <button id="btnGuardarSalida" onclick="guardarOSobrescribirSalida()" class="btn btn-success btn-icon shadow-sm">
         <i class="bi bi-save me-2"></i>
         <span id="textoBtnGuardarSalida">Guardar Salida</span>
     </button>
 
-    <button id="btnConfirmarSalida" onclick="confirmarSalida()" class="btn btn-danger btn-icon" disabled>
+    <button id="btnConfirmarSalida" onclick="confirmarSalida()" class="btn btn-danger btn-icon shadow-sm" disabled>
         <i class="bi bi-check2-circle me-2"></i>
         <span>Confirmar Salida</span>
     </button>
 
-	<button id="btnCancelarSalida" onclick="cancelarSalida()" class="btn btn-outline-secondary btn-icon" disabled>
-	    <i class="bi bi-x-circle me-2"></i>
-	    <span>Cancelar</span>
-	</button>
+    <button id="btnCancelarSalida" onclick="cancelarSalida()" class="btn btn-outline-secondary btn-icon shadow-sm" disabled>
+        <i class="bi bi-x-circle me-2"></i>
+        <span>Cancelar</span>
+    </button>
 </div>
 
 <div class="modal fade" id="modalSeleccionLote" tabindex="-1" aria-hidden="true">

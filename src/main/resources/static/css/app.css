@@ -35,7 +35,7 @@
 	max-height: 400px;
 	overflow-y: auto;
 	background: white;
-	border-radius: 12px;
+	border-radius: 20px;
 	box-shadow: 0 10px 25px rgba(0,0,0,0.2);
 	z-index: 9999;
 	padding: 8px;
@@ -1386,6 +1386,7 @@ body {
 		.almacen-info-lista .bg-light {
 		    background-color: #faf7f4 !important;
 		    border: 1px solid #f1e5dc;
+			margin-bottom: 7px;
 		}
 
 		.almacen-empty-state {

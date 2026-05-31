@@ -1661,39 +1661,92 @@ body {
 		}
 
 
+
 .floating-actions-bar {
-	position: sticky;
+	position: fixed !important;
 	bottom: 24px;
-	z-index: 1020;
+	left: 0;
+	right: 0;
+	z-index: 1050;
 
 	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
 	align-items: center;
-	gap: 12px;
+	padding: 0 30px;
 
-	padding: 10px 0;
-	margin-top: 24px;
-
-
-	background: transparent;
+	background: transparent !important;
 	border: none;
 	box-shadow: none;
-
-
 	pointer-events: none;
 }
 
 
-.floating-actions-bar .btn {
+.floating-actions-bar .btn,
+.floating-actions-bar .resumen-total-card-pro {
 	pointer-events: auto;
-	box-shadow: 0 6px 16px rgba(47, 36, 31, 0.15) !important;
 }
 
+
+#btnImprimirOrden,
+#btnImprimirOrdenProveedor,
+#btnCancelarOrden,
+#btnCancelarSalida {
+	background-color: #ffffff !important;
+	--bs-btn-bg: #ffffff !important;
+}
+
+#btnImprimirOrden:hover,
+#btnImprimirOrdenProveedor:hover,
+#btnCancelarOrden:hover,
+#btnCancelarSalida:hover {
+	background-color: #ffffff !important;
+}
+
+#btnImprimirOrden:disabled,
+#btnImprimirOrdenProveedor:disabled,
+#btnCancelarOrden:disabled,
+#btnCancelarSalida:disabled {
+	background-color: #ffffff !important;
+	opacity: 0.65;
+}
+
+
+.page-wrap {
+	padding-bottom: 120px !important;
+}
 
 @media (max-width: 768px) {
 	.floating-actions-bar {
 		bottom: 16px;
-		margin-top: 16px;
+		padding: 0 16px;
 	}
+	.page-wrap {
+		padding-bottom: 140px !important;
+	}
+}
+
+
+#btnImprimirOrden,
+#btnImprimirOrdenProveedor,
+#btnCancelarOrden,
+#btnCancelarSalida,
+#btnCancelarMerma {
+	background-color: #ffffff !important;
+	--bs-btn-bg: #ffffff !important;
+}
+
+#btnImprimirOrden:hover,
+#btnImprimirOrdenProveedor:hover,
+#btnCancelarOrden:hover,
+#btnCancelarSalida:hover,
+#btnCancelarMerma:hover {
+	background-color: #ffffff !important;
+}
+
+#btnImprimirOrden:disabled,
+#btnImprimirOrdenProveedor:disabled,
+#btnCancelarOrden:disabled,
+#btnCancelarSalida:disabled,
+#btnCancelarMerma:disabled {
+	background-color: #ffffff !important;
+	opacity: 0.65;
 }

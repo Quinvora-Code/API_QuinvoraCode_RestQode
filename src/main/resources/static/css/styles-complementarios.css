@@ -8,7 +8,9 @@
 
 .form-select{
     border-radius: 20px !important;
-
+}
+.form-control{
+    border-radius: 20px !important;
 }
 
 #fechaMerma{
@@ -74,4 +76,8 @@
     transform: translateY(-8px) !important;
     box-shadow: 0 -10px 25px rgba(47, 36, 31, 0.06),
     0 22px 40px rgba(47, 36, 31, 0.12) !important;
+}
+
+.modal-content{
+    border-radius: 20px !important;
 }

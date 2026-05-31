@@ -125,38 +125,38 @@
             </table>
         </div>
     </div>
-</div>
+</div> 
 
-<div class="floating-actions-bar w-100 d-flex align-items-center justify-content-end" style="min-height: 65px;">
-
-    <div class="position-absolute top-50 start-50 translate-middle d-flex flex-wrap justify-content-center gap-2" style="width: max-content;">
-        <button id="btnGuardarSalida" onclick="guardarOSobrescribirSalida()" class="btn btn-success btn-icon shadow-sm">
-            <i class="bi bi-save me-2"></i>
-            <span id="textoBtnGuardarSalida">Guardar Salida</span>
-        </button>
-
-        <button id="btnConfirmarSalida" onclick="confirmarSalida()" class="btn btn-danger btn-icon shadow-sm" disabled>
-            <i class="bi bi-check2-circle me-2"></i>
-            <span>Confirmar Salida</span>
-        </button>
-
-        <button id="btnCancelarSalida" onclick="cancelarSalida()" class="btn btn-outline-secondary btn-icon shadow-sm" disabled>
-            <i class="bi bi-x-circle me-2"></i>
-            <span>Cancelar</span>
-        </button>
-    </div>
-
-    <div class="resumen-total-card-pro shadow-lg" style="pointer-events: auto; margin-bottom: 0;">
+<div class="d-flex justify-content-end mt-3">
+    <div class="resumen-total-card-pro">
         <div class="resumen-total-header">
             <i class="bi bi-cash-stack"></i>
             <span>Monto total</span>
         </div>
+
         <div id="montoTotalSalida" class="resumen-total-value-pro">
             S/ 0.00
         </div>
     </div>
-
 </div>
+
+<div class="d-flex flex-wrap gap-2">
+    <button id="btnGuardarSalida" onclick="guardarOSobrescribirSalida()" class="btn btn-success btn-icon">
+        <i class="bi bi-save me-2"></i>
+        <span id="textoBtnGuardarSalida">Guardar Salida</span>
+    </button>
+
+    <button id="btnConfirmarSalida" onclick="confirmarSalida()" class="btn btn-danger btn-icon" disabled>
+        <i class="bi bi-check2-circle me-2"></i>
+        <span>Confirmar Salida</span>
+    </button>
+
+	<button id="btnCancelarSalida" onclick="cancelarSalida()" class="btn btn-outline-secondary btn-icon" disabled>
+	    <i class="bi bi-x-circle me-2"></i>
+	    <span>Cancelar</span>
+	</button>
+</div>
+
 <div class="modal fade" id="modalSeleccionLote" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">

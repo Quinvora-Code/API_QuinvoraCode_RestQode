@@ -25,7 +25,7 @@ async function initOrdenes() {
         await cargarProductosPorAlmacenOrden();
         await cargarBorradorRemoto();
     }
-    
+
     // Verificar si hay un producto seleccionado para ingreso rápido desde notificaciones
     const productoIdParaIngreso = sessionStorage.getItem("productoParaIngreso");
     if (productoIdParaIngreso) {
@@ -903,7 +903,7 @@ async function cancelarOrden() {
 
 console.log("ordenes.js cargado");
 
-let guardadoEnProceso = false;
+let guardadoEnProcesoOrden = false;
 
 async function guardarOrdenInmediata() {
     const almacenId = document.getElementById("almacenSelect")?.value;
@@ -914,13 +914,13 @@ async function guardarOrdenInmediata() {
 
     if (items.length === 0 && !ordenId) return;
 
-    if (guardadoEnProceso) {
+    if (guardadoEnProcesoOrden) {
         setTimeout(guardarOrdenInmediata, 300);
         return;
     }
 
     try {
-        guardadoEnProceso = true;
+        guardadoEnProcesoOrden = true;
         console.log("INICIANDO GUARDADO AUTOMÁTICO");
 
         if (!ordenId) {
@@ -940,7 +940,7 @@ async function guardarOrdenInmediata() {
     } catch (error) {
         console.error("ERROR EN EL GUARDADO AUTOMÁTICO:", error);
     } finally {
-        guardadoEnProceso = false;
+        guardadoEnProcesoOrden = false;
     }
 }
 

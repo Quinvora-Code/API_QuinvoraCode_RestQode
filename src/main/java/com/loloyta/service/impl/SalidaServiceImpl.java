@@ -144,78 +144,73 @@ public class SalidaServiceImpl implements SalidaService {
     @Override
     public Salida actualizar(Long id, Salida salidaActualizada) {
 
-    Salida salida = salidaRepository.findById(id)
-            .orElseThrow(() -> new RuntimeException("Salida no encontrada"));
+        Salida salida = salidaRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Salida no encontrada"));
 
-    if (salidaActualizada.getAlmacenes() == null || salidaActualizada.getAlmacenes().getId() == null) {
-        throw new RuntimeException("Debe seleccionar un almacén");
-    }
 
-    accesoAlmacenService.validarAccesoAlmacen(salidaActualizada.getAlmacenes().getId());
-
-    var almacen = almacenesRepository.findById(salidaActualizada.getAlmacenes().getId())
-            .orElseThrow(() -> new RuntimeException("Almacén no encontrado"));
-
-    if (salidaActualizada.getTipoDestino() == null || salidaActualizada.getTipoDestino().isBlank()) {
-        throw new RuntimeException("Debe indicar el tipo de destino");
-    }
-
-    if ("LOCAL".equalsIgnoreCase(salidaActualizada.getTipoDestino())) {
-
-        if (salidaActualizada.getLocales() == null || salidaActualizada.getLocales().getId() == null) {
-            throw new RuntimeException("Debe seleccionar un local destino");
+        if (salidaActualizada.getAlmacenes() == null || salidaActualizada.getAlmacenes().getId() == null) {
+            throw new RuntimeException("Debe seleccionar un almacén");
         }
 
-        var local = localesRepository.findById(salidaActualizada.getLocales().getId())
-                .orElseThrow(() -> new RuntimeException("Local no encontrado"));
-
-        if (local.getAlmacen() == null || local.getAlmacen().getId() == null) {
-            throw new RuntimeException("El local seleccionado no tiene un almacén asociado");
-        }
-
-        if (!local.getAlmacen().getId().equals(almacen.getId())) {
-            throw new RuntimeException("La salida al local solo puede realizarse al local que pertenece a ese almacén");
-        }
+        accesoAlmacenService.validarAccesoAlmacen(salidaActualizada.getAlmacenes().getId());
+        var almacen = almacenesRepository.findById(salidaActualizada.getAlmacenes().getId())
+                .orElseThrow(() -> new RuntimeException("Almacén no encontrado"));
 
         salida.setAlmacenes(almacen);
-        salida.setLocales(local);
-        salida.setAlmacenDestino(null);
-        salida.setTipoDestino("LOCAL");
-    }
 
-    else if ("ALMACEN".equalsIgnoreCase(salidaActualizada.getTipoDestino())) {
 
-        if (!accesoAlmacenService.puedeSalidaEntreAlmacenes()) {
-            throw new RuntimeException("No tiene permiso para realizar salidas a otro almacén");
+        if (salidaActualizada.getTipoDestino() != null && !salidaActualizada.getTipoDestino().isBlank()) {
+            salida.setTipoDestino(salidaActualizada.getTipoDestino());
+
+            if ("LOCAL".equalsIgnoreCase(salidaActualizada.getTipoDestino())) {
+                salida.setAlmacenDestino(null);
+
+                
+                if (salidaActualizada.getLocales() != null && salidaActualizada.getLocales().getId() != null) {
+                    var local = localesRepository.findById(salidaActualizada.getLocales().getId())
+                            .orElseThrow(() -> new RuntimeException("Local no encontrado"));
+
+                    if (local.getAlmacen() == null || local.getAlmacen().getId() == null) {
+                        throw new RuntimeException("El local seleccionado no tiene un almacén asociado");
+                    }
+
+                    if (!local.getAlmacen().getId().equals(almacen.getId())) {
+                        throw new RuntimeException("La salida al local solo puede realizarse al local que pertenece a ese almacén");
+                    }
+                    salida.setLocales(local);
+                } else {
+                    salida.setLocales(null);
+                }
+            }
+            else if ("ALMACEN".equalsIgnoreCase(salidaActualizada.getTipoDestino())) {
+                salida.setLocales(null);
+
+                if (!accesoAlmacenService.puedeSalidaEntreAlmacenes()) {
+                    throw new RuntimeException("No tiene permiso para realizar salidas a otro almacén");
+                }
+
+
+                if (salidaActualizada.getAlmacenDestino() != null && salidaActualizada.getAlmacenDestino().getId() != null) {
+                    var almacenDestino = almacenesRepository.findById(salidaActualizada.getAlmacenDestino().getId())
+                            .orElseThrow(() -> new RuntimeException("Almacén destino no encontrado"));
+
+                    if (almacenDestino.getId().equals(almacen.getId())) {
+                        throw new RuntimeException("El almacén destino debe ser distinto al almacén origen");
+                    }
+                    salida.setAlmacenDestino(almacenDestino);
+                } else {
+                    salida.setAlmacenDestino(null);
+                }
+            }
         }
 
-        if (salidaActualizada.getAlmacenDestino() == null || salidaActualizada.getAlmacenDestino().getId() == null) {
-            throw new RuntimeException("Debe seleccionar un almacén destino");
-        }
 
-        var almacenDestino = almacenesRepository.findById(salidaActualizada.getAlmacenDestino().getId())
-                .orElseThrow(() -> new RuntimeException("Almacén destino no encontrado"));
+        salida.setAreasDestino(salidaActualizada.getAreasDestino());
 
-        if (almacenDestino.getId().equals(almacen.getId())) {
-            throw new RuntimeException("El almacén destino debe ser distinto al almacén origen");
-        }
 
-        salida.setAlmacenes(almacen);
-        salida.setAlmacenDestino(almacenDestino);
-        salida.setLocales(null);
-        salida.setTipoDestino("ALMACEN");
+
+        return salidaRepository.save(salida);
     }
-
-    else {
-        throw new RuntimeException("Tipo de destino inválido");
-    }
-
-    salida.setAreasDestino(salidaActualizada.getAreasDestino());
-
-    salida.setUsuario(authService.obtenerUsuarioAutenticado());
-
-    return salidaRepository.save(salida);
-}
 
     @Override
     public void eliminar(Long id) {

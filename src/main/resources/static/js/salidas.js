@@ -11,7 +11,7 @@ async function initSalidas() {
 
     await configurarTipoDestinoSalida();
     
-    // Inicializar Modal de Lotes
+
     const modalEl = document.getElementById('modalSeleccionLote');
     if (modalEl) {
         modalLotesInstance = new bootstrap.Modal(modalEl);
@@ -21,6 +21,7 @@ async function initSalidas() {
         await cargarLocalAutomaticoPorAlmacenSalida();
         await cargarAlmacenesDestinoSalida();
         await cargarProductosSalidaPorAlmacen();
+        await cargarBorradorRemotoSalida();
 
         actualizarFlujoSalidaVisual();
         actualizarResumenSalida();
@@ -36,10 +37,12 @@ async function initSalidas() {
     document.getElementById("localSalida")?.addEventListener("change", async function() {
         actualizarFlujoSalidaVisual();
         await cargarAreasDelLocalSeleccionado(this.value);
+        guardarSalidaInmediata();
     });
     document.getElementById("almacenDestinoSalida")?.addEventListener("change", async () => {
         await cargarProductosSalidaPorAlmacen();
         actualizarFlujoSalidaVisual();
+        guardarSalidaInmediata();
     });
 
 
@@ -64,30 +67,22 @@ function configurarTipoDestinoSalida() {
 
     const actualizarVista = async () => {
         const tipo = selectTipo.value;
-
         if (tipo === "ALMACEN") {
             bloqueLocal.classList.add("d-none");
             bloqueAlmacen.classList.remove("d-none");
-
-            if (localSelect) {
-                localSelect.value = "";
-            }
-
+            if (localSelect) localSelect.value = "";
             await cargarAlmacenesDestinoSalida();
         } else {
             bloqueLocal.classList.remove("d-none");
             bloqueAlmacen.classList.add("d-none");
-
-            if (almacenDestinoSelect) {
-                almacenDestinoSelect.value = "";
-            }
+            if (almacenDestinoSelect) almacenDestinoSelect.value = "";
         }
-
         await cargarProductosSalidaPorAlmacen();
         actualizarFlujoSalidaVisual();
+        guardarSalidaInmediata();
     };
 
-    selectTipo.onchange = actualizarVista;
+    selectTipo.addEventListener("change", actualizarVista);
     actualizarVista();
 }
 
@@ -588,6 +583,7 @@ function ocultarAlertaCantidadSalida(fila) {
 function eliminarFilaSalida(btn) {
     btn.closest("tr").remove();
     actualizarResumenSalida();
+    guardarSalidaInmediata();
 }
 
 function validarSalida() {
@@ -624,125 +620,138 @@ function validarSalida() {
     return true;
 }
 
-async function guardarOSobrescribirSalida() {
-    if (!validarSalida()) return;
+let guardadoEnProcesoSalida = false;
+
+async function guardarSalidaInmediata() {
+    const almacenId = document.getElementById("almacenSalida")?.value;
+    const filas = document.querySelectorAll("#tablaSalida tbody tr");
+
+    if (!almacenId) return;
+    if (filas.length === 0 && !salidaId) return;
+
+    if (guardadoEnProcesoSalida) {
+        setTimeout(guardarSalidaInmediata, 300);
+        return;
+    }
+
     try {
-        mostrarCargandoSalida(salidaId ? "Guardando cambios..." : "Guardando salida...");
-        if (!salidaId) await crearSalida();
-        else await guardarCambiosSalida();
-        cerrarCargandoSalida();
-        mostrarExitoSalida(salidaId ? "Cambios guardados correctamente." : "Salida guardada correctamente.");
+        guardadoEnProcesoSalida = true;
+        console.log("=== INICIANDO GUARDADO AUTOMÁTICO DE SALIDA ===");
+
+        if (!salidaId) {
+            await crearCabeceraSalidaSilenciosa();
+        } else {
+            await actualizarCabeceraSalidaSilenciosa();
+        }
+
+        await sobrescribirDetallesSalida();
+        console.log("=== GUARDADO COMPLETADO CON ÉXITO ===");
+
+        actualizarEstadoBotonesSalida();
     } catch (error) {
-        console.error(error);
-        cerrarCargandoSalida();
-        mostrarErrorSalida(error.message || "No se pudo guardar la salida.");
+        console.error("🚨 ERROR CRÍTICO EN EL GUARDADO AUTOMÁTICO:", error);
+    } finally {
+        guardadoEnProcesoSalida = false;
     }
 }
 
-async function crearSalida() {
+async function crearCabeceraSalidaSilenciosa() {
     const almacenId = document.getElementById("almacenSalida")?.value;
     const localId = document.getElementById("localSalida")?.value;
     const tipoDestino = document.getElementById("tipoDestinoSalida")?.value || "LOCAL";
     const almacenDestinoId = document.getElementById("almacenDestinoSalida")?.value;
-
     const areasDestino = obtenerAreasDestinoConcatenadas();
 
     const payload = {
+        estado: "PENDIENTE",
         almacenes: { id: Number(almacenId) },
         tipoDestino,
-        areasDestino: tipoDestino === "LOCAL" ? areasDestino : null // <--- PASAMOS LAS ÁREAS AQUÍ
+        areasDestino: tipoDestino === "LOCAL" ? areasDestino : null,
+
+        locales: (tipoDestino === "LOCAL" && localId) ? { id: Number(localId) } : null,
+        almacenDestino: (tipoDestino === "ALMACEN" && almacenDestinoId) ? { id: Number(almacenDestinoId) } : null
     };
-    if (tipoDestino === "LOCAL") payload.locales = { id: Number(localId) };
-    else payload.almacenDestino = { id: Number(almacenDestinoId) };
+    if (tipoDestino === "LOCAL" && localId) payload.locales = { id: Number(localId) };
+    else if (almacenDestinoId) payload.almacenDestino = { id: Number(almacenDestinoId) };
 
     const res = await fetch("/api/salidas", {
         method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
         body: JSON.stringify(payload)
     });
 
-    if (!res.ok) throw new Error(await leerMensajeErrorSalida(res) || "No se pudo crear la salida.");
+    if (!res.ok) throw new Error("No se pudo crear la salida.");
     const data = await res.json();
     salidaId = data.id;
-
-    try {
-        await guardarDetalleSalida();
-    } catch (error) {
-        await fetch(`/api/salidas/${salidaId}`, { method: "DELETE", credentials: "include" });
-        salidaId = null;
-        throw error;
-    }
-
-    actualizarEstadoBotonesSalida();
-    actualizarFlujoSalidaVisual();
 }
 
-// AQUÍ SE ENVÍA EL LOTE AL BACKEND
-async function guardarDetalleSalida() {
-    const filas = document.querySelectorAll("#tablaSalida tbody tr");
-
-    for (let i = 0; i < filas.length; i++) {
-        const input = filas[i].querySelector(".cantidad-salida-item");
-        const cantidad = Number(input?.value || 0);
-
-        const res = await fetch('/api/detalle-salida', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                salida: { id: salidaId },
-                producto: { id: Number(filas[i].dataset.id) },
-                lote: { loteId: Number(filas[i].dataset.loteid) }, // <--- EL LOTE ID MAGICO
-                cantidadDespacho: cantidad
-            })
-        });
-
-        if (!res.ok) throw new Error(await leerMensajeErrorSalida(res) || "No se pudo guardar un detalle de la salida.");
-    }
-}
-
-async function guardarCambiosSalida() {
+async function actualizarCabeceraSalidaSilenciosa() {
     const almacenId = document.getElementById("almacenSalida")?.value;
     const localId = document.getElementById("localSalida")?.value;
     const tipoDestino = document.getElementById("tipoDestinoSalida")?.value || "LOCAL";
     const almacenDestinoId = document.getElementById("almacenDestinoSalida")?.value;
-
     const areasDestino = obtenerAreasDestinoConcatenadas();
 
     const payload = {
         almacenes: { id: Number(almacenId) },
         tipoDestino,
-        areasDestino: tipoDestino === "LOCAL" ? areasDestino : null // <--- PASAMOS LAS ÁREAS AQUÍ
+        areasDestino: tipoDestino === "LOCAL" ? areasDestino : null
     };
-    if (tipoDestino === "LOCAL") payload.locales = { id: Number(localId) };
-    else payload.almacenDestino = { id: Number(almacenDestinoId) };
+    if (tipoDestino === "LOCAL" && localId) payload.locales = { id: Number(localId) };
+    else if (almacenDestinoId) payload.almacenDestino = { id: Number(almacenDestinoId) };
 
-    const resSalida = await fetch(`/api/salidas/${salidaId}`, {
+    const res = await fetch(`/api/salidas/${salidaId}`, {
         method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include",
         body: JSON.stringify(payload)
     });
 
-    if (!resSalida.ok) throw new Error(await leerMensajeErrorSalida(resSalida) || "No se pudo actualizar la salida.");
+    if (!res.ok) throw new Error("No se pudo actualizar la salida pendiente.");
+}
 
-    const resBorrarDetalle = await fetch(`/api/detalle-salida/salida/${salidaId}`, { method: "DELETE", credentials: "include" });
-    if (!resBorrarDetalle.ok) throw new Error(await leerMensajeErrorSalida(resBorrarDetalle) || "No se pudo limpiar el detalle.");
 
-    await guardarDetalleSalida();
-    actualizarEstadoBotonesSalida();
-    actualizarFlujoSalidaVisual();
+async function sobrescribirDetallesSalida() {
+    const filas = document.querySelectorAll("#tablaSalida tbody tr");
+    const detallesFormateados = [...filas].map(fila => ({
+        producto: { id: Number(fila.dataset.id) },
+        lote: { loteId: Number(fila.dataset.loteid) },
+        cantidadDespacho: Number(fila.querySelector(".cantidad-salida-item")?.value || 0)
+    }));
+
+    const res = await fetch(`/api/detalle-salida/salida/${salidaId}/masivo`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(detallesFormateados)
+    });
+
+    if (!res.ok) throw new Error("No se pudieron guardar los detalles de la salida.");
 }
 
 async function confirmarSalida() {
-    if (!salidaId) return mostrarInfoSalida("Primero guarda la salida.");
-    const ok = await confirmarSwalSalida("Confirmar salida", "Se descontará el stock del almacén.", "Sí, confirmar");
+
+    if (!validarSalida()) return;
+
+    const ok = await confirmarSwalSalida("Confirmar salida", "Se descontará el stock físico del almacén.", "Sí, confirmar");
     if (!ok) return;
 
     try {
         mostrarCargandoSalida("Confirmando salida...");
+
+
+        await guardarSalidaInmediata();
+
+
+        if (!salidaId) throw new Error("No se pudo registrar la salida en el servidor.");
+
         const res = await fetch(`/api/salidas/${salidaId}/confirmar`, { method: 'PATCH' });
-        if (!res.ok) throw new Error(await leerMensajeErrorSalida(res) || "No se pudo confirmar la salida.");
-        
-        limpiarFormularioSalida();
+        if (!res.ok) throw new Error(await leerMensajeErrorSalida(res) || "No se pudo confirmar.");
+
         cerrarCargandoSalida();
         mostrarExitoSalida("Salida confirmada correctamente.");
+
+
+        await new Promise(resolve => setTimeout(resolve, 1800));
+
+
+        window.location.href = `/salidas/recibo/${salidaId}`;
+
     } catch (error) {
         console.error(error);
         cerrarCargandoSalida();
@@ -797,14 +806,21 @@ function limpiarFormularioSalida() {
 }
 
 function actualizarEstadoBotonesSalida() {
-    const textoGuardar = document.getElementById("textoBtnGuardarSalida");
     const btnConfirmar = document.getElementById("btnConfirmarSalida");
     const btnCancelar = document.getElementById("btnCancelarSalida");
-    const yaGuardada = !!salidaId;
+    const btnGuardarViejo = document.getElementById("btnGuardarSalida");
 
-    if (textoGuardar) textoGuardar.textContent = yaGuardada ? "Guardar cambios" : "Guardar Salida";
-    if (btnConfirmar) btnConfirmar.disabled = !yaGuardada;
-    if (btnCancelar) btnCancelar.disabled = !yaGuardada;
+
+    if (btnGuardarViejo) {
+        btnGuardarViejo.style.display = "none";
+    }
+
+    const cantidadFilas = document.querySelectorAll("#tablaSalida tbody tr").length;
+    const hayProductos = cantidadFilas > 0;
+
+    if (btnConfirmar) btnConfirmar.disabled = !hayProductos;
+
+    if (btnCancelar) btnCancelar.disabled = (!hayProductos && !salidaId);
 }
 
 function actualizarResumenSalida() {
@@ -936,7 +952,7 @@ async function cargarAreasDelLocalSeleccionado(localId) {
 
     if (!contenedorBloque || !gridCheckboxes) return;
 
-    // Reseteamos UI inicial
+
     contenedorBloque.classList.add("d-none");
     gridCheckboxes.innerHTML = "";
     if (checkTodas) checkTodas.checked = false;
@@ -971,6 +987,7 @@ async function cargarAreasDelLocalSeleccionado(localId) {
 function seleccionarTodasLasAreasSalida(masterCheckbox) {
     const checks = document.querySelectorAll(".check-area-item");
     checks.forEach(chk => chk.checked = masterCheckbox.checked);
+    guardarSalidaInmediata();
 }
 
 function evaluarEstadoCheckTodasAreas() {
@@ -980,10 +997,139 @@ function evaluarEstadoCheckTodasAreas() {
 
     const todosMarcados = [...checks].every(chk => chk.checked);
     checkTodas.checked = todosMarcados;
+    guardarSalidaInmediata();
 }
+
+
 
 function obtenerAreasDestinoConcatenadas() {
     const checks = document.querySelectorAll(".check-area-item:checked");
     if (checks.length === 0) return null;
     return [...checks].map(chk => chk.value).join(", ");
 }
+
+async function cargarBorradorRemotoSalida() {
+    const almacenId = document.getElementById("almacenSalida")?.value;
+    salidaId = null;
+    const tbody = document.querySelector("#tablaSalida tbody");
+    if (tbody) tbody.innerHTML = "";
+    actualizarResumenSalida();
+
+    if (!almacenId) return;
+
+    try {
+        const res = await fetch(`/api/salidas/borrador/almacen/${almacenId}`);
+        if (!res.ok) return;
+
+        const data = await res.json();
+        const actualSalidaId = data.id || data.salidaId;
+
+        if (data && actualSalidaId) {
+            salidaId = actualSalidaId;
+
+
+
+            if (data.tipoDestino) {
+                document.getElementById("tipoDestinoSalida").value = data.tipoDestino;
+
+                if (data.tipoDestino === "ALMACEN") {
+                    document.getElementById("bloqueLocalSalida").classList.add("d-none");
+                    document.getElementById("bloqueAlmacenDestinoSalida").classList.remove("d-none");
+                    // 👇 LA CLAVE: Esperar a que la lista de almacenes exista en el HTML 👇
+                    await cargarAlmacenesDestinoSalida();
+                } else {
+                    document.getElementById("bloqueLocalSalida").classList.remove("d-none");
+                    document.getElementById("bloqueAlmacenDestinoSalida").classList.add("d-none");
+                }
+            }
+
+
+
+            if (data.almacenDestino && data.almacenDestino.id) {
+                document.getElementById("almacenDestinoSalida").value = data.almacenDestino.id;
+            }
+
+            if (data.locales && data.locales.id) {
+                document.getElementById("localSalida").value = data.locales.id;
+
+
+
+                await cargarAreasDelLocalSeleccionado(data.locales.id);
+
+                if (data.areasDestino) {
+                    const areasGuardadas = data.areasDestino.split(", ").map(a => a.trim());
+                    const checkboxesExistentes = document.querySelectorAll(".check-area-item");
+
+                    checkboxesExistentes.forEach(chk => {
+                        if (areasGuardadas.includes(chk.value.trim())) {
+                            chk.checked = true;
+                        }
+                    });
+                    evaluarEstadoCheckTodasAreas();
+                }
+            }
+
+            const detalles = data.detalles || data.detalleSalida || [];
+
+
+
+
+                detalles.forEach(item => {
+                    const targetProductoId = item.producto?.id || item.productoId;
+                    const loteInfo = item.lote || {};
+                    const producto = productosSalidaGlobal.find(p => String(p.id) === String(targetProductoId));
+
+                    if (!producto) return;
+
+                    const fila = document.createElement("tr");
+                    fila.dataset.id = producto.id;
+                    fila.dataset.loteid = loteInfo.loteId || loteInfo.id;
+                    fila.dataset.stockActual = producto.stockActual || 0;
+                    fila.dataset.stockMinimo = producto.stockMinimo || 0;
+                    fila.dataset.stockLote = loteInfo.cantidadDisponible || item.cantidadDespacho;
+
+                    const precio = Number(producto.precioActual || loteInfo.costoUnitario || 0);
+                    const codigoLote = loteInfo.codigoLote || `LT-${fila.dataset.loteid}`;
+                    const fechaCompra = loteInfo.fechaIngreso ? new Date(loteInfo.fechaIngreso).toLocaleDateString('es-PE') : "-";
+
+                    fila.innerHTML = `
+                    <td class="align-middle">${escapeHtml(producto.categoria?.nombre || "-")}</td>
+                    <td class="align-middle fw-medium">${escapeHtml(producto.nombre || "-")}</td>
+                    <td class="align-middle"><span class="badge bg-secondary">${codigoLote}</span></td>
+                    <td class="align-middle text-muted">${fechaCompra}</td>
+                    <td class="align-middle">${escapeHtml(producto.unidadMedida || "-")}</td>
+                    <td class="align-middle text-muted">${fila.dataset.stockLote} max.</td>
+                    <td class="align-middle">
+                        <div class="cantidad-salida-wrap position-relative mx-auto" style="max-width: 120px;">
+                            <div class="cantidad-alerta-container"></div>
+                            <input type="number" class="form-control cantidad-salida-item text-center" value="${item.cantidadDespacho}" min="0.01" step="0.01">
+                        </div>
+                    </td>
+                    <td class="align-middle precio-item">${precio.toFixed(2)}</td>
+                    <td class="align-middle subtotal-item fw-semibold text-center">S/ 0.00</td>
+                    <td class="align-middle"><button type="button" class="btn btn-sm btn-danger" onclick="eliminarFilaSalida(this)"><i class="bi bi-trash"></i></button></td>
+                `;
+
+                    tbody.appendChild(fila);
+
+                    const input = fila.querySelector(".cantidad-salida-item");
+                    input?.addEventListener("change", () => {
+                        recalcularFilaSalida(fila);
+                        actualizarEstadoCantidadSalida(fila, true);
+                        actualizarResumenSalida();
+                        actualizarEstadoBotonesSalida();
+                        guardarSalidaInmediata();
+                    });
+
+                    recalcularFilaSalida(fila);
+                    actualizarEstadoCantidadSalida(fila, false);
+                });
+
+                actualizarResumenSalida();
+                actualizarFlujoSalidaVisual();
+                actualizarEstadoBotonesSalida();
+            }
+        } catch (error) {
+            console.error("Error al cargar el borrador remoto de salida:", error);
+        }
+    }

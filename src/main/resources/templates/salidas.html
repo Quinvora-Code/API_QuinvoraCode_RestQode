@@ -25,6 +25,11 @@
             <select id="localSalida" class="form-select"></select>
         </div>
 
+        <div class="col-md-4 d-none" id="bloqueAlmacenDestinoSalida">
+            <label class="form-label">Almacén destino</label>
+            <select id="almacenDestinoSalida" class="form-select"></select>
+        </div>
+
         <div class="col-12 d-none" id="bloqueAreasDestinoSalida">
             <label class="form-label fw-semibold text-primary">Áreas de envío en Local</label>
             <div class="card bg-light border-0 shadow-sm">
@@ -127,9 +132,9 @@
     </div>
 </div>
 
-<div class="floating-actions-bar w-100 d-flex align-items-center justify-content-end" style="min-height: 65px;">
+<div class="floating-actions-bar w-100 d-flex align-items-end justify-content-end" style="min-height: 65px;">
 
-    <div class="position-absolute top-50 start-50 translate-middle d-flex flex-wrap justify-content-center gap-2" style="width: max-content;">
+    <div class="position-absolute bottom-0 start-50 translate-middle-x d-flex flex-wrap justify-content-center gap-2" style="width: max-content;">
         <button id="btnGuardarSalida" onclick="guardarOSobrescribirSalida()" class="btn btn-success btn-icon shadow-sm">
             <i class="bi bi-save me-2"></i>
             <span id="textoBtnGuardarSalida">Guardar Salida</span>

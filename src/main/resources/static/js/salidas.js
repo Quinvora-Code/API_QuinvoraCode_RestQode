@@ -1,50 +1,44 @@
 let salidaId = null;
 let productosSalidaGlobal = [];
 let buscadorSalidaClickRegistrado = false;
-let productoSeleccionadoTemp = null; 
+let productoSeleccionadoTemp = null;
 let modalLotesInstance = null;
+let guardadoEnProcesoSalida = false;
 
 async function initSalidas() {
     await cargarAlmacenesSalida();
     await cargarLocalAutomaticoPorAlmacenSalida();
     await cargarAlmacenesDestinoSalida();
-
-    await configurarTipoDestinoSalida();
-    
+    configurarTipoDestinoSalida();
 
     const modalEl = document.getElementById('modalSeleccionLote');
-    if (modalEl) {
-        modalLotesInstance = new bootstrap.Modal(modalEl);
-    }
+    if (modalEl) modalLotesInstance = new bootstrap.Modal(modalEl);
 
     document.getElementById("almacenSalida")?.addEventListener("change", async () => {
         await cargarLocalAutomaticoPorAlmacenSalida();
         await cargarAlmacenesDestinoSalida();
         await cargarProductosSalidaPorAlmacen();
         await cargarBorradorRemotoSalida();
-
         actualizarFlujoSalidaVisual();
         actualizarResumenSalida();
 
-        const resultadosDiv = document.getElementById("resultadosSalida");
+        const resDiv = document.getElementById("resultadosSalida");
         const input = document.getElementById("buscadorSalida");
-
-        if (resultadosDiv) resultadosDiv.innerHTML = "";
+        if (resDiv) resDiv.innerHTML = "";
         if (input) input.value = "";
     });
-
 
     document.getElementById("localSalida")?.addEventListener("change", async function() {
         actualizarFlujoSalidaVisual();
         await cargarAreasDelLocalSeleccionado(this.value);
         guardarSalidaInmediata();
     });
+
     document.getElementById("almacenDestinoSalida")?.addEventListener("change", async () => {
         await cargarProductosSalidaPorAlmacen();
         actualizarFlujoSalidaVisual();
         guardarSalidaInmediata();
     });
-
 
     configurarBuscadorSalida();
     actualizarEstadoBotonesSalida();
@@ -53,28 +47,29 @@ async function initSalidas() {
 
     if (document.getElementById("almacenSalida")?.value) {
         await cargarProductosSalidaPorAlmacen();
+        await cargarBorradorRemotoSalida();
     }
 }
 
 function configurarTipoDestinoSalida() {
     const selectTipo = document.getElementById("tipoDestinoSalida");
-    const bloqueLocal = document.getElementById("bloqueLocalSalida");
-    const bloqueAlmacen = document.getElementById("bloqueAlmacenDestinoSalida");
-    const localSelect = document.getElementById("localSalida");
-    const almacenDestinoSelect = document.getElementById("almacenDestinoSalida");
-
-    if (!selectTipo || !bloqueLocal || !bloqueAlmacen) return;
+    if (!selectTipo) return;
 
     const actualizarVista = async () => {
         const tipo = selectTipo.value;
+        const bloqueLocal = document.getElementById("bloqueLocalSalida");
+        const bloqueAlmacen = document.getElementById("bloqueAlmacenDestinoSalida");
+        const localSelect = document.getElementById("localSalida");
+        const almacenDestinoSelect = document.getElementById("almacenDestinoSalida");
+
         if (tipo === "ALMACEN") {
-            bloqueLocal.classList.add("d-none");
-            bloqueAlmacen.classList.remove("d-none");
+            if (bloqueLocal) bloqueLocal.classList.add("d-none");
+            if (bloqueAlmacen) bloqueAlmacen.classList.remove("d-none");
             if (localSelect) localSelect.value = "";
             await cargarAlmacenesDestinoSalida();
         } else {
-            bloqueLocal.classList.remove("d-none");
-            bloqueAlmacen.classList.add("d-none");
+            if (bloqueLocal) bloqueLocal.classList.remove("d-none");
+            if (bloqueAlmacen) bloqueAlmacen.classList.add("d-none");
             if (almacenDestinoSelect) almacenDestinoSelect.value = "";
         }
         await cargarProductosSalidaPorAlmacen();
@@ -94,7 +89,7 @@ async function cargarAlmacenesDestinoSalida() {
 
     try {
         const res = await fetch("/api/almacenes", { credentials: "include" });
-        if (!res.ok) throw new Error("No se pudieron cargar los almacenes destino.");
+        if (!res.ok) throw new Error();
 
         const data = await res.json();
         const valorActual = select.value;
@@ -107,8 +102,8 @@ async function cargarAlmacenesDestinoSalida() {
                 select.innerHTML += `<option value="${a.id}">${escapeHtml(a.nombre)}</option>`;
             });
 
-        const existeValorActual = [...select.options].some(o => String(o.value) === String(valorActual));
-        select.value = existeValorActual ? valorActual : "";
+        const existe = [...select.options].some(o => String(o.value) === String(valorActual));
+        select.value = existe ? valorActual : "";
 
     } catch (error) {
         console.error(error);
@@ -134,7 +129,6 @@ function configurarBuscadorSalida() {
 
         if (!texto) return;
 
-        // Se elimina el filtro de "idsAgregados" porque un mismo producto puede salir de múltiples lotes
         const filtrados = productosSalidaGlobal
             .filter(p => p.nombre.toLowerCase().includes(texto))
             .slice(0, 8);
@@ -144,49 +138,46 @@ function configurarBuscadorSalida() {
             return;
         }
 
-		filtrados.forEach(p => {
-		    const stockActual = Number(p.stockActual || 0);
-		    const stockMinimo = Number(p.stockMinimo || 0);
-		    const claseStock = stockActual === 0 ? "text-danger" : stockActual <= stockMinimo ? "text-danger" : "text-success";
-		    const agotado = stockActual === 0;
+        filtrados.forEach(p => {
+            const stockActual = Number(p.stockActual || 0);
+            const stockMinimo = Number(p.stockMinimo || 0);
+            const claseStock = stockActual === 0 ? "text-danger" : stockActual <= stockMinimo ? "text-danger" : "text-success";
+            const agotado = stockActual === 0;
 
-		    const item = document.createElement("button");
-		    item.type = "button";
-		    item.className = `list-group-item list-group-item-action d-flex justify-content-between align-items-center ${agotado ? "producto-agotado-item" : ""}`;
-		    item.disabled = agotado;
+            const item = document.createElement("button");
+            item.type = "button";
+            item.className = `list-group-item list-group-item-action d-flex justify-content-between align-items-center ${agotado ? "producto-agotado-item" : ""}`;
+            item.disabled = agotado;
 
-		    item.innerHTML = `
-		        <div class="text-start ${agotado ? "producto-agotado-texto" : ""}">
-		            <div class="fw-medium">${escapeHtml(p.nombre)}</div>
-		            <small class="text-muted d-block">${escapeHtml(p.categoria?.nombre || "")}</small>
-		        </div>
-		        <div class="d-flex align-items-center gap-3 bloque-derecha">
-		            <div class="precio-item ${agotado ? "producto-agotado-texto" : ""}">
-		                <span class="label-precio">Precio Ref:</span>
-		                <span class="valor-precio">${Number(p.precioActual || 0).toLocaleString('es-PE', { style: 'currency', currency: 'PEN' })}</span>
-		            </div>
-		            <div class="text-end">
-		                <small class="text-muted d-block ${agotado ? "producto-agotado-texto" : ""}">${escapeHtml(p.unidadMedida || "")}</small>
-		                <small class="${claseStock} fw-semibold d-block">Stock: ${stockActual}</small>
-		            </div>
-		        </div>
-		    `;
+            item.innerHTML = `
+               <div class="text-start ${agotado ? "producto-agotado-texto" : ""}">
+                   <div class="fw-medium">${escapeHtml(p.nombre)}</div>
+                   <small class="text-muted d-block">${escapeHtml(p.categoria?.nombre || "")}</small>
+               </div>
+               <div class="d-flex align-items-center gap-3 bloque-derecha">
+                   <div class="precio-item ${agotado ? "producto-agotado-texto" : ""}">
+                       <span class="label-precio">Precio Ref:</span>
+                       <span class="valor-precio">${Number(p.precioActual || 0).toLocaleString('es-PE', { style: 'currency', currency: 'PEN' })}</span>
+                   </div>
+                   <div class="text-end">
+                       <small class="text-muted d-block ${agotado ? "producto-agotado-texto" : ""}">${escapeHtml(p.unidadMedida || "")}</small>
+                       <small class="${claseStock} fw-semibold d-block">Stock: ${stockActual}</small>
+                   </div>
+               </div>
+           `;
 
-		    if (!agotado) {
-		        item.addEventListener("click", (e) => {
-		            e.preventDefault();
-		            e.stopPropagation();
-
-                    // AQUÍ CAMBIA: Abrimos modal de lotes
-		            seleccionarProductoParaSalida(p);
-
-		            input.value = "";
-		            resultadosDiv.innerHTML = "";
-		            input.blur();
-		        });
-		    }
-		    resultadosDiv.appendChild(item);
-		});
+            if (!agotado) {
+                item.addEventListener("click", (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    seleccionarProductoParaSalida(p);
+                    input.value = "";
+                    resultadosDiv.innerHTML = "";
+                    input.blur();
+                });
+            }
+            resultadosDiv.appendChild(item);
+        });
     });
 
     input.addEventListener("keydown", function (e) {
@@ -206,14 +197,10 @@ function configurarBuscadorSalida() {
     }
 }
 
-// -------------------------------------------------------------
-// NUEVA SECCIÓN DE LOTES 
-// -------------------------------------------------------------
 async function seleccionarProductoParaSalida(producto) {
     const almacenId = document.getElementById("almacenSalida").value;
     productoSeleccionadoTemp = producto;
     document.getElementById("nombreProductoLote").textContent = producto.nombre;
-    
     await cargarLotesDisponibles(producto.id, almacenId);
 }
 
@@ -221,8 +208,8 @@ async function cargarLotesDisponibles(productoId, almacenId) {
     try {
         mostrarCargandoSalida("Buscando lotes disponibles...");
         const res = await fetch(`/api/lotes/disponibles?productoId=${productoId}&almacenId=${almacenId}`);
-        if (!res.ok) throw new Error("Error al consultar lotes.");
-        
+        if (!res.ok) throw new Error();
+
         const lotes = await res.json();
         cerrarCargandoSalida();
 
@@ -280,7 +267,6 @@ function agregarLoteATablaSalida(lote) {
     const stockMinimo = Number(producto.stockMinimo || 0);
     const codigoLote = lote.codigoLote || `LT-${lote.loteId}`;
     const precio = Number(producto.precioActual || lote.costoUnitario || 0);
-
     const fechaCompra = lote.fechaIngreso ? new Date(lote.fechaIngreso).toLocaleDateString('es-PE') : "-";
 
     const fila = document.createElement("tr");
@@ -290,35 +276,21 @@ function agregarLoteATablaSalida(lote) {
     fila.dataset.stockMinimo = stockMinimo;
     fila.dataset.stockLote = lote.cantidadDisponible;
 
-
     fila.innerHTML = `
         <td class="align-middle">${escapeHtml(producto.categoria?.nombre || "-")}</td>
-        
         <td class="align-middle fw-medium">${escapeHtml(producto.nombre || "-")}</td>
-        
         <td class="align-middle"><span class="badge bg-secondary">${codigoLote}</span></td>
-        
         <td class="align-middle text-muted">${fechaCompra}</td>
-        
         <td class="align-middle">${escapeHtml(producto.unidadMedida || "-")}</td>
-        
         <td class="align-middle text-muted">${lote.cantidadDisponible} max.</td>
-        
         <td class="align-middle">
             <div class="cantidad-salida-wrap position-relative mx-auto" style="max-width: 120px;">
                 <div class="cantidad-alerta-container"></div>
-                <input type="number"
-                       class="form-control cantidad-salida-item text-center"
-                       value="${cantidadRequerida}"
-                       min="0.01"
-                       step="0.01">
+                <input type="number" class="form-control cantidad-salida-item text-center" value="${cantidadRequerida}" min="0.01" step="0.01">
             </div>
         </td>
-        
         <td class="align-middle precio-item">${precio.toFixed(2)}</td>
-        
         <td class="align-middle subtotal-item fw-semibold text-center">S/ 0.00</td>
-        
         <td class="align-middle">
             <button type="button" class="btn btn-sm btn-danger" onclick="eliminarFilaSalida(this)">
                 <i class="bi bi-trash"></i>
@@ -330,10 +302,12 @@ function agregarLoteATablaSalida(lote) {
 
     const input = fila.querySelector(".cantidad-salida-item");
 
-    input?.addEventListener("input", () => {
+    input?.addEventListener("change", () => {
         recalcularFilaSalida(fila);
         actualizarEstadoCantidadSalida(fila, true);
         actualizarResumenSalida();
+        actualizarEstadoBotonesSalida();
+        guardarSalidaInmediata();
     });
 
     input?.addEventListener("mouseenter", () => {
@@ -350,9 +324,9 @@ function agregarLoteATablaSalida(lote) {
 
     inputCantidad.value = "";
     modalLotesInstance.hide();
+    actualizarEstadoBotonesSalida();
+    guardarSalidaInmediata();
 }
-
-
 
 function recalcularFilaSalida(fila) {
     const cantidadInput = fila.querySelector(".cantidad-salida-item");
@@ -364,10 +338,7 @@ function recalcularFilaSalida(fila) {
     const subtotal = cantidad * precio;
 
     if (subtotalCell) {
-        subtotalCell.textContent = subtotal.toLocaleString("es-PE", {
-            style: "currency",
-            currency: "PEN"
-        });
+        subtotalCell.textContent = subtotal.toLocaleString("es-PE", { style: "currency", currency: "PEN" });
     }
 }
 
@@ -391,20 +362,18 @@ async function cargarProductosSalidaPorAlmacen() {
 
     try {
         const resOrigen = await fetch(`/api/stock/almacen/${almacenOrigenId}`, { credentials: "include" });
-        if (!resOrigen.ok) throw new Error("No se pudieron cargar los productos del almacén.");
+        if (!resOrigen.ok) throw new Error();
         const dataOrigen = await resOrigen.json();
 
         let dataFiltrada = dataOrigen;
 
         if (tipoDestino === "ALMACEN" && almacenDestinoId) {
             const resDestino = await fetch(`/api/stock/almacen/${almacenDestinoId}`, { credentials: "include" });
-            if (!resDestino.ok) throw new Error("No se pudieron cargar los productos del almacén destino.");
+            if (!resDestino.ok) throw new Error();
             const dataDestino = await resDestino.json();
 
             const idsDestino = new Set(
-                (dataDestino || [])
-                    .filter(s => s.producto && s.producto.activo !== false)
-                    .map(s => String(s.producto.id))
+                (dataDestino || []).filter(s => s.producto && s.producto.activo !== false).map(s => String(s.producto.id))
             );
 
             dataFiltrada = (dataOrigen || []).filter(s =>
@@ -422,7 +391,6 @@ async function cargarProductosSalidaPorAlmacen() {
 
     } catch (error) {
         console.error(error);
-        mostrarErrorSalida(error.message || "No se pudieron cargar los productos del almacén.");
     }
 }
 
@@ -435,68 +403,31 @@ function evaluarEstadoCantidadSalida(fila) {
     const restante = stockActual - cantidad;
 
     if (!Number.isFinite(cantidad) || cantidad <= 0) {
-        return {
-            tipo: "invalido",
-            valido: false,
-            restante,
-            mensaje: "Ingresa una cantidad válida mayor a cero."
-        };
+        return { tipo: "invalido", valido: false, restante, mensaje: "Ingresa una cantidad válida mayor a cero." };
     }
 
-    // NUEVO: Validación de Lote (se aprovecha el color rojo de "negativo")
     if (cantidad > stockLote) {
-        return {
-            tipo: "negativo",
-            valido: false,
-            restante,
-            mensaje: `No puedes sacar ${formatearNumero(cantidad)} de este lote. El físico disponible de este lote es ${formatearNumero(stockLote)}.`
-        };
+        return { tipo: "negativo", valido: false, restante, mensaje: `No puedes sacar ${formatearNumero(cantidad)} de este lote. El físico disponible de este lote es ${formatearNumero(stockLote)}.` };
     }
 
-    // A PARTIR DE AQUÍ, TODO ES EXACTAMENTE TU CÓDIGO ORIGINAL
     if (restante < 0) {
-        return {
-            tipo: "negativo",
-            valido: false,
-            restante,
-            mensaje: `No puedes despachar ${formatearNumero(cantidad)}. El stock actual es ${formatearNumero(stockActual)}.`
-        };
+        return { tipo: "negativo", valido: false, restante, mensaje: `No puedes despachar ${formatearNumero(cantidad)}. El stock actual es ${formatearNumero(stockActual)}.` };
     }
 
     if (restante < stockMinimo) {
         const diferencia = stockMinimo - restante;
-        return {
-            tipo: "critico",
-            valido: true,
-            restante,
-            mensaje: `Atención: después del despacho quedarán ${formatearNumero(restante)} unidad(es), es decir ${formatearNumero(diferencia)} por debajo del stock mínimo (${formatearNumero(stockMinimo)}).`
-        };
+        return { tipo: "critico", valido: true, restante, mensaje: `Atención: quedarán ${formatearNumero(restante)} unidad(es), ${formatearNumero(diferencia)} por debajo del mínimo.` };
     }
 
     if (restante === stockMinimo) {
-        return {
-            tipo: "limite",
-            valido: true,
-            restante,
-            mensaje: `Atención: después del despacho el stock quedará exactamente en el mínimo permitido (${formatearNumero(stockMinimo)}).`
-        };
+        return { tipo: "limite", valido: true, restante, mensaje: `Atención: el stock quedará exactamente en el mínimo permitido.` };
     }
 
     if (restante === stockMinimo + 1) {
-        return {
-            tipo: "advertencia",
-            valido: true,
-            restante,
-            mensaje: `Atención: después del despacho quedará solo 1 unidad por encima del stock mínimo. Stock final: ${formatearNumero(restante)}.`
-        };
+        return { tipo: "advertencia", valido: true, restante, mensaje: `Atención: quedará solo 1 unidad por encima del stock mínimo.` };
     }
 
-    return {
-        tipo: "ok",
-        valido: true,
-        restante,
-        mensaje: ""
-    };
+    return { tipo: "ok", valido: true, restante, mensaje: "" };
 }
 
 function actualizarEstadoCantidadSalida(fila, mostrarTemporal = false) {
@@ -505,50 +436,30 @@ function actualizarEstadoCantidadSalida(fila, mostrarTemporal = false) {
 
     const estado = evaluarEstadoCantidadSalida(fila);
 
-    input.classList.remove(
-        "salida-input-alerta-roja",
-        "salida-input-alerta-amarilla",
-        "is-invalid"
-    );
+    input.classList.remove("salida-input-alerta-roja", "salida-input-alerta-amarilla", "is-invalid");
 
-    if (estado.tipo === "negativo" || estado.tipo === "invalido") {
-        input.classList.add("salida-input-alerta-roja", "is-invalid");
-        if (mostrarTemporal) {
-            mostrarAlertaCantidadSalida(fila, estado.mensaje, "roja", true);
-        }
-        return;
-    }
-
-    if (estado.tipo === "critico") {
+    if (estado.tipo === "negativo" || estado.tipo === "invalido" || estado.tipo === "critico") {
         input.classList.add("salida-input-alerta-roja");
-        if (mostrarTemporal) {
-            mostrarAlertaCantidadSalida(fila, estado.mensaje, "roja", true);
-        }
+        if (estado.tipo === "negativo" || estado.tipo === "invalido") input.classList.add("is-invalid");
+        if (mostrarTemporal) mostrarAlertaCantidadSalida(fila, estado.mensaje, "roja", true);
         return;
     }
 
     if (estado.tipo === "limite" || estado.tipo === "advertencia") {
         input.classList.add("salida-input-alerta-amarilla");
-        if (mostrarTemporal) {
-            mostrarAlertaCantidadSalida(fila, estado.mensaje, "amarilla", true);
-        }
+        if (mostrarTemporal) mostrarAlertaCantidadSalida(fila, estado.mensaje, "amarilla", true);
         return;
     }
 
     ocultarAlertaCantidadSalida(fila);
 }
 
-
-
 function mostrarAlertaHoverCantidadSalida(fila) {
     const estado = evaluarEstadoCantidadSalida(fila);
-
-    if (estado.tipo === "critico") {
+    if (estado.tipo === "critico" || estado.tipo === "negativo" || estado.tipo === "invalido") {
         mostrarAlertaCantidadSalida(fila, estado.mensaje, "roja", false);
     } else if (estado.tipo === "limite" || estado.tipo === "advertencia") {
         mostrarAlertaCantidadSalida(fila, estado.mensaje, "amarilla", false);
-    } else if (estado.tipo === "negativo" || estado.tipo === "invalido") {
-        mostrarAlertaCantidadSalida(fila, estado.mensaje, "roja", false);
     }
 }
 
@@ -558,7 +469,7 @@ function mostrarAlertaCantidadSalida(fila, mensaje, color = "roja", autoOcultar 
 
     contenedor.innerHTML = `<div class="cantidad-alerta-tooltip ${color === "amarilla" ? "cantidad-alerta-amarilla" : "cantidad-alerta-roja"} mostrar">${escapeHtml(mensaje)}</div>`;
     const alerta = contenedor.querySelector(".cantidad-alerta-tooltip");
-    
+
     if (autoOcultar) {
         clearTimeout(contenedor._alertaTimeout);
         contenedor._alertaTimeout = setTimeout(() => {
@@ -583,6 +494,7 @@ function ocultarAlertaCantidadSalida(fila) {
 function eliminarFilaSalida(btn) {
     btn.closest("tr").remove();
     actualizarResumenSalida();
+    actualizarEstadoBotonesSalida();
     guardarSalidaInmediata();
 }
 
@@ -597,7 +509,7 @@ function validarSalida() {
     if (tipoDestino === "LOCAL" && bloqueAreas && !bloqueAreas.classList.contains("d-none")) {
         const areasSeleccionadas = obtenerAreasDestinoConcatenadas();
         if (!areasSeleccionadas) {
-            mostrarInfoLocal("Este local requiere que selecciones al menos un área de destino para el despacho.");
+            mostrarInfoSalida("Este local requiere que selecciones al menos un área de destino para el despacho.");
             return false;
         }
     }
@@ -620,14 +532,9 @@ function validarSalida() {
     return true;
 }
 
-let guardadoEnProcesoSalida = false;
-
 async function guardarSalidaInmediata() {
     const almacenId = document.getElementById("almacenSalida")?.value;
-    const filas = document.querySelectorAll("#tablaSalida tbody tr");
-
     if (!almacenId) return;
-    if (filas.length === 0 && !salidaId) return;
 
     if (guardadoEnProcesoSalida) {
         setTimeout(guardarSalidaInmediata, 300);
@@ -636,20 +543,15 @@ async function guardarSalidaInmediata() {
 
     try {
         guardadoEnProcesoSalida = true;
-        console.log("=== INICIANDO GUARDADO AUTOMÁTICO DE SALIDA ===");
-
         if (!salidaId) {
             await crearCabeceraSalidaSilenciosa();
         } else {
             await actualizarCabeceraSalidaSilenciosa();
         }
-
         await sobrescribirDetallesSalida();
-        console.log("=== GUARDADO COMPLETADO CON ÉXITO ===");
-
         actualizarEstadoBotonesSalida();
     } catch (error) {
-        console.error("🚨 ERROR CRÍTICO EN EL GUARDADO AUTOMÁTICO:", error);
+        console.error("Error guardado automático:", error);
     } finally {
         guardadoEnProcesoSalida = false;
     }
@@ -665,21 +567,20 @@ async function crearCabeceraSalidaSilenciosa() {
     const payload = {
         estado: "PENDIENTE",
         almacenes: { id: Number(almacenId) },
-        tipoDestino,
+        tipoDestino: tipoDestino,
         areasDestino: tipoDestino === "LOCAL" ? areasDestino : null,
-
         locales: (tipoDestino === "LOCAL" && localId) ? { id: Number(localId) } : null,
         almacenDestino: (tipoDestino === "ALMACEN" && almacenDestinoId) ? { id: Number(almacenDestinoId) } : null
     };
-    if (tipoDestino === "LOCAL" && localId) payload.locales = { id: Number(localId) };
-    else if (almacenDestinoId) payload.almacenDestino = { id: Number(almacenDestinoId) };
 
     const res = await fetch("/api/salidas", {
-        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify(payload)
     });
 
-    if (!res.ok) throw new Error("No se pudo crear la salida.");
+    if (!res.ok) throw new Error();
     const data = await res.json();
     salidaId = data.id;
 }
@@ -693,20 +594,21 @@ async function actualizarCabeceraSalidaSilenciosa() {
 
     const payload = {
         almacenes: { id: Number(almacenId) },
-        tipoDestino,
-        areasDestino: tipoDestino === "LOCAL" ? areasDestino : null
+        tipoDestino: tipoDestino,
+        areasDestino: tipoDestino === "LOCAL" ? areasDestino : null,
+        locales: (tipoDestino === "LOCAL" && localId) ? { id: Number(localId) } : null,
+        almacenDestino: (tipoDestino === "ALMACEN" && almacenDestinoId) ? { id: Number(almacenDestinoId) } : null
     };
-    if (tipoDestino === "LOCAL" && localId) payload.locales = { id: Number(localId) };
-    else if (almacenDestinoId) payload.almacenDestino = { id: Number(almacenDestinoId) };
 
     const res = await fetch(`/api/salidas/${salidaId}`, {
-        method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include",
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify(payload)
     });
 
-    if (!res.ok) throw new Error("No se pudo actualizar la salida pendiente.");
+    if (!res.ok) throw new Error();
 }
-
 
 async function sobrescribirDetallesSalida() {
     const filas = document.querySelectorAll("#tablaSalida tbody tr");
@@ -721,41 +623,30 @@ async function sobrescribirDetallesSalida() {
         body: JSON.stringify(detallesFormateados)
     });
 
-    if (!res.ok) throw new Error("No se pudieron guardar los detalles de la salida.");
+    if (!res.ok) throw new Error();
 }
 
 async function confirmarSalida() {
-
     if (!validarSalida()) return;
-
     const ok = await confirmarSwalSalida("Confirmar salida", "Se descontará el stock físico del almacén.", "Sí, confirmar");
     if (!ok) return;
 
     try {
         mostrarCargandoSalida("Confirmando salida...");
-
-
         await guardarSalidaInmediata();
 
-
-        if (!salidaId) throw new Error("No se pudo registrar la salida en el servidor.");
-
+        if (!salidaId) throw new Error("No se pudo registrar.");
         const res = await fetch(`/api/salidas/${salidaId}/confirmar`, { method: 'PATCH' });
-        if (!res.ok) throw new Error(await leerMensajeErrorSalida(res) || "No se pudo confirmar.");
+        if (!res.ok) throw new Error(await leerMensajeErrorSalida(res) || "Error al confirmar.");
 
         cerrarCargandoSalida();
         mostrarExitoSalida("Salida confirmada correctamente.");
-
-
         await new Promise(resolve => setTimeout(resolve, 1800));
-
-
         window.location.href = `/salidas/recibo/${salidaId}`;
-
     } catch (error) {
         console.error(error);
         cerrarCargandoSalida();
-        mostrarErrorSalida(error.message || "No se pudo confirmar la salida.");
+        mostrarErrorSalida(error.message);
     }
 }
 
@@ -767,15 +658,15 @@ async function cancelarSalida() {
     try {
         mostrarCargandoSalida("Cancelando salida...");
         const res = await fetch(`/api/salidas/${salidaId}`, { method: 'DELETE' });
-        if (!res.ok) throw new Error(await leerMensajeErrorSalida(res) || "No se pudo cancelar.");
-        
+        if (!res.ok) throw new Error(await leerMensajeErrorSalida(res));
+
         limpiarFormularioSalida();
         cerrarCargandoSalida();
-        mostrarExitoSalida("Salida pendiente cancelada.");
+        mostrarExitoSalida("Salida cancelada.");
     } catch (error) {
         console.error(error);
         cerrarCargandoSalida();
-        mostrarErrorSalida(error.message);
+        mostrarErrorSalida(error.message || "Error al cancelar.");
     }
 }
 
@@ -810,16 +701,12 @@ function actualizarEstadoBotonesSalida() {
     const btnCancelar = document.getElementById("btnCancelarSalida");
     const btnGuardarViejo = document.getElementById("btnGuardarSalida");
 
-
-    if (btnGuardarViejo) {
-        btnGuardarViejo.style.display = "none";
-    }
+    if (btnGuardarViejo) btnGuardarViejo.style.display = "none";
 
     const cantidadFilas = document.querySelectorAll("#tablaSalida tbody tr").length;
     const hayProductos = cantidadFilas > 0;
 
     if (btnConfirmar) btnConfirmar.disabled = !hayProductos;
-
     if (btnCancelar) btnCancelar.disabled = (!hayProductos && !salidaId);
 }
 
@@ -837,16 +724,14 @@ function actualizarResumenSalida() {
         totalImporte += calcularImporteFila(fila);
     });
 
-    if (resumen) {
-        resumen.innerHTML = `<strong>${filas.length}</strong> lote(s) · Cantidad total: <strong>${totalCantidad}</strong>`;
-    }
+    if (resumen) resumen.innerHTML = `<strong>${filas.length}</strong> lote(s) · Cantidad total: <strong>${totalCantidad}</strong>`;
 
-	if (totalBox) {
-	    totalBox.textContent = totalImporte.toLocaleString('es-PE', { style: 'currency', currency: 'PEN' });
-	    totalBox.classList.remove("anim-total");
-	    void totalBox.offsetWidth;
-	    totalBox.classList.add("anim-total");
-	}
+    if (totalBox) {
+        totalBox.textContent = totalImporte.toLocaleString('es-PE', { style: 'currency', currency: 'PEN' });
+        totalBox.classList.remove("anim-total");
+        void totalBox.offsetWidth;
+        totalBox.classList.add("anim-total");
+    }
 }
 
 function actualizarFlujoSalidaVisual() {
@@ -880,18 +765,12 @@ function actualizarFlujoSalidaVisual() {
     }
 }
 
-function mostrarCargandoSalida(titulo = "Procesando...") {
-    Swal.fire({ title: titulo, text: "Por favor espera", allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, didOpen: () => Swal.showLoading() });
-}
+function mostrarCargandoSalida(titulo = "Procesando...") { Swal.fire({ title: titulo, text: "Por favor espera", allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, didOpen: () => Swal.showLoading() }); }
 function cerrarCargandoSalida() { Swal.close(); }
 function mostrarExitoSalida(mensaje = "Operación realizada correctamente") { Swal.fire({ title: "¡Buen trabajo!", text: mensaje, icon: "success", timer: 1800, showConfirmButton: false }); }
 function mostrarErrorSalida(mensaje = "Ocurrió un error") { Swal.fire({ title: "Error", text: mensaje, icon: "error", confirmButtonText: "Entendido" }); }
 function mostrarInfoSalida(mensaje = "Verifica la información") { Swal.fire({ title: "Atención", text: mensaje, icon: "warning", confirmButtonText: "Entendido" }); }
-
-async function confirmarSwalSalida(titulo, texto, confirmText = "Sí, continuar") {
-    const result = await Swal.fire({ title: titulo, text: texto, icon: "question", showCancelButton: true, confirmButtonText: confirmText, cancelButtonText: "Volver", reverseButtons: true, focusCancel: true });
-    return result.isConfirmed;
-}
+async function confirmarSwalSalida(titulo, texto, confirmText = "Sí, continuar") { const result = await Swal.fire({ title: titulo, text: texto, icon: "question", showCancelButton: true, confirmButtonText: confirmText, cancelButtonText: "Volver", reverseButtons: true, focusCancel: true }); return result.isConfirmed; }
 async function leerMensajeErrorSalida(response) { try { const text = await response.text(); return text || null; } catch { return null; } }
 function escapeHtml(texto) { return String(texto || "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;"); }
 function formatearNumero(num) { return Number(num).toLocaleString('es-PE', { maximumFractionDigits: 2 }); }
@@ -912,8 +791,6 @@ async function cargarLocalAutomaticoPorAlmacenSalida() {
     if (!select) return;
 
     select.innerHTML = `<option value="">Seleccione local</option>`;
-
-    // Limpiamos las áreas por si venía de otra selección previa
     const bloqueAreas = document.getElementById("bloqueAreasDestinoSalida");
     if (bloqueAreas) bloqueAreas.classList.add("d-none");
 
@@ -921,8 +798,7 @@ async function cargarLocalAutomaticoPorAlmacenSalida() {
 
     try {
         const res = await fetch(`/api/locales/almacen/${almacenId}`);
-        if (!res.ok) throw new Error("No se pudieron cargar los locales del almacén.");
-
+        if (!res.ok) throw new Error();
         const data = await res.json();
         const localesActivos = (data || []).filter(l => l.activo !== false);
 
@@ -930,17 +806,13 @@ async function cargarLocalAutomaticoPorAlmacenSalida() {
             select.innerHTML += `<option value="${local.id}">${escapeHtml(local.nombre)}</option>`;
         });
 
-        // Si hay un solo local, lo autoseleccionamos Y cargamos sus áreas
         if (localesActivos.length === 1) {
             select.value = String(localesActivos[0].id);
-
-            // NUEVO: Cargar las áreas automáticamente
             if (typeof cargarAreasDelLocalSeleccionado === "function") {
                 await cargarAreasDelLocalSeleccionado(select.value);
             }
         }
     } catch (error) {
-        console.error(error);
         select.innerHTML = `<option value="">No disponible</option>`;
     }
 }
@@ -951,7 +823,6 @@ async function cargarAreasDelLocalSeleccionado(localId) {
     const checkTodas = document.getElementById("checkTodasAreasSalida");
 
     if (!contenedorBloque || !gridCheckboxes) return;
-
 
     contenedorBloque.classList.add("d-none");
     gridCheckboxes.innerHTML = "";
@@ -970,9 +841,7 @@ async function cargarAreasDelLocalSeleccionado(localId) {
                     <div class="col-6 col-md-4 col-lg-3">
                         <div class="form-check">
                             <input class="form-check-input check-area-item" type="checkbox" value="${escapeHtml(area.nombre)}" id="chkArea_${area.id}" onchange="evaluarEstadoCheckTodasAreas()">
-                            <label class="form-check-label text-truncate w-100" for="chkArea_${area.id}" title="${escapeHtml(area.nombre)}">
-                                ${escapeHtml(area.nombre)}
-                            </label>
+                            <label class="form-check-label text-truncate w-100" for="chkArea_${area.id}" title="${escapeHtml(area.nombre)}">${escapeHtml(area.nombre)}</label>
                         </div>
                     </div>
                 `;
@@ -980,7 +849,7 @@ async function cargarAreasDelLocalSeleccionado(localId) {
             contenedorBloque.classList.remove("d-none");
         }
     } catch (error) {
-        console.error("Error al traer áreas del local:", error);
+        console.error(error);
     }
 }
 
@@ -994,13 +863,10 @@ function evaluarEstadoCheckTodasAreas() {
     const checks = document.querySelectorAll(".check-area-item");
     const checkTodas = document.getElementById("checkTodasAreasSalida");
     if (!checkTodas || checks.length === 0) return;
-
     const todosMarcados = [...checks].every(chk => chk.checked);
     checkTodas.checked = todosMarcados;
     guardarSalidaInmediata();
 }
-
-
 
 function obtenerAreasDestinoConcatenadas() {
     const checks = document.querySelectorAll(".check-area-item:checked");
@@ -1027,72 +893,66 @@ async function cargarBorradorRemotoSalida() {
         if (data && actualSalidaId) {
             salidaId = actualSalidaId;
 
-
-
             if (data.tipoDestino) {
-                document.getElementById("tipoDestinoSalida").value = data.tipoDestino;
+                const tipoSelect = document.getElementById("tipoDestinoSalida");
+                if (tipoSelect) tipoSelect.value = data.tipoDestino;
 
                 if (data.tipoDestino === "ALMACEN") {
-                    document.getElementById("bloqueLocalSalida").classList.add("d-none");
-                    document.getElementById("bloqueAlmacenDestinoSalida").classList.remove("d-none");
-                    // 👇 LA CLAVE: Esperar a que la lista de almacenes exista en el HTML 👇
+                    document.getElementById("bloqueLocalSalida")?.classList.add("d-none");
+                    document.getElementById("bloqueAlmacenDestinoSalida")?.classList.remove("d-none");
                     await cargarAlmacenesDestinoSalida();
                 } else {
-                    document.getElementById("bloqueLocalSalida").classList.remove("d-none");
-                    document.getElementById("bloqueAlmacenDestinoSalida").classList.add("d-none");
+                    document.getElementById("bloqueLocalSalida")?.classList.remove("d-none");
+                    document.getElementById("bloqueAlmacenDestinoSalida")?.classList.add("d-none");
                 }
             }
 
-
-
             if (data.almacenDestino && data.almacenDestino.id) {
-                document.getElementById("almacenDestinoSalida").value = data.almacenDestino.id;
+                const destSelect = document.getElementById("almacenDestinoSalida");
+                if (destSelect) destSelect.value = data.almacenDestino.id;
             }
 
             if (data.locales && data.locales.id) {
-                document.getElementById("localSalida").value = data.locales.id;
-
-
+                const localSelect = document.getElementById("localSalida");
+                if (localSelect) localSelect.value = data.locales.id;
 
                 await cargarAreasDelLocalSeleccionado(data.locales.id);
 
                 if (data.areasDestino) {
                     const areasGuardadas = data.areasDestino.split(", ").map(a => a.trim());
                     const checkboxesExistentes = document.querySelectorAll(".check-area-item");
-
                     checkboxesExistentes.forEach(chk => {
-                        if (areasGuardadas.includes(chk.value.trim())) {
-                            chk.checked = true;
-                        }
+                        if (areasGuardadas.includes(chk.value.trim())) chk.checked = true;
                     });
-                    evaluarEstadoCheckTodasAreas();
+
+                    const checkTodas = document.getElementById("checkTodasAreasSalida");
+                    if (checkTodas && checkboxesExistentes.length > 0) {
+                        checkTodas.checked = [...checkboxesExistentes].every(chk => chk.checked);
+                    }
                 }
             }
 
             const detalles = data.detalles || data.detalleSalida || [];
 
+            detalles.forEach(item => {
+                const targetProductoId = item.producto?.id || item.productoId;
+                const loteInfo = item.lote || {};
+                const producto = productosSalidaGlobal.find(p => String(p.id) === String(targetProductoId));
 
+                if (!producto) return;
 
+                const fila = document.createElement("tr");
+                fila.dataset.id = producto.id;
+                fila.dataset.loteid = loteInfo.loteId || loteInfo.id;
+                fila.dataset.stockActual = producto.stockActual || 0;
+                fila.dataset.stockMinimo = producto.stockMinimo || 0;
+                fila.dataset.stockLote = loteInfo.cantidadDisponible || item.cantidadDespacho;
 
-                detalles.forEach(item => {
-                    const targetProductoId = item.producto?.id || item.productoId;
-                    const loteInfo = item.lote || {};
-                    const producto = productosSalidaGlobal.find(p => String(p.id) === String(targetProductoId));
+                const precio = Number(producto.precioActual || loteInfo.costoUnitario || 0);
+                const codigoLote = loteInfo.codigoLote || `LT-${fila.dataset.loteid}`;
+                const fechaCompra = loteInfo.fechaIngreso ? new Date(loteInfo.fechaIngreso).toLocaleDateString('es-PE') : "-";
 
-                    if (!producto) return;
-
-                    const fila = document.createElement("tr");
-                    fila.dataset.id = producto.id;
-                    fila.dataset.loteid = loteInfo.loteId || loteInfo.id;
-                    fila.dataset.stockActual = producto.stockActual || 0;
-                    fila.dataset.stockMinimo = producto.stockMinimo || 0;
-                    fila.dataset.stockLote = loteInfo.cantidadDisponible || item.cantidadDespacho;
-
-                    const precio = Number(producto.precioActual || loteInfo.costoUnitario || 0);
-                    const codigoLote = loteInfo.codigoLote || `LT-${fila.dataset.loteid}`;
-                    const fechaCompra = loteInfo.fechaIngreso ? new Date(loteInfo.fechaIngreso).toLocaleDateString('es-PE') : "-";
-
-                    fila.innerHTML = `
+                fila.innerHTML = `
                     <td class="align-middle">${escapeHtml(producto.categoria?.nombre || "-")}</td>
                     <td class="align-middle fw-medium">${escapeHtml(producto.nombre || "-")}</td>
                     <td class="align-middle"><span class="badge bg-secondary">${codigoLote}</span></td>
@@ -1110,26 +970,26 @@ async function cargarBorradorRemotoSalida() {
                     <td class="align-middle"><button type="button" class="btn btn-sm btn-danger" onclick="eliminarFilaSalida(this)"><i class="bi bi-trash"></i></button></td>
                 `;
 
-                    tbody.appendChild(fila);
+                tbody.appendChild(fila);
 
-                    const input = fila.querySelector(".cantidad-salida-item");
-                    input?.addEventListener("change", () => {
-                        recalcularFilaSalida(fila);
-                        actualizarEstadoCantidadSalida(fila, true);
-                        actualizarResumenSalida();
-                        actualizarEstadoBotonesSalida();
-                        guardarSalidaInmediata();
-                    });
-
+                const input = fila.querySelector(".cantidad-salida-item");
+                input?.addEventListener("change", () => {
                     recalcularFilaSalida(fila);
-                    actualizarEstadoCantidadSalida(fila, false);
+                    actualizarEstadoCantidadSalida(fila, true);
+                    actualizarResumenSalida();
+                    actualizarEstadoBotonesSalida();
+                    guardarSalidaInmediata();
                 });
 
-                actualizarResumenSalida();
-                actualizarFlujoSalidaVisual();
-                actualizarEstadoBotonesSalida();
-            }
-        } catch (error) {
-            console.error("Error al cargar el borrador remoto de salida:", error);
+                recalcularFilaSalida(fila);
+                actualizarEstadoCantidadSalida(fila, false);
+            });
+
+            actualizarResumenSalida();
+            actualizarFlujoSalidaVisual();
+            actualizarEstadoBotonesSalida();
         }
+    } catch (error) {
+        console.error(error);
     }
+}

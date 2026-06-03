@@ -1029,3 +1029,98 @@ async function cargarBorradorRemoto() {
         console.error("Error crítico al procesar el borrador remoto:", error);
     }
 }
+
+async function cargarUltimaOrdenConfirmada() {
+    const almacenId = document.getElementById("almacenSelect")?.value;
+    if (!almacenId) {
+        mostrarInfo("Selecciona un almacén primero.");
+        return;
+    }
+
+    const tbody = document.querySelector("#tablaProductos tbody");
+    if (tbody && tbody.querySelectorAll("tr").length > 0) {
+        const ok = await confirmarSwal(
+            "Reemplazar lista",
+            "Se borrará la lista actual y se cargará la última orden confirmada. ¿Continuar?",
+            "Sí, cargar"
+        );
+        if (!ok) return;
+    }
+
+    try {
+        mostrarCargando("Buscando última orden...");
+        const res = await fetch(`/api/ordenes-compra/ultima-confirmada/almacen/${almacenId}`);
+
+        if (res.status === 204 || res.status === 404) {
+            cerrarCargando();
+            mostrarInfo("No hay órdenes confirmadas previas para este almacén.");
+            return;
+        }
+
+        if (!res.ok) throw new Error("Error al obtener la última orden.");
+
+        const data = await res.json();
+        const detalles = data.detalles || [];
+
+        if (detalles.length === 0) {
+            cerrarCargando();
+            mostrarInfo("La última orden está vacía.");
+            return;
+        }
+
+        if (tbody) tbody.innerHTML = "";
+
+        detalles.forEach((item) => {
+            const targetProductoId = item.productoId;
+            const producto = productosGlobal.find(p => String(p.id) === String(targetProductoId));
+
+            if (!producto) return; // Si el producto ya no existe en el catálogo, lo saltamos
+
+            const fila = document.createElement("tr");
+            fila.dataset.proveedor = escapeHtml(producto.proveedor?.nombre || "");
+
+            const cantidad = item.cantidad || 1;
+            const precioUnitario = item.precioUnitario || producto.precioActual || 0;
+            const metodoPago = item.metodoPago || "EFECTIVO";
+
+            fila.innerHTML = `
+                <td data-id="${producto.id}">${escapeHtml(producto.nombre)}</td>
+                <td><input type="number" class="form-control cantidad-item" min="0.01" step="0.01" value="${cantidad}"></td>
+                <td><input type="number" class="form-control precio-item" min="0" step="0.01" value="${precioUnitario}"></td>
+                <td>
+                    <select class="form-select metodo-pago-item">
+                        <option value="EFECTIVO" ${metodoPago === "EFECTIVO" ? "selected" : ""}>EFECTIVO</option>
+                        <option value="YAPE" ${metodoPago === "YAPE" ? "selected" : ""}>YAPE</option>
+                    </select>
+                </td>
+                <td class="importe-item text-end fw-semibold">S/ 0.00</td>
+                <td><button type="button" class="btn btn-sm btn-danger" onclick="eliminarFila(this)">X</button></td>
+            `;
+
+            tbody.appendChild(fila);
+
+            const cantidadInput = fila.querySelector(".cantidad-item");
+            const precioInput = fila.querySelector(".precio-item");
+            const metodoSelect = fila.querySelector(".metodo-pago-item");
+
+            cantidadInput.addEventListener("change", () => { recalcularFila(fila); actualizarResumenOrden(); guardarOrdenInmediata(); });
+            precioInput.addEventListener("change", () => { recalcularFila(fila); actualizarResumenOrden(); guardarOrdenInmediata(); });
+            metodoSelect.addEventListener("change", () => guardarOrdenInmediata());
+
+            recalcularFila(fila);
+        });
+
+        actualizarResumenOrden();
+        renderizarEstadoOrden();
+
+        guardarOrdenInmediata();
+
+        cerrarCargando();
+        mostrarExito("Última orden cargada con éxito.");
+
+    } catch (error) {
+        console.error(error);
+        cerrarCargando();
+        mostrarError("No se pudo cargar la última orden.");
+    }
+}

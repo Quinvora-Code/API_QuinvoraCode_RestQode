@@ -665,18 +665,29 @@ async function confirmarSalida() {
 }
 
 async function cancelarSalida() {
-    if (!salidaId) return mostrarInfoSalida("No hay salida pendiente.");
-    const ok = await confirmarSwalSalida("Cancelar salida", "Se eliminará la salida.", "Sí, cancelar");
+
+    const ok = await confirmarSwalSalida(
+        "Cancelar salida",
+        "Se limpiará todo el formulario y se descartarán los cambios.",
+        "Sí, cancelar"
+    );
+
     if (!ok) return;
 
     try {
-        mostrarCargandoSalida("Cancelando salida...");
-        const res = await fetch(`/api/salidas/${salidaId}`, { method: 'DELETE' });
-        if (!res.ok) throw new Error(await leerMensajeErrorSalida(res));
+
+        if (salidaId) {
+            mostrarCargandoSalida("Cancelando salida...");
+            const res = await fetch(`/api/salidas/${salidaId}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error(await leerMensajeErrorSalida(res) || "No se pudo cancelar en el servidor.");
+        }
 
         limpiarFormularioSalida();
-        cerrarCargandoSalida();
-        mostrarExitoSalida("Salida cancelada.");
+
+        if (salidaId) cerrarCargandoSalida();
+
+        mostrarExitoSalida("Formulario limpiado con éxito.");
+
     } catch (error) {
         console.error(error);
         cerrarCargandoSalida();
@@ -686,26 +697,44 @@ async function cancelarSalida() {
 
 function limpiarFormularioSalida() {
     salidaId = null;
+
+
     sessionStorage.removeItem("salidasUIState");
+
+
     const tbody = document.querySelector("#tablaSalida tbody");
     if (tbody) tbody.innerHTML = "";
+
     const buscador = document.getElementById("buscadorSalida");
     if (buscador) buscador.value = "";
+
     const resultados = document.getElementById("resultadosSalida");
     if (resultados) resultados.innerHTML = "";
+
+
     const almacenSelect = document.getElementById("almacenSalida");
     if (almacenSelect) almacenSelect.value = "";
+
     const localSelect = document.getElementById("localSalida");
     if (localSelect) localSelect.value = "";
-    const tipoDestinoSelect = document.getElementById("tipoDestinoSalida");
-    if (tipoDestinoSelect) tipoDestinoSelect.value = "LOCAL";
+
     const almacenDestinoSelect = document.getElementById("almacenDestinoSalida");
     if (almacenDestinoSelect) almacenDestinoSelect.value = "";
+
+    const tipoDestinoSelect = document.getElementById("tipoDestinoSalida");
+    if (tipoDestinoSelect) {
+        tipoDestinoSelect.value = "LOCAL";
+
+        document.getElementById("bloqueLocalSalida")?.classList.remove("d-none");
+        document.getElementById("bloqueAlmacenDestinoSalida")?.classList.add("d-none");
+    }
+
+
     document.getElementById("bloqueAreasDestinoSalida")?.classList.add("d-none");
     const gridCheckboxes = document.getElementById("checkboxesAreasDestinoContainer");
     if (gridCheckboxes) gridCheckboxes.innerHTML = "";
 
-    configurarTipoDestinoSalida();
+
     actualizarEstadoBotonesSalida();
     actualizarFlujoSalidaVisual();
     actualizarResumenSalida();

@@ -213,6 +213,7 @@ public class SalidaServiceImpl implements SalidaService {
     }
 
     @Override
+    @Transactional
     public void eliminar(Long id) {
         Salida salida = salidaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Salida no encontrada"));

@@ -1,5 +1,6 @@
 package com.loloyta.service.impl;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,8 +12,10 @@ import com.loloyta.model.Rol;
 import com.loloyta.repository.PermisoRepository;
 import com.loloyta.repository.RolRepository;
 import com.loloyta.service.RolService;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional
 public class RolServiceImpl implements RolService {
 
     @Autowired
@@ -57,7 +60,7 @@ public class RolServiceImpl implements RolService {
 
         return toResponse(rolRepository.save(rol));
     }
-    
+
     @Override
     public RolResponse crear(String nombre, String descripcion) {
         if (nombre == null || nombre.isBlank()) {
@@ -74,33 +77,25 @@ public class RolServiceImpl implements RolService {
         rol.setActivo(true);
         rol.setEsSistema(false);
 
-        Rol guardado = rolRepository.save(rol);
-
         List<String> codigosPermitidos = List.of(
-            "DASHBOARD_VER",
-            "PRODUCTOS_VER",
-            "PRODUCTOS_EDITAR",
-            "ORDENES_VER",
-            "ORDENES_CREAR",
-            "ORDENES_CONFIRMAR",
-            "SALIDAS_VER",
-            "SALIDAS_CREAR",
-            "SALIDAS_CONFIRMAR",
-            "MERMAS_VER",
-            "MERMAS_CREAR",
-            "MERMAS_CONFIRMAR",
-            "STOCK_VER",
-            "STOCK_ASIGNAR",
-            "STOCK_AUDITAR",
-            "LOCALES_VER"
+                "DASHBOARD_VER", "PRODUCTOS_VER", "PRODUCTOS_EDITAR",
+                "ORDENES_VER", "ORDENES_CREAR", "ORDENES_CONFIRMAR",
+                "SALIDAS_VER", "SALIDAS_CREAR", "SALIDAS_CONFIRMAR",
+                "MERMAS_VER", "MERMAS_CREAR", "MERMAS_CONFIRMAR",
+                "STOCK_VER", "STOCK_ASIGNAR", "STOCK_AUDITAR",
+                "LOCALES_VER"
         );
+
 
         List<Permiso> permisosBase = permisoRepository.findAll().stream()
                 .filter(p -> codigosPermitidos.contains(p.getCodigo()))
                 .toList();
 
-        guardado.setPermisos(permisosBase);
-        guardado = rolRepository.save(guardado);
+
+        rol.setPermisos(new ArrayList<>(permisosBase));
+
+
+        Rol guardado = rolRepository.save(rol);
 
         return toResponse(guardado);
     }

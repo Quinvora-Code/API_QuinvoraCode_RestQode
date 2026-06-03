@@ -10,7 +10,6 @@ let cargandoBorradorSalida = false;
 async function initSalidas() {
     await cargarAlmacenesSalida();
 
-    // 1. Intentamos restaurar la memoria de la pantalla
     const restaurado = await restaurarEstadoUISalidas();
 
     if (!restaurado) {
@@ -28,9 +27,12 @@ async function initSalidas() {
         await cargarAlmacenesDestinoSalida();
         await cargarProductosSalidaPorAlmacen();
         await cargarBorradorRemotoSalida();
+
+        restaurarChecksDeMemoria();
+
         actualizarFlujoSalidaVisual();
         actualizarResumenSalida();
-        guardarEstadoUISalidas(); // <-- Guarda en memoria
+        guardarEstadoUISalidas();
 
         const resDiv = document.getElementById("resultadosSalida");
         const input = document.getElementById("buscadorSalida");
@@ -41,14 +43,14 @@ async function initSalidas() {
     document.getElementById("localSalida")?.addEventListener("change", async function() {
         actualizarFlujoSalidaVisual();
         await cargarAreasDelLocalSeleccionado(this.value);
-        guardarEstadoUISalidas(); // <-- Guarda en memoria
+        guardarEstadoUISalidas();
         guardarSalidaInmediata();
     });
 
     document.getElementById("almacenDestinoSalida")?.addEventListener("change", async () => {
         await cargarProductosSalidaPorAlmacen();
         actualizarFlujoSalidaVisual();
-        guardarEstadoUISalidas(); // <-- Guarda en memoria
+        guardarEstadoUISalidas();
         guardarSalidaInmediata();
     });
 
@@ -59,6 +61,7 @@ async function initSalidas() {
 
     if (document.getElementById("almacenSalida")?.value) {
         await cargarBorradorRemotoSalida();
+        restaurarChecksDeMemoria();
     }
 }
 
@@ -875,10 +878,14 @@ function seleccionarTodasLasAreasSalida(masterCheckbox) {
 function evaluarEstadoCheckTodasAreas() {
     const checks = document.querySelectorAll(".check-area-item");
     const checkTodas = document.getElementById("checkTodasAreasSalida");
-    if (!checkTodas || checks.length === 0) return;
-    const todosMarcados = [...checks].every(chk => chk.checked);
-    checkTodas.checked = todosMarcados;
-    guardarEstadoUISalidas(); // <-- Guarda en memoria
+
+    if (checkTodas && checks.length > 0) {
+        const todosMarcados = [...checks].every(chk => chk.checked);
+        checkTodas.checked = todosMarcados;
+    }
+
+
+    guardarEstadoUISalidas();
     guardarSalidaInmediata();
 }
 
@@ -1068,5 +1075,27 @@ async function restaurarEstadoUISalidas() {
         return true;
     }
     return false;
+}
+
+function restaurarChecksDeMemoria() {
+    const stateStr = sessionStorage.getItem("salidasUIState");
+    if (!stateStr) return;
+
+    const state = JSON.parse(stateStr);
+
+    if (state.areas) {
+        const areasGuardadas = state.areas.split(", ").map(a => a.trim());
+        document.querySelectorAll(".check-area-item").forEach(chk => {
+            if (areasGuardadas.includes(chk.value.trim())) {
+                chk.checked = true;
+            }
+        });
+
+        const checkTodas = document.getElementById("checkTodasAreasSalida");
+        const checks = document.querySelectorAll(".check-area-item");
+        if (checkTodas && checks.length > 0) {
+            checkTodas.checked = [...checks].every(chk => chk.checked);
+        }
+    }
 }
 

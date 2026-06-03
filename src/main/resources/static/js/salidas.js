@@ -1,15 +1,24 @@
+
 let salidaId = null;
 let productosSalidaGlobal = [];
 let buscadorSalidaClickRegistrado = false;
-let productoSeleccionadoTemp = null;
+let productoSeleccionadoTemp = null; 
 let modalLotesInstance = null;
 let guardadoEnProcesoSalida = false;
+let cargandoBorradorSalida = false;
 
 async function initSalidas() {
     await cargarAlmacenesSalida();
-    await cargarLocalAutomaticoPorAlmacenSalida();
-    await cargarAlmacenesDestinoSalida();
-    configurarTipoDestinoSalida();
+
+    // 1. Intentamos restaurar la memoria de la pantalla
+    const restaurado = await restaurarEstadoUISalidas();
+
+    if (!restaurado) {
+        await cargarLocalAutomaticoPorAlmacenSalida();
+        await cargarAlmacenesDestinoSalida();
+    }
+
+    configurarTipoDestinoSalida(restaurado);
 
     const modalEl = document.getElementById('modalSeleccionLote');
     if (modalEl) modalLotesInstance = new bootstrap.Modal(modalEl);
@@ -21,6 +30,7 @@ async function initSalidas() {
         await cargarBorradorRemotoSalida();
         actualizarFlujoSalidaVisual();
         actualizarResumenSalida();
+        guardarEstadoUISalidas(); // <-- Guarda en memoria
 
         const resDiv = document.getElementById("resultadosSalida");
         const input = document.getElementById("buscadorSalida");
@@ -31,12 +41,14 @@ async function initSalidas() {
     document.getElementById("localSalida")?.addEventListener("change", async function() {
         actualizarFlujoSalidaVisual();
         await cargarAreasDelLocalSeleccionado(this.value);
+        guardarEstadoUISalidas(); // <-- Guarda en memoria
         guardarSalidaInmediata();
     });
 
     document.getElementById("almacenDestinoSalida")?.addEventListener("change", async () => {
         await cargarProductosSalidaPorAlmacen();
         actualizarFlujoSalidaVisual();
+        guardarEstadoUISalidas(); // <-- Guarda en memoria
         guardarSalidaInmediata();
     });
 
@@ -46,12 +58,11 @@ async function initSalidas() {
     actualizarResumenSalida();
 
     if (document.getElementById("almacenSalida")?.value) {
-        await cargarProductosSalidaPorAlmacen();
         await cargarBorradorRemotoSalida();
     }
 }
 
-function configurarTipoDestinoSalida() {
+function configurarTipoDestinoSalida(yaRestaurado = false) {
     const selectTipo = document.getElementById("tipoDestinoSalida");
     if (!selectTipo) return;
 
@@ -74,17 +85,18 @@ function configurarTipoDestinoSalida() {
         }
         await cargarProductosSalidaPorAlmacen();
         actualizarFlujoSalidaVisual();
+        guardarEstadoUISalidas(); // <-- Guarda en memoria
         guardarSalidaInmediata();
     };
 
     selectTipo.addEventListener("change", actualizarVista);
-    actualizarVista();
+    if (!yaRestaurado) actualizarVista();
 }
 
 async function cargarAlmacenesDestinoSalida() {
     const select = document.getElementById("almacenDestinoSalida");
     const almacenOrigenId = document.getElementById("almacenSalida")?.value;
-
+    
     if (!select) return;
 
     try {
@@ -96,18 +108,18 @@ async function cargarAlmacenesDestinoSalida() {
 
         select.innerHTML = `<option value="">Seleccione almacén destino</option>`;
 
-        data.filter(a => a.activo !== false)
-            .filter(a => String(a.id) !== String(almacenOrigenId || ""))
-            .forEach(a => {
-                select.innerHTML += `<option value="${a.id}">${escapeHtml(a.nombre)}</option>`;
-            });
+data.filter(a => a.activo !== false)
+    .filter(a => String(a.id) !== String(almacenOrigenId || ""))
+    .forEach(a => {
+        select.innerHTML += `<option value="${a.id}">${escapeHtml(a.nombre)}</option>`;
+    });
 
-        const existe = [...select.options].some(o => String(o.value) === String(valorActual));
-        select.value = existe ? valorActual : "";
+const existe = [...select.options].some(o => String(o.value) === String(valorActual));
+select.value = existe ? valorActual : "";
 
-    } catch (error) {
-        console.error(error);
-    }
+} catch (error) {
+    console.error(error);
+}
 }
 
 function configurarBuscadorSalida() {
@@ -533,6 +545,9 @@ function validarSalida() {
 }
 
 async function guardarSalidaInmediata() {
+
+    if (cargandoBorradorSalida) return;
+
     const almacenId = document.getElementById("almacenSalida")?.value;
     if (!almacenId) return;
 
@@ -574,9 +589,7 @@ async function crearCabeceraSalidaSilenciosa() {
     };
 
     const res = await fetch("/api/salidas", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
+        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
         body: JSON.stringify(payload)
     });
 
@@ -601,9 +614,7 @@ async function actualizarCabeceraSalidaSilenciosa() {
     };
 
     const res = await fetch(`/api/salidas/${salidaId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
+        method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include",
         body: JSON.stringify(payload)
     });
 
@@ -672,6 +683,7 @@ async function cancelarSalida() {
 
 function limpiarFormularioSalida() {
     salidaId = null;
+    sessionStorage.removeItem("salidasUIState");
     const tbody = document.querySelector("#tablaSalida tbody");
     if (tbody) tbody.innerHTML = "";
     const buscador = document.getElementById("buscadorSalida");
@@ -856,6 +868,7 @@ async function cargarAreasDelLocalSeleccionado(localId) {
 function seleccionarTodasLasAreasSalida(masterCheckbox) {
     const checks = document.querySelectorAll(".check-area-item");
     checks.forEach(chk => chk.checked = masterCheckbox.checked);
+    guardarEstadoUISalidas(); // <-- Guarda en memoria
     guardarSalidaInmediata();
 }
 
@@ -865,6 +878,7 @@ function evaluarEstadoCheckTodasAreas() {
     if (!checkTodas || checks.length === 0) return;
     const todosMarcados = [...checks].every(chk => chk.checked);
     checkTodas.checked = todosMarcados;
+    guardarEstadoUISalidas(); // <-- Guarda en memoria
     guardarSalidaInmediata();
 }
 
@@ -884,6 +898,8 @@ async function cargarBorradorRemotoSalida() {
     if (!almacenId) return;
 
     try {
+        cargandoBorradorSalida = true; // ACTIVA EL ESCUDO
+
         const res = await fetch(`/api/salidas/borrador/almacen/${almacenId}`);
         if (!res.ok) return;
 
@@ -991,5 +1007,66 @@ async function cargarBorradorRemotoSalida() {
         }
     } catch (error) {
         console.error(error);
+    } finally {
+        cargandoBorradorSalida = false;
     }
 }
+
+function guardarEstadoUISalidas() {
+    const estado = {
+        almacen: document.getElementById("almacenSalida")?.value || "",
+        tipo: document.getElementById("tipoDestinoSalida")?.value || "LOCAL",
+        local: document.getElementById("localSalida")?.value || "",
+        almacenDest: document.getElementById("almacenDestinoSalida")?.value || "",
+        areas: obtenerAreasDestinoConcatenadas() || ""
+    };
+    sessionStorage.setItem("salidasUIState", JSON.stringify(estado));
+}
+
+async function restaurarEstadoUISalidas() {
+    const stateStr = sessionStorage.getItem("salidasUIState");
+    if (!stateStr) return false;
+
+    const state = JSON.parse(stateStr);
+    const almacenSelect = document.getElementById("almacenSalida");
+
+    if (almacenSelect && state.almacen) {
+        almacenSelect.value = state.almacen;
+        await cargarLocalAutomaticoPorAlmacenSalida();
+        await cargarAlmacenesDestinoSalida();
+        await cargarProductosSalidaPorAlmacen();
+
+        const tipoSelect = document.getElementById("tipoDestinoSalida");
+        if (tipoSelect && state.tipo) {
+            tipoSelect.value = state.tipo;
+
+            if (state.tipo === "ALMACEN") {
+                document.getElementById("bloqueLocalSalida")?.classList.add("d-none");
+                document.getElementById("bloqueAlmacenDestinoSalida")?.classList.remove("d-none");
+                await cargarAlmacenesDestinoSalida();
+                const destSelect = document.getElementById("almacenDestinoSalida");
+                if (destSelect && state.almacenDest) destSelect.value = state.almacenDest;
+            } else {
+                document.getElementById("bloqueLocalSalida")?.classList.remove("d-none");
+                document.getElementById("bloqueAlmacenDestinoSalida")?.classList.add("d-none");
+                const localSelect = document.getElementById("localSalida");
+                if (localSelect && state.local) {
+                    localSelect.value = state.local;
+                    await cargarAreasDelLocalSeleccionado(state.local);
+                    if (state.areas) {
+                        const areasGuardadas = state.areas.split(", ").map(a => a.trim());
+                        document.querySelectorAll(".check-area-item").forEach(chk => {
+                            if (areasGuardadas.includes(chk.value.trim())) chk.checked = true;
+                        });
+                        const checkTodas = document.getElementById("checkTodasAreasSalida");
+                        const checks = document.querySelectorAll(".check-area-item");
+                        if (checkTodas && checks.length > 0) checkTodas.checked = [...checks].every(chk => chk.checked);
+                    }
+                }
+            }
+        }
+        return true;
+    }
+    return false;
+}
+

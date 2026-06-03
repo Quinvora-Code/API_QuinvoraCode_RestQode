@@ -64,3 +64,26 @@ document.addEventListener("DOMContentLoaded", () => {
         errorBox.classList.add("d-none");
     }
 });
+
+document.addEventListener("DOMContentLoaded", function() {
+    const togglePasswordBtn = document.getElementById('togglePasswordBtn');
+    const passwordInput = document.getElementById('password');
+    const toggleIcon = document.getElementById('toggleIcon');
+
+    togglePasswordBtn.addEventListener('click', function () {
+
+        const isPassword = passwordInput.getAttribute('type') === 'password';
+
+
+        passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
+
+
+        if (isPassword) {
+            toggleIcon.classList.remove('bi-eye-fill');
+            toggleIcon.classList.add('bi-eye-slash-fill');
+        } else {
+            toggleIcon.classList.remove('bi-eye-slash-fill');
+            toggleIcon.classList.add('bi-eye-fill');
+        }
+    });
+});

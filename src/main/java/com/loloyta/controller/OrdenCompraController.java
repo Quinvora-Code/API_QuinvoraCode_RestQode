@@ -90,4 +90,36 @@ public class OrdenCompraController {
 
         return ResponseEntity.ok(respuesta);
     }
+
+    @GetMapping("/ultima-confirmada/almacen/{almacenId}")
+    public ResponseEntity<?> obtenerUltimaOrdenConfirmada(@PathVariable Long almacenId) {
+
+        // Buscamos la última orden que esté CONFIRMADA
+        Optional<OrdenCompra> ultimaOrden = ordenCompraRepository
+                .findFirstByAlmacenesIdAndEstadoOrderByIdDesc(almacenId, "CONFIRMADA");
+
+        // Si no hay ninguna orden confirmada, devolvemos un 204 No Content
+        if (ultimaOrden.isEmpty()) {
+            return ResponseEntity.noContent().build();
+        }
+
+        OrdenCompra orden = ultimaOrden.get();
+        List<DetalleOrdenCompra> detalles = detalleRepository.findByOrdenCompraId(orden.getId());
+
+        Map<String, Object> respuesta = new HashMap<>();
+        respuesta.put("id", orden.getId());
+
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (DetalleOrdenCompra d : detalles) {
+            Map<String, Object> item = new HashMap<>();
+            item.put("productoId", d.getProducto().getId());
+            item.put("cantidad", d.getCantidad());
+            item.put("precioUnitario", d.getPrecioUnitario());
+            item.put("metodoPago", d.getMetodoPago());
+            items.add(item);
+        }
+        respuesta.put("detalles", items);
+
+        return ResponseEntity.ok(respuesta);
+    }
 }

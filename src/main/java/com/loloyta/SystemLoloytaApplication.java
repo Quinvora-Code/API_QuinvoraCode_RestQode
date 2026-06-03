@@ -18,7 +18,7 @@ public class SystemLoloytaApplication {
 	@Bean
 	CommandLineRunner probarHash(PasswordEncoder passwordEncoder) {
 	    return args -> {
-	        System.out.println("HASH PASSWORD => " + passwordEncoder.encode("password"));
+	        System.out.println("HASH PASSWORD => " + passwordEncoder.encode("Mbciber200619"));
 	    };
 	}
 

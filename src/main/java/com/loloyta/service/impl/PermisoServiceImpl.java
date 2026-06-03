@@ -14,8 +14,10 @@ import com.loloyta.model.Rol;
 import com.loloyta.repository.PermisoRepository;
 import com.loloyta.repository.RolRepository;
 import com.loloyta.service.PermisoService;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional
 public class PermisoServiceImpl implements PermisoService {
 
     @Autowired

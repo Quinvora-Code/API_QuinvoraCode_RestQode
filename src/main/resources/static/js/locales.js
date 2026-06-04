@@ -155,7 +155,6 @@ function editarLocal(id) {
     document.getElementById("localActivo").value = String(Boolean(local.activo));
     document.getElementById("localAlmacenId").value = local.almacen?.id ? String(local.almacen.id) : "";
 
-    // CARGAR ÁREAS SI TIENE
     const check = document.getElementById("localTieneAreas");
     if (check) {
         check.checked = !!local.tieneAreas;
@@ -163,7 +162,7 @@ function editarLocal(id) {
     }
 
     if (local.areas && local.areas.length > 0) {
-        areasTemporalesCrud = local.areas.map(a => a.nombre);
+        areasTemporalesCrud = local.areas.map(a => ({ id: a.id, nombre: a.nombre }));
         renderListaAreasCrud();
     }
 
@@ -188,8 +187,7 @@ async function guardarLocal() {
             id: Number(document.getElementById("localAlmacenId").value)
         },
         tieneAreas: tieneAreas,
-        // Convertimos el array de strings a objetos que JPA entienda como la entidad Area
-        areas: tieneAreas ? areasTemporalesCrud.map(nombreArea => ({ nombre: nombreArea })) : []
+        areas: tieneAreas ? areasTemporalesCrud : []
     };
 
     try {
@@ -216,7 +214,6 @@ async function guardarLocal() {
         mostrarErrorLocal(error.message || "No se pudo guardar el local.");
     }
 }
-
 async function desactivarLocalCrud(id, nombre) {
     const ok = await confirmarSwalLocal(
         "Desactivar local",
@@ -401,12 +398,12 @@ function agregarAreaAListaCrud() {
     const nombre = input?.value.trim();
     if (!nombre) return;
 
-    if (areasTemporalesCrud.some(a => a.toLowerCase() === nombre.toLowerCase())) {
+    if (areasTemporalesCrud.some(a => a.nombre.toLowerCase() === nombre.toLowerCase())) {
         mostrarInfoLocal("Esta área ya ha sido agregada.");
         return;
     }
 
-    areasTemporalesCrud.push(nombre);
+    areasTemporalesCrud.push({ id: null, nombre: nombre });
     input.value = "";
     renderListaAreasCrud();
 }
@@ -429,7 +426,7 @@ function renderListaAreasCrud() {
     areasTemporalesCrud.forEach((area, index) => {
         lista.innerHTML += `
             <li class="list-group-item d-flex justify-content-between align-items-center py-1 px-3 small">
-                <span><i class="bi bi-geo-alt text-secondary me-2"></i>${escapeHtmlLocal(area)}</span>
+                <span><i class="bi bi-geo-alt text-secondary me-2"></i>${escapeHtmlLocal(area.nombre)}</span>
                 <button type="button" class="btn btn-link text-danger p-0 border-0" onclick="eliminarAreaDeListaCrud(${index})">
                     <i class="bi bi-trash-fill"></i>
                 </button>

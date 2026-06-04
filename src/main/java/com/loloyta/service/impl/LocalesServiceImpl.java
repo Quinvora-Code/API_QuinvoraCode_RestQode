@@ -4,12 +4,14 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import com.loloyta.model.Area;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.loloyta.model.Locales;
 import com.loloyta.repository.LocalesRepository;
 import com.loloyta.service.LocalesService;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class LocalesServiceImpl implements LocalesService {
@@ -41,6 +43,7 @@ public class LocalesServiceImpl implements LocalesService {
     }
 
     @Override
+    @Transactional
     public Locales actualizarLocal(Long id, Locales localActualizado) {
 
         Locales local = localesRepository.findById(id)
@@ -50,6 +53,18 @@ public class LocalesServiceImpl implements LocalesService {
         local.setUbicacion(localActualizado.getUbicacion());
         local.setActivo(localActualizado.getActivo());
         local.setAlmacen(localActualizado.getAlmacen());
+
+        if (localActualizado.getTieneAreas() != null) {
+            local.setTieneAreas(localActualizado.getTieneAreas());
+        }
+
+        local.getAreas().clear();
+        if (localActualizado.getTieneAreas() != null && localActualizado.getTieneAreas() && localActualizado.getAreas() != null) {
+            for (Area areaNueva : localActualizado.getAreas()) {
+                areaNueva.setLocal(local);
+                local.getAreas().add(areaNueva);
+            }
+        }
 
         return localesRepository.save(local);
     }

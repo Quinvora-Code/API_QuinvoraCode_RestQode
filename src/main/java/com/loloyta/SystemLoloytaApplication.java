@@ -12,15 +12,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 public class SystemLoloytaApplication {
 
 	public static void main(String[] args) {
+
 		SpringApplication.run(SystemLoloytaApplication.class, args);
+
+		System.out.println("SISTEMA LOLOYTA INICIALIZADO SATISFACTORIAMENTE:)");
 	}
-	
-	@Bean
-	CommandLineRunner probarHash(PasswordEncoder passwordEncoder) {
-	    return args -> {
-	        System.out.println("HASH PASSWORD => " + passwordEncoder.encode("Mbciber200619"));
-	    };
-	}
+
 
 
 }

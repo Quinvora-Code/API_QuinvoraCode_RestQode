@@ -174,7 +174,7 @@ function cargar(event, url, element = null) {
             contenido.className = "fade-in-soft";
             contenido.innerHTML = html;
 
-            document.querySelectorAll(".topbar-nav-link").forEach(link => {
+            document.querySelectorAll(".topbar-nav-link, .submenu-link").forEach(link => {
                 link.classList.remove("active");
             });
 
@@ -969,10 +969,19 @@ async function cargarNotificacionesPanel() {
     }
 }
 
+function closeAllPanels(exceptId = null) {
+    ["panelNotificaciones", "panelAjustes", "panelOperaciones", "panelRegistros", "panelUsers"].forEach(id => {
+        if (id === exceptId) return;
+        const panel = document.getElementById(id);
+        if (panel) panel.classList.remove("show");
+    });
+}
+
 function toggleNotificaciones(event) {
     if (event) event.stopPropagation();
 
     const panel = document.getElementById("panelNotificaciones");
+    closeAllPanels("panelNotificaciones");
 
     if (!panel.classList.contains("show")) {
         cargarNotificacionesPanel();
@@ -982,13 +991,138 @@ function toggleNotificaciones(event) {
     }
 }
 
-document.addEventListener("click", function (event) {
-    const panel = document.getElementById("panelNotificaciones");
-    const botonNotif = document.querySelector(".topbar-icon-btn[title='Notificaciones']");
+function togglePanel(event, panelId) {
+    if (event) event.stopPropagation();
 
-    if (panel && panel.classList.contains("show")) {
-        if (!panel.contains(event.target) && !botonNotif.contains(event.target)) {
-            panel.classList.remove("show");
-        }
+    const panel = document.getElementById(panelId);
+    if (!panel) return;
+
+    closeAllPanels(panelId);
+    panel.classList.toggle("show");
+}
+
+function cargarAjustesPanel() {
+    const sesion = obtenerSesionUsuario();
+    const panel = document.getElementById("panelAjustes");
+
+    if (!panel) return;
+
+    const nombre = escapeHtml(obtenerNombreMostrableUsuario());
+    const usuario = escapeHtml(sesion?.username || "No definido");
+    const rol = escapeHtml(sesion?.rol || "No definido");
+
+    panel.innerHTML = `
+        <div style="padding:14px; border-bottom:1px solid #f1f1f1;">
+            <div style="font-size:0.85rem; color:#6b7280; margin-bottom:4px;">Sesión activa</div>
+            <div style="font-weight:600;">${nombre}</div>
+            <div style="font-size:0.85rem; color:#6b7280;">${usuario} · ${rol}</div>
+        </div>
+        <div class="ajustes-item" onclick="mostrarInfoSesion()" style="padding:14px; cursor:pointer; border-bottom:1px solid #f1f1f1;">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <i class="bi bi-person-circle" style="font-size:1.1rem; color:#4b5563;"></i>
+                <div>
+                    <div style="font-weight:600;">Mi sesión</div>
+                    <div style="font-size:0.8rem; color:#6b7280;">Ver información de usuario</div>
+                </div>
+            </div>
+        </div>
+        <div class="ajustes-item" onclick="cerrarSesion()" style="padding:14px; cursor:pointer;">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <i class="bi bi-box-arrow-right" style="font-size:1.1rem; color:#4b5563;"></i>
+                <div>
+                    <div style="font-weight:600;">Cerrar sesión</div>
+                    <div style="font-size:0.8rem; color:#6b7280;">Volver al login</div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function toggleAjustes(event) {
+    if (event) event.stopPropagation();
+
+    const panel = document.getElementById("panelAjustes");
+    const notifPanel = document.getElementById("panelNotificaciones");
+
+    if (notifPanel && notifPanel.classList.contains("show")) {
+        notifPanel.classList.remove("show");
+    }
+
+    if (!panel.classList.contains("show")) {
+        cargarAjustesPanel();
+        panel.classList.add("show");
+    } else {
+        panel.classList.remove("show");
+    }
+}
+
+function mostrarInfoSesion() {
+    const sesion = obtenerSesionUsuario();
+
+    if (!sesion) {
+        cerrarSesion();
+        return;
+    }
+
+    const html = `
+        <div style="text-align:left; line-height:1.5; font-size:0.95rem;">
+            <strong>Nombre:</strong> ${escapeHtml(obtenerNombreMostrableUsuario())}<br>
+            <strong>Usuario:</strong> ${escapeHtml(sesion.username || "-")}<br>
+            <strong>Rol:</strong> ${escapeHtml(sesion.rol || "-")}<br>
+            <strong>Correo:</strong> ${escapeHtml(sesion.correo || "-")}<br>
+        </div>
+    `;
+
+    Swal.fire({
+        title: 'Información de sesión',
+        html,
+        icon: 'info',
+        confirmButtonText: 'Aceptar'
+    });
+}
+
+function cerrarSesion() {
+    sessionStorage.removeItem("sesionUsuario");
+    window.location.href = "/login";
+}
+
+document.addEventListener("click", function (event) {
+    const panelNotificaciones = document.getElementById("panelNotificaciones");
+    const ajustesPanel = document.getElementById("panelAjustes");
+    const panelOperaciones = document.getElementById("panelOperaciones");
+    const panelRegistros = document.getElementById("panelRegistros");
+    const panelUsers = document.getElementById("panelUsers");
+    const botonNotif = document.querySelector(".topbar-icon-btn[title='Notificaciones']");
+    const botonAjustes = document.querySelector(".topbar-icon-btn[title='Ajustes']");
+    const botonOperaciones = document.querySelector(".topbar-group-btn[onclick*='panelOperaciones']");
+    const botonRegistros = document.querySelector(".topbar-group-btn[onclick*='panelRegistros']");
+    const botonUsers = document.querySelector(".topbar-group-btn[onclick*='panelUsers']");
+
+    if (panelNotificaciones && panelNotificaciones.classList.contains("show") && !panelNotificaciones.contains(event.target) && !botonNotif.contains(event.target)) {
+        panelNotificaciones.classList.remove("show");
+    }
+    if (ajustesPanel && ajustesPanel.classList.contains("show") && !ajustesPanel.contains(event.target) && !botonAjustes.contains(event.target)) {
+        ajustesPanel.classList.remove("show");
+    }
+    if (panelOperaciones && panelOperaciones.classList.contains("show") && !panelOperaciones.contains(event.target) && !botonOperaciones.contains(event.target)) {
+        panelOperaciones.classList.remove("show");
+    }
+    if (panelRegistros && panelRegistros.classList.contains("show") && !panelRegistros.contains(event.target) && !botonRegistros.contains(event.target)) {
+        panelRegistros.classList.remove("show");
+    }
+    if (panelUsers && panelUsers.classList.contains("show") && !panelUsers.contains(event.target) && !botonUsers.contains(event.target)) {
+        panelUsers.classList.remove("show");
     }
 });
+
+function initTopbar() {
+    aplicarPermisosEnTopbar();
+    aplicarDatosUsuarioEnUI();
+    actualizarBadgeNotificaciones();
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initTopbar);
+} else {
+    initTopbar();
+}

@@ -13,7 +13,7 @@ public class Area {
 
     private String nombre;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "local_id")
     @JsonBackReference
     private Locales local;

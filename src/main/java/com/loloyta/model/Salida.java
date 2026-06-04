@@ -18,22 +18,22 @@ public class Salida {
     
     private String tipoDestino; // LOCAL o ALMACEN
     
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "almacen_destino_id")
     private Almacenes almacenDestino;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "almacen_id")
     private Almacenes almacenes;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "local_id")
     private Locales locales;
 
 	@Column(name = "areas_destino")
 	private String areasDestino;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "usuario_id")
     private Usuario usuario;
 

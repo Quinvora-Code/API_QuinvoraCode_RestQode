@@ -5,7 +5,9 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import com.loloyta.dto.MovimientoFlatDto;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import com.loloyta.dto.MovimientoResumenDto;
@@ -23,6 +25,7 @@ import com.loloyta.dto.MovimientoDetalleDto;
 import com.loloyta.dto.MovimientoDetalleItemDto;
 import com.loloyta.repository.DetalleOrdenCompraRepository;
 import com.loloyta.repository.DetalleSalidaRepository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class MovimientoServiceImpl implements MovimientoService {
@@ -63,18 +66,22 @@ public class MovimientoServiceImpl implements MovimientoService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<MovimientoResumenDto> listarResumen() {
 
-        List<Movimiento> movimientos = repository.findAllByOrderByFechaDesc();
+        List<Long> ids = repository.findTopMovimientoIds(PageRequest.of(0, 300));
 
-        Map<String, List<Movimiento>> agrupados = movimientos.stream()
+        if (ids.isEmpty()) return new ArrayList<>();
+
+        List<MovimientoFlatDto> movimientos = repository.findFlatResumenByIds(ids);
+        Map<String, List<MovimientoFlatDto>> agrupados = movimientos.stream()
                 .collect(Collectors.groupingBy(m -> {
-                    if (m.getOrdenCompra() != null) {
-                        return "OC-" + m.getOrdenCompra().getId();
-                    } else if (m.getSalida() != null) {
-                        return "SAL-" + m.getSalida().getId();
-                    } else if (m.getMerma() != null) {
-                        return "MER-" + m.getMerma().getId();
+                    if (m.getOrdenCompraId() != null) {
+                        return "OC-" + m.getOrdenCompraId();
+                    } else if (m.getSalidaId() != null) {
+                        return "SAL-" + m.getSalidaId();
+                    } else if (m.getMermaId() != null) {
+                        return "MER-" + m.getMermaId();
                     } else {
                         return "OTRO-" + m.getId();
                     }
@@ -82,35 +89,27 @@ public class MovimientoServiceImpl implements MovimientoService {
 
         List<MovimientoResumenDto> resumen = new ArrayList<>();
 
-        for (Map.Entry<String, List<Movimiento>> entry : agrupados.entrySet()) {
-
-            List<Movimiento> lista = entry.getValue();
-            Movimiento primero = lista.get(0);
+        for (Map.Entry<String, List<MovimientoFlatDto>> entry : agrupados.entrySet()) {
+            List<MovimientoFlatDto> lista = entry.getValue();
+            MovimientoFlatDto primero = lista.get(0);
 
             BigDecimal importeTotal = BigDecimal.ZERO;
 
-            for (Movimiento m : lista) {
+            for (MovimientoFlatDto m : lista) {
                 BigDecimal cantidad = m.getCantidad() != null ? m.getCantidad() : BigDecimal.ZERO;
-
-                BigDecimal precio = BigDecimal.ZERO;
-                if (m.getProducto() != null && m.getProducto().getPrecioActual() != null) {
-                    precio = BigDecimal.valueOf(m.getProducto().getPrecioActual());
-                }
-
+                BigDecimal precio = m.getPrecioActual() != null ? BigDecimal.valueOf(m.getPrecioActual()) : BigDecimal.ZERO;
                 importeTotal = importeTotal.add(cantidad.multiply(precio));
             }
-            
+
             String usuarioNombre = "-";
-
-            if (primero.getUsuario() != null) {
-                Usuario u = primero.getUsuario();
-
+            if (primero.getUsuarioNombre() != null || primero.getUsuarioApellido() != null) {
                 String nombreCompleto = java.util.stream.Stream
-                        .of(u.getNombre(), u.getApellido())
+                        .of(primero.getUsuarioNombre(), primero.getUsuarioApellido())
                         .filter(Objects::nonNull)
                         .collect(Collectors.joining(" "));
-
-                usuarioNombre = nombreCompleto.isBlank() ? u.getUsername() : nombreCompleto;
+                usuarioNombre = nombreCompleto.isBlank() ? primero.getUsuarioUsername() : nombreCompleto;
+            } else if (primero.getUsuarioUsername() != null) {
+                usuarioNombre = primero.getUsuarioUsername();
             }
 
             resumen.add(new MovimientoResumenDto(
@@ -124,7 +123,6 @@ public class MovimientoServiceImpl implements MovimientoService {
         }
 
         resumen.sort((a, b) -> b.getFecha().compareTo(a.getFecha()));
-
         return resumen;
     }
 

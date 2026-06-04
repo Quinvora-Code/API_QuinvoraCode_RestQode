@@ -15,7 +15,7 @@ public class Locales {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 	
-	@ManyToOne
+	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "almacen_id")
 	private Almacenes almacen;
 

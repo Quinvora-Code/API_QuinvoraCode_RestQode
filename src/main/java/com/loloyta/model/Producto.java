@@ -24,7 +24,7 @@ public class Producto {
     private String descripcion;
 
     @NotNull(message = "La categoría es obligatoria")
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "categoria_id")
     private Categorias categoria;
 

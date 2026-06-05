@@ -24,81 +24,93 @@
 		</div>
 	</div>
 
-    <div class="topbar-modern__center" id="topbarMenu">
-        <a href="#" class="topbar-nav-link active" data-permiso="DASHBOARD_VER" onclick="irResumen(event, this)">Resumen</a>
+	<div class="topbar-modern__center" id="topbarMenu">
+		<a href="#" class="topbar-nav-link active" data-permiso="DASHBOARD_VER" onclick="irResumen(event, this)">Resumen</a>
 
-        <div class="topbar-menu-group">
-            <button class="topbar-nav-link topbar-group-btn" type="button" onclick="togglePanel(event, 'panelOperaciones')">
-                Operaciones <i class="bi bi-chevron-down"></i>
-            </button>
-            <div id="panelOperaciones" class="panel-notificaciones-moderno topbar-submenu-panel">
-                <button class="submenu-link" data-permiso="ORDENES_VER" onclick="cargar(event, '/ordenes', this)">Órdenes</button>
-                <button class="submenu-link" data-permiso="SALIDAS_VER" onclick="cargar(event, '/salidas', this)">Salidas</button>
-                <button class="submenu-link" data-permiso="MERMAS_VER" onclick="cargar(event, '/mermas', this)">Mermas</button>
-            </div>
-        </div>
+		<div class="topbar-menu-group">
+			<button class="topbar-nav-link topbar-group-btn" type="button" onclick="togglePanel(event, 'panelOperaciones')">
+				Operaciones <i class="bi bi-chevron-down"></i>
+			</button>
+			<div id="panelOperaciones" class="panel-notificaciones-moderno topbar-submenu-panel">
+				<button class="submenu-link" data-permiso="ORDENES_VER" onclick="cargar(event, '/ordenes', this)">Órdenes</button>
+				<button class="submenu-link" data-permiso="SALIDAS_VER" onclick="cargar(event, '/salidas', this)">Salidas</button>
+				<button class="submenu-link" data-permiso="MERMAS_VER" onclick="cargar(event, '/mermas', this)">Mermas</button>
+			</div>
+		</div>
 
-        <div class="topbar-menu-group">
-            <button class="topbar-nav-link topbar-group-btn" type="button" onclick="togglePanel(event, 'panelRegistros')">
-                Registros <i class="bi bi-chevron-down"></i>
-            </button>
-            <div id="panelRegistros" class="panel-notificaciones-moderno topbar-submenu-panel">
-                <button class="submenu-link" data-permiso="STOCK_VER" onclick="cargar(event, '/stock', this)">Stock</button>
-                <button class="submenu-link" data-permiso="MOVIMIENTOS_VER" onclick="cargar(event, '/movimientos', this)">Movimientos</button>
-                <button class="submenu-link" data-permiso="ALMACENES_VER" onclick="cargar(event, '/almacenes', this)">Almacenes</button>
-                <button class="submenu-link" data-permiso="LOCALES_VER" onclick="cargar(event, '/locales', this)">Locales</button>
-                <button class="submenu-link" data-permiso="PROVEEDORES_VER" onclick="cargar(event, '/proveedores', this)">Proveedores</button>
-            </div>
-        </div>
+		<div class="topbar-menu-group">
+			<button class="topbar-nav-link topbar-group-btn" type="button" onclick="togglePanel(event, 'panelRegistros')">
+				Registros <i class="bi bi-chevron-down"></i>
+			</button>
+			<div id="panelRegistros" class="panel-notificaciones-moderno topbar-submenu-panel">
+				<button class="submenu-link" data-permiso="STOCK_VER" onclick="cargar(event, '/stock', this)">Stock</button>
+				<button class="submenu-link" data-permiso="MOVIMIENTOS_VER" onclick="cargar(event, '/movimientos', this)">Movimientos</button>
+				<button class="submenu-link" data-permiso="ALMACENES_VER" onclick="cargar(event, '/almacenes', this)">Almacenes</button>
+				<button class="submenu-link" data-permiso="LOCALES_VER" onclick="cargar(event, '/locales', this)">Locales</button>
+				<button class="submenu-link" data-permiso="PROVEEDORES_VER" onclick="cargar(event, '/proveedores', this)">Proveedores</button>
+			</div>
+		</div>
 
-        <div class="topbar-menu-group">
-            <button class="topbar-nav-link topbar-group-btn" type="button" onclick="togglePanel(event, 'panelUsers')">
-                Users <i class="bi bi-chevron-down"></i>
-            </button>
-            <div id="panelUsers" class="panel-notificaciones-moderno topbar-submenu-panel">
-                <button class="submenu-link" data-permiso="USUARIOS_VER" onclick="cargar(event, '/usuarios', this)">Usuarios</button>
-                <button class="submenu-link" data-permiso="ROLES_VER" onclick="cargar(event, '/roles', this)">Roles</button>
-            </div>
-        </div>
-    </div>
+		<div class="topbar-menu-group">
+			<button class="topbar-nav-link topbar-group-btn" type="button" onclick="togglePanel(event, 'panelUsers')">
+				Users <i class="bi bi-chevron-down"></i>
+			</button>
+			<div id="panelUsers" class="panel-notificaciones-moderno topbar-submenu-panel">
+				<button class="submenu-link" data-permiso="USUARIOS_VER" onclick="cargar(event, '/usuarios', this)">Usuarios</button>
+				<button class="submenu-link" data-permiso="ROLES_VER" onclick="cargar(event, '/roles', this)">Roles</button>
+			</div>
+		</div>
 
-    <div class="topbar-modern__right">
+		<div class="mobile-profile-section">
+			<div class="mobile-profile-item" onclick="mostrarInfoSesion()">
+				<i class="bi bi-person-circle"></i> Mi sesión
+			</div>
+			<div class="mobile-profile-item" onclick="cerrarSesion()">
+				<i class="bi bi-box-arrow-right"></i> Cerrar sesión
+			</div>
+		</div>
+	</div>
+
+	<div class="topbar-modern__right">
 		<div style="position: relative;">
 			<button class="topbar-icon-btn" type="button" title="Notificaciones" onclick="toggleNotificaciones(event)">
 				<i class="bi bi-bell"></i>
 				<span id="notificationBadge" class="notification-badge" style="display:none;">0</span>
 			</button>
+			<div id="panelNotificaciones" class="panel-notificaciones-moderno"></div>
+		</div>
 
-			<div id="panelNotificaciones" class="panel-notificaciones-moderno">
+		<div class="desktop-only" style="position: relative;">
+			<button class="topbar-icon-btn" type="button" title="Ajustes" onclick="toggleAjustes(event)">
+				<i class="bi bi-gear"></i>
+			</button>
+			<div id="panelAjustes" class="panel-notificaciones-moderno">
+				<div class="ajustes-item" onclick="mostrarInfoSesion()" style="padding:14px; cursor:pointer; border-bottom:1px solid #f1f1f1;">
+					<div style="display:flex; align-items:center; gap:12px;">
+						<i class="bi bi-person-circle" style="font-size:1.1rem; color:#4b5563;"></i>
+						<div>
+							<div style="font-weight:600;">Mi sesión</div>
+							<div style="font-size:0.8rem; color:#6b7280;">Ver información de usuario</div>
+						</div>
+					</div>
+				</div>
+				<div class="ajustes-item" onclick="cerrarSesion()" style="padding:14px; cursor:pointer;">
+					<div style="display:flex; align-items:center; gap:12px;">
+						<i class="bi bi-box-arrow-right" style="font-size:1.1rem; color:#4b5563;"></i>
+						<div>
+							<div style="font-weight:600;">Cerrar sesión</div>
+							<div style="font-size:0.8rem; color:#6b7280;">Volver al login</div>
+						</div>
+					</div>
+				</div>
 			</div>
 		</div>
-        <div style="position: relative;">
-            <button class="topbar-icon-btn" type="button" title="Ajustes" onclick="toggleAjustes(event)">
-                <i class="bi bi-gear"></i>
-            </button>
-            <div id="panelAjustes" class="panel-notificaciones-moderno">
-                <div class="ajustes-item" onclick="mostrarInfoSesion()" style="padding:14px; cursor:pointer; border-bottom:1px solid #f1f1f1;">
-                    <div style="display:flex; align-items:center; gap:12px;">
-                        <i class="bi bi-person-circle" style="font-size:1.1rem; color:#4b5563;"></i>
-                        <div>
-                            <div style="font-weight:600;">Mi sesión</div>
-                            <div style="font-size:0.8rem; color:#6b7280;">Ver información de usuario</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="ajustes-item" onclick="cerrarSesion()" style="padding:14px; cursor:pointer;">
-                    <div style="display:flex; align-items:center; gap:12px;">
-                        <i class="bi bi-box-arrow-right" style="font-size:1.1rem; color:#4b5563;"></i>
-                        <div>
-                            <div style="font-weight:600;">Cerrar sesión</div>
-                            <div style="font-size:0.8rem; color:#6b7280;">Volver al login</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="topbar-user-avatar" id="topbarUserInitials">U</div>
-    </div>
+		<div class="topbar-user-avatar desktop-only" id="topbarUserInitials">U</div>
+
+		<button class="topbar-hamburger" onclick="document.getElementById('topbarMenu').classList.toggle('menu-abierto')">
+			<i class="bi bi-list"></i>
+		</button>
+	</div>
 </nav>
 
 <div class="page-wrap page-wrap-dashboard">

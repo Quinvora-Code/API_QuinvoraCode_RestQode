@@ -868,3 +868,218 @@ topbar-nav-link[data-permiso] {
     justify-content: center;
     overflow: hidden;
 }
+
+
+
+/* =======================================================
+   RESPONSIVE PARA EL DASHBOARD / RESUMEN (MÓVILES)
+   ======================================================= */
+
+@media (max-width: 768px) {
+    /* 1. Ajustar el contenedor principal y reducir los espacios gigantes */
+    .dashboard-riotter-root {
+        padding: 24px 16px;
+        gap: 16px;
+    }
+
+    /* 2. Hacer que los botones de acción sean amigables para los dedos (100% ancho) */
+    .dashboard-riotter-actions {
+        flex-direction: column;
+        width: 100%;
+        margin-bottom: 30px;
+    }
+
+    .dashboard-riotter-actions .btn {
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+
+    /* 3. Ajustar las tarjetas de registros importantes para que no se desborden */
+    .dashboard-important-grid {
+        flex-direction: column;
+        gap: 12px;
+        margin-bottom: 30px;
+    }
+
+    .dashboard-important-card {
+        min-width: 100%;
+    }
+
+    .topbar-modern__center {
+        display: flex;
+        overflow-x: auto;
+        white-space: nowrap;
+        padding-bottom: 8px;
+        width: 100%;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .topbar-modern__center::-webkit-scrollbar {
+        height: 3px;
+    }
+    .topbar-modern__center::-webkit-scrollbar-thumb {
+        background-color: #eadbcf;
+        border-radius: 4px;
+    }
+}
+
+@media (max-width: 576px) {
+    .dashboard-riotter-root {
+        padding: 16px 12px;
+    }
+
+    .dashboard-riotter-title {
+        font-size: 1.6rem;
+    }
+
+    .dashboard-block {
+        padding: 16px 14px;
+    }
+
+    .dashboard-table-head {
+        display: none !important;
+    }
+
+    .dashboard-row,
+    .dashboard-row--summary,
+    .dashboard-row--activity {
+        display: flex !important;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+        padding: 14px;
+        border: 1px solid #f0e5db;
+        border-radius: 12px;
+        margin-bottom: 12px;
+        background: #fffdfb;
+        box-shadow: 0 2px 6px rgba(90, 52, 27, 0.02);
+    }
+
+    .dashboard-row {
+        border-bottom: 1px solid #f0e5db;
+    }
+
+    .dashboard-row:last-child {
+        margin-bottom: 0;
+    }
+
+    .dashboard-mini-panel {
+        padding: 14px;
+    }
+
+    .dashboard-mini-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+}
+
+
+
+
+
+.topbar-hamburger,
+.mobile-profile-section {
+    display: none;
+}
+
+
+@media (max-width: 768px) {
+
+    .topbar-modern {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+    }
+
+    .desktop-only {
+        display: none !important;
+    }
+
+
+    .topbar-hamburger {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 38px;
+        height: 38px;
+        border: none;
+        background: #f6e0d3;
+        color: #8b3d2d;
+        border-radius: 10px;
+        font-size: 1.6rem;
+        cursor: pointer;
+        margin-left: 8px;
+        transition: all 0.2s ease;
+    }
+
+
+    .topbar-modern__center {
+        display: none;
+        flex-direction: column;
+        width: 100%;
+        order: 3;
+        margin-top: 14px;
+        background: #fffdfb;
+        padding: 16px;
+        border-radius: 18px;
+        box-shadow: 0 12px 30px rgba(90, 52, 27, 0.12);
+        border: 1px solid #efe2d4;
+    }
+
+    .topbar-modern__center.menu-abierto {
+        display: flex;
+        animation: slideDownMenu 0.3s ease;
+    }
+
+    .topbar-nav-link,
+    .topbar-group-btn {
+        width: 100%;
+        justify-content: space-between;
+        padding: 12px 14px;
+        font-size: 1.05rem;
+    }
+
+    .topbar-submenu-panel {
+        position: relative;
+        top: 0;
+        width: 100%;
+        box-shadow: none;
+        border-radius: 0;
+        padding-left: 16px;
+        border-left: 2px solid #f6e0d3;
+        margin-top: 5px;
+    }
+
+    .mobile-profile-section {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        border-top: 1px solid #efe2d4;
+        margin-top: 12px;
+        padding-top: 12px;
+        gap: 8px;
+    }
+
+    .mobile-profile-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        color: #5b3c35;
+        font-weight: 600;
+        border-radius: 12px;
+        cursor: pointer;
+    }
+
+    .mobile-profile-item:hover {
+        background: #f8eee8;
+    }
+}
+
+@keyframes slideDownMenu {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+}

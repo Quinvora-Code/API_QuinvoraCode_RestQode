@@ -1710,17 +1710,12 @@ body {
 }
 
 
-.page-wrap {
-	padding-bottom: 120px !important;
-}
+
 
 @media (max-width: 768px) {
 	.floating-actions-bar {
 		bottom: 16px;
 		padding: 0 16px;
-	}
-	.page-wrap {
-		padding-bottom: 140px !important;
 	}
 }
 

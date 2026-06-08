@@ -114,10 +114,177 @@ function limpiarBuscadorProveedor() {
     renderTablaProveedores(proveedoresGlobal);
 }
 
-function abrirModalProveedor() {
+// 1. FUNCIÓN PRINCIPAL: Se dispara al dar clic en "Nuevo Proveedor"
+async function abrirModalProveedor() {
     limpiarFormularioProveedor();
     setTituloModalProveedor("Nuevo Proveedor", "Completa la información del proveedor.");
-    modalProveedorInstance?.show();
+
+    // Paso 1: Alerta inicial de decisión
+    const seleccion = await Swal.fire({
+        title: 'Registro de Proveedor',
+        text: '¿Cómo deseas registrar al proveedor?',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Rellenar con RUC (Automático)',
+        cancelButtonText: 'Registrar manualmente',
+        confirmButtonColor: '#198754',
+        cancelButtonColor: '#6c757d',
+        reverseButtons: true
+    });
+
+    // Si el usuario decide rellenar automáticamente con RUC
+    if (seleccion.isConfirmed) {
+        solicitarRucInicial();
+    } else if (seleccion.dismiss === Swal.DismissReason.cancel) {
+        // Si decide manual, abrimos el modal vacío (pero el botón inline seguirá ahí)
+        modalProveedorInstance?.show();
+    }
+}
+
+// Paso 2: Segunda Alerta - Solicita el número de RUC
+async function solicitarRucInicial() {
+    const { value: rucInput } = await Swal.fire({
+        title: 'Consulta RUC Automática',
+        input: 'text',
+        inputLabel: 'Ingresa los 11 dígitos del RUC:',
+        inputPlaceholder: '20601030013',
+        showCancelButton: true,
+        cancelButtonText: 'Cancelar',
+        confirmButtonText: 'Consultar',
+        inputValidator: (value) => {
+            if (!/^\d{11}$/.test(value.trim())) {
+                return '¡Debes ingresar un RUC válido de 11 números!';
+            }
+        }
+    });
+
+    if (rucInput) {
+        // Ejecutamos la consulta con animación de carga y éxito
+        await ejecutarConsultaRucProceso(rucInput.trim());
+    }
+}
+
+// Paso 3: Animación de carga, éxito y autocompletado
+async function ejecutarConsultaRucProceso(ruc) {
+    try {
+        // Animación de carga integrada
+        Swal.fire({
+            title: 'Consultando SUNAT...',
+            text: 'Obteniendo datos de la empresa',
+            allowOutsideClick: false,
+            didOpen: () => {
+                Swal.showLoading();
+            }
+        });
+
+        // Petición al backend (Spring Boot)
+        const response = await fetch(`/api/proveedores/consultar-ruc/${ruc}`);
+
+        if (!response.ok) {
+            const errorMsg = await leerMensajeErrorProveedor(response);
+            throw new Error(errorMsg || "No se pudo obtener la información del RUC.");
+        }
+
+        const data = await response.json();
+
+        // Corrección: Leemos razon_social o razonSocial por si cambia el backend
+        const razonSocial = data.razon_social || data.razonSocial || "";
+
+        // Rellenamos los campos del modal en memoria
+        document.getElementById("proveedorRuc").value = ruc;
+        document.getElementById("proveedorNombre").value = razonSocial;
+
+        let direccionCompleta = data.direccion || "";
+        if (data.distrito && data.provincia) {
+            // Limpiamos los guiones vacíos que a veces manda la SUNAT
+            if (direccionCompleta === "-") direccionCompleta = "";
+            direccionCompleta += ` ${data.distrito}, ${data.provincia}`;
+        }
+        document.getElementById("proveedorDireccion").value = direccionCompleta.trim();
+
+        // Rellenamos los nuevos campos de SUNAT
+        document.getElementById("proveedorEstadoSunat").value = data.estado || "No especificado";
+        document.getElementById("proveedorCondicionSunat").value = data.condicion || "No especificado";
+
+        document.getElementById("proveedorTelefono").value = "";
+        document.getElementById("proveedorCorreo").value = "";
+
+        await Swal.fire({
+            title: '¡Consulta Exitosa!',
+            text: `Se encontraron datos para: ${razonSocial}`,
+            icon: 'success',
+            timer: 2000,
+            showConfirmButton: false
+        });
+
+        modalProveedorInstance?.show();
+
+    } catch (error) {
+        // Si falla la consulta, informamos y permitimos reintentar o ir a manual
+        const reintentar = await Swal.fire({
+            title: 'Error de consulta',
+            text: error.message,
+            icon: 'error',
+            showCancelButton: true,
+            confirmButtonText: 'Intentar de nuevo',
+            cancelButtonText: 'Ir a registro manual'
+        });
+
+        if (reintentar.isConfirmed) {
+            solicitarRucInicial();
+        } else {
+            modalProveedorInstance?.show();
+        }
+    }
+}
+
+// 4. FUNCIÓN PARA EL BOTÓN INLINE (Si se equivoca dentro del modal o entró por manual)
+async function consultarRucDesdeModal() {
+    const rucInput = document.getElementById("proveedorRuc").value.trim();
+    const btnInline = document.getElementById("btnConsultarRucInline");
+
+    if (!/^\d{11}$/.test(rucInput)) {
+        mostrarInfoProveedor("Ingresa 11 números en el campo RUC antes de consultar.");
+        return;
+    }
+
+    try {
+        // Estado de carga en el botón pequeño
+        btnInline.disabled = true;
+        btnInline.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>...';
+
+        const response = await fetch(`/api/proveedores/consultar-ruc/${rucInput}`);
+
+        if (!response.ok) {
+            const errorMsg = await leerMensajeErrorProveedor(response);
+            throw new Error(errorMsg || "RUC no encontrado.");
+        }
+
+        const data = await response.json();
+        const razonSocial = data.razon_social || data.razonSocial || "";
+
+        // Volvemos a rellenar o corregir los campos del formulario abierto
+        document.getElementById("proveedorNombre").value = razonSocial;
+
+        let direccionCompleta = data.direccion || "";
+        if (data.distrito && data.provincia) {
+            if (direccionCompleta === "-") direccionCompleta = "";
+            direccionCompleta += ` ${data.distrito}, ${data.provincia}`;
+        }
+        document.getElementById("proveedorDireccion").value = direccionCompleta.trim();
+
+        document.getElementById("proveedorEstadoSunat").value = data.estado || "No especificado";
+        document.getElementById("proveedorCondicionSunat").value = data.condicion || "No especificado";
+
+        mostrarExitoProveedor("Datos del proveedor actualizados desde SUNAT.");
+
+    } catch (error) {
+        mostrarErrorProveedor(error.message);
+    } finally {
+        // Restauramos el botón inline
+        btnInline.disabled = false;
+        btnInline.innerHTML = '<i class="bi bi-search me-1"></i> SUNAT';
+    }
 }
 
 function editarProveedor(id) {
@@ -137,6 +304,8 @@ function editarProveedor(id) {
     document.getElementById("proveedorCorreo").value = proveedor.correo ?? "";
     document.getElementById("proveedorDireccion").value = proveedor.direccion ?? "";
     document.getElementById("proveedorActivo").value = String(Boolean(proveedor.activo));
+    document.getElementById("proveedorEstadoSunat").value = proveedor.estadoSunat ?? "";
+    document.getElementById("proveedorCondicionSunat").value = proveedor.condicionSunat ?? "";
 
     modalProveedorInstance?.show();
 }
@@ -152,6 +321,10 @@ async function guardarProveedor() {
         telefono: normalizarCampoProveedor(document.getElementById("proveedorTelefono").value),
         correo: normalizarCampoProveedor(document.getElementById("proveedorCorreo").value),
         direccion: normalizarCampoProveedor(document.getElementById("proveedorDireccion").value),
+
+        estadoSunat: normalizarCampoProveedor(document.getElementById("proveedorEstadoSunat").value),
+        condicionSunat: normalizarCampoProveedor(document.getElementById("proveedorCondicionSunat").value),
+
         activo: document.getElementById("proveedorActivo").value === "true"
     };
 
@@ -245,6 +418,8 @@ function limpiarFormularioProveedor() {
     document.getElementById("proveedorCorreo").value = "";
     document.getElementById("proveedorDireccion").value = "";
     document.getElementById("proveedorActivo").value = "true";
+    document.getElementById("proveedorEstadoSunat").value = "";
+    document.getElementById("proveedorCondicionSunat").value = "";
 }
 
 function setTituloModalProveedor(titulo, subtitulo) {

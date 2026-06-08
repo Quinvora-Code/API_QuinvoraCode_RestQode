@@ -1,7 +1,11 @@
 package com.loloyta.controller;
 
+import com.loloyta.dto.ProveedorSunatDto;
 import com.loloyta.model.Proveedor;
 import com.loloyta.service.ProveedorService;
+import com.loloyta.service.impl.SunatServiceImpl;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -11,6 +15,9 @@ import java.util.List;
 public class ProveedorController {
 
     private final ProveedorService proveedorService;
+
+    @Autowired
+    private SunatServiceImpl sunatService;
 
     public ProveedorController(ProveedorService proveedorService) {
         this.proveedorService = proveedorService;
@@ -40,5 +47,19 @@ public class ProveedorController {
     @DeleteMapping("/{id}")
     public void eliminar(@PathVariable Long id) {
         proveedorService.eliminar(id);
+    }
+
+    @GetMapping("/consultar-ruc/{ruc}")
+    public ResponseEntity<?> consultarRuc(@PathVariable String ruc) {
+        if (ruc == null || !ruc.matches("\\d{11}")) {
+            return ResponseEntity.badRequest().body("El RUC debe contener exactamente 11 números.");
+        }
+
+        try {
+            ProveedorSunatDto datos = sunatService.consultarRuc(ruc);
+            return ResponseEntity.ok(datos);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 }

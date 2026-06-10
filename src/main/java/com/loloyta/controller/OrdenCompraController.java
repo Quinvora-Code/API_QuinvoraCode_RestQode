@@ -94,11 +94,9 @@ public class OrdenCompraController {
     @GetMapping("/ultima-confirmada/almacen/{almacenId}")
     public ResponseEntity<?> obtenerUltimaOrdenConfirmada(@PathVariable Long almacenId) {
 
-        // Buscamos la última orden que esté CONFIRMADA
         Optional<OrdenCompra> ultimaOrden = ordenCompraRepository
                 .findFirstByAlmacenesIdAndEstadoOrderByIdDesc(almacenId, "CONFIRMADA");
 
-        // Si no hay ninguna orden confirmada, devolvemos un 204 No Content
         if (ultimaOrden.isEmpty()) {
             return ResponseEntity.noContent().build();
         }

@@ -17,7 +17,6 @@ public class Proveedor {
     private String correo;
     private String direccion;
 
-    // Nuevos campos para guardar la info de SUNAT
     @Column(name = "estado_sunat")
     private String estadoSunat;
 

@@ -116,7 +116,6 @@ async function mostrarNotificacionesStock() {
     }
 }
 
-// Funcion para actualizar el badge de notificaciones
 async function actualizarBadgeNotificaciones() {
     try {
         const response = await fetch('/api/stock/stock-bajo');

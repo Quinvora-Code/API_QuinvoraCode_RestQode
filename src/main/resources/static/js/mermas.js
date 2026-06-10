@@ -52,7 +52,6 @@ function enlazarEventosMerma() {
         guardarBorradorMermaLocal();
     });
 
-    // Evento para el input de nuevo motivo
     document.getElementById("nuevoMotivoMerma")?.addEventListener("keydown", async (e) => {
         if (e.key === "Enter") {
             await guardarNuevoMotivoMerma();
@@ -100,13 +99,10 @@ async function guardarNuevoMotivoMerma() {
 
         const nuevoMotivo = await res.json();
 
-        // Recargar motivos
         await cargarMotivosMerma();
 
-        // Seleccionar el nuevo motivo
         document.getElementById("motivoMerma").value = nuevoMotivo.id;
 
-        // Ocultar input
         input.style.display = "none";
         input.value = "";
 

@@ -136,7 +136,6 @@ async function guardarNuevoMotivoMerma() {
 
         const nuevoMotivo = await res.json();
 
-        // Recargar motivos
         await cargarMotivosMerma();
 
         // Seleccionar el nuevo motivo

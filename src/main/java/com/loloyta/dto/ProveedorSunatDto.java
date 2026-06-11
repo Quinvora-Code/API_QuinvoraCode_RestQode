@@ -17,7 +17,6 @@ public class ProveedorSunatDto {
     private String provincia;
     private String departamento;
 
-    // Getters y Setters
     public String getNumeroDocumento() { return numeroDocumento; }
     public void setNumeroDocumento(String numeroDocumento) { this.numeroDocumento = numeroDocumento; }
 

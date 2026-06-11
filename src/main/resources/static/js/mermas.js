@@ -138,10 +138,8 @@ async function guardarNuevoMotivoMerma() {
 
         await cargarMotivosMerma();
 
-        // Seleccionar el nuevo motivo
         document.getElementById("motivoMerma").value = nuevoMotivo.id;
 
-        // Ocultar input
         input.style.display = "none";
         input.value = "";
 

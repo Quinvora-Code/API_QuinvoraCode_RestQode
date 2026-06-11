@@ -1,7 +1,6 @@
 let productosGlobal = [];
 let ordenId = null;
 
-//const ORDEN_STORAGE_KEY = "loloyta_orden_borrador";
 
 let modalAccionOrdenInstance = null;
 let modalLoadingOrdenInstance = null;
@@ -26,11 +25,9 @@ async function initOrdenes() {
         await cargarBorradorRemoto();
     }
 
-    // Verificar si hay un producto seleccionado para ingreso rápido desde notificaciones
     const productoIdParaIngreso = sessionStorage.getItem("productoParaIngreso");
     if (productoIdParaIngreso) {
         sessionStorage.removeItem("productoParaIngreso");
-        // Seleccionar el producto automáticamente después de cargar
         setTimeout(() => {
         const producto = productosGlobal.find(p => p.id === parseInt(productoIdParaIngreso));
             if (producto) {

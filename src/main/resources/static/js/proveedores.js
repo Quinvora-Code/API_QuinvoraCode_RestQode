@@ -114,12 +114,10 @@ function limpiarBuscadorProveedor() {
     renderTablaProveedores(proveedoresGlobal);
 }
 
-// 1. FUNCIÓN PRINCIPAL: Se dispara al dar clic en "Nuevo Proveedor"
 async function abrirModalProveedor() {
     limpiarFormularioProveedor();
     setTituloModalProveedor("Nuevo Proveedor", "Completa la información del proveedor.");
 
-    // Paso 1: Alerta inicial de decisión
     const seleccion = await Swal.fire({
         title: 'Registro de Proveedor',
         text: '¿Cómo deseas registrar al proveedor?',
@@ -132,16 +130,13 @@ async function abrirModalProveedor() {
         reverseButtons: true
     });
 
-    // Si el usuario decide rellenar automáticamente con RUC
     if (seleccion.isConfirmed) {
         solicitarRucInicial();
     } else if (seleccion.dismiss === Swal.DismissReason.cancel) {
-        // Si decide manual, abrimos el modal vacío (pero el botón inline seguirá ahí)
         modalProveedorInstance?.show();
     }
 }
 
-// Paso 2: Segunda Alerta - Solicita el número de RUC
 async function solicitarRucInicial() {
     const { value: rucInput } = await Swal.fire({
         title: 'Consulta RUC Automática',
@@ -159,7 +154,6 @@ async function solicitarRucInicial() {
     });
 
     if (rucInput) {
-        // Ejecutamos la consulta con animación de carga y éxito
         await ejecutarConsultaRucProceso(rucInput.trim());
     }
 }

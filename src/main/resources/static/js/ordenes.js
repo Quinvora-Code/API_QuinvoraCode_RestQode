@@ -35,7 +35,6 @@ async function initOrdenes() {
                 if (input) {
                     input.value = producto.nombre;
                     input.dispatchEvent(new Event('input'));
-                    // Mostrar resultados y seleccionar el primero
                     setTimeout(() => {
                         const primerResultado = document.querySelector('#resultados .list-group-item');
                         if (primerResultado) {

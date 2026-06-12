@@ -28,7 +28,7 @@ public class Stock {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "proveedor_id")
-    private Proveedor proveedor; // opcional
+    private Proveedor proveedor;
 
     private BigDecimal cantidad;
 

@@ -158,10 +158,8 @@ async function solicitarRucInicial() {
     }
 }
 
-// Paso 3: Animación de carga, éxito y autocompletado
 async function ejecutarConsultaRucProceso(ruc) {
     try {
-        // Animación de carga integrada
         Swal.fire({
             title: 'Consultando SUNAT...',
             text: 'Obteniendo datos de la empresa',
@@ -171,7 +169,6 @@ async function ejecutarConsultaRucProceso(ruc) {
             }
         });
 
-        // Petición al backend (Spring Boot)
         const response = await fetch(`/api/proveedores/consultar-ruc/${ruc}`);
 
         if (!response.ok) {

@@ -900,7 +900,7 @@ async function cargarAreasDelLocalSeleccionado(localId) {
 function seleccionarTodasLasAreasSalida(masterCheckbox) {
     const checks = document.querySelectorAll(".check-area-item");
     checks.forEach(chk => chk.checked = masterCheckbox.checked);
-    guardarEstadoUISalidas(); // <-- Guarda en memoria
+    guardarEstadoUISalidas();
     guardarSalidaInmediata();
 }
 

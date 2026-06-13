@@ -1773,13 +1773,13 @@ body {
 		min-height: auto !important;
 		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
 
-		/* Aseguramos que el ícono esté al lado del texto */
+
 		display: inline-flex !important;
 		flex-direction: row !important;
 		align-items: center !important;
 	}
 
-	/* Ajustamos el tamaño y espacio del ícono */
+
 	.floating-actions-bar .btn i {
 		margin-right: 6px !important;
 		margin-bottom: 0 !important;

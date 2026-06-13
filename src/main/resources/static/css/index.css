@@ -989,7 +989,7 @@ topbar-nav-link[data-permiso] {
 }
 
 @media (max-width: 768px) {
-    /* Permitimos que la barra principal flexione */
+
     .topbar-modern {
         display: flex;
         flex-wrap: wrap;

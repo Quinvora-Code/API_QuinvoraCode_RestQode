@@ -1132,21 +1132,17 @@ if (document.readyState === "loading") {
    ======================================================= */
 
 document.addEventListener('click', function(e) {
-    // Verificamos si el clic fue en una opción del submenú (ej. "Salidas")
-    // o en un enlace directo principal (ej. "Resumen") que no sea un botón desplegable
+
     const esSubmenu = e.target.closest('.submenu-link');
     const esLinkPrincipal = e.target.closest('.topbar-nav-link') && !e.target.closest('.topbar-group-btn');
 
     if (esSubmenu || esLinkPrincipal) {
 
-        // 1. Ocultar todos los submenús abiertos (PC y Móvil)
         document.querySelectorAll('.topbar-submenu-panel').forEach(panel => {
             panel.classList.remove('show');
-            // Si también manejabas el display en JS, lo limpiamos por si acaso
             panel.style.display = '';
         });
 
-        // 2. Cerrar el menú hamburguesa principal (solo afecta en celular)
         const topbarMenu = document.getElementById('topbarMenu');
         if (topbarMenu && topbarMenu.classList.contains('menu-abierto')) {
             topbarMenu.classList.remove('menu-abierto');

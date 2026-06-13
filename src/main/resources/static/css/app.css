@@ -1745,3 +1745,49 @@ body {
 	background-color: #ffffff !important;
 	opacity: 0.65;
 }
+
+
+
+
+/* =======================================================
+   BARRA DE ACCIONES FLOTANTE (SÓLO CELULARES)
+   ======================================================= */
+
+@media (max-width: 768px) {
+	/* 1. Ocultamos los botones de imprimir completamente en móvil */
+	#btnImprimirOrden,
+	#btnImprimirOrdenProveedor {
+		display: none !important;
+	}
+
+	/* 2. Centramos los botones restantes */
+	.floating-actions-bar {
+		flex-wrap: nowrap !important;
+		justify-content: center !important;
+		bottom: 16px;
+		padding: 0 !important;
+		gap: 12px !important;
+	}
+
+	/* 3. Hacemos los botones de Confirmar y Cancelar más delgados y estilizados */
+	.floating-actions-bar .btn {
+		flex: 0 1 auto !important; /* Se adaptan al tamaño de su texto, no estiran a la fuerza */
+		padding: 8px 18px !important; /* Menos alto, más alargados (delgados) */
+		font-size: 0.9rem !important;
+		border-radius: 999px !important; /* Bordes totalmente redondeados estilo píldora */
+		min-height: auto !important;
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+
+		/* Aseguramos que el ícono esté al lado del texto */
+		display: inline-flex !important;
+		flex-direction: row !important;
+		align-items: center !important;
+	}
+
+	/* Ajustamos el tamaño y espacio del ícono */
+	.floating-actions-bar .btn i {
+		margin-right: 6px !important;
+		margin-bottom: 0 !important;
+		font-size: 1.1rem !important;
+	}
+}

@@ -980,11 +980,9 @@ topbar-nav-link[data-permiso] {
 
 
 
-/* =======================================================
-   MENÚ HAMBURGUESA Y ACORDEÓN (SÓLO CELULARES)
-   ======================================================= */
 
-/* Oculto por defecto en PC y Tablets */
+
+
 .topbar-hamburger,
 .mobile-profile-section {
     display: none;

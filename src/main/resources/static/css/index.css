@@ -998,12 +998,10 @@ topbar-nav-link[data-permiso] {
         position: relative;
     }
 
-    /* Ocultamos engranaje y avatar de PC */
     .desktop-only {
         display: none !important;
     }
 
-    /* Botón hamburguesa */
     .topbar-hamburger {
         display: inline-flex;
         align-items: center;

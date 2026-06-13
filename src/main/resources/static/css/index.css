@@ -1125,13 +1125,13 @@ topbar-nav-link[data-permiso] {
 
     #panelNotificaciones {
         position: fixed !important;
-        top: 75px !important; /* Lo colocamos justo debajo del nav */
-        left: 16px !important; /* Margen izquierdo */
-        right: 16px !important; /* Margen derecho */
-        width: auto !important; /* Ocupa el espacio disponible */
+        top: 75px !important;
+        left: 16px !important;
+        right: 16px !important;
+        width: auto !important;
         max-width: none !important;
-        max-height: 65vh !important; /* Que no ocupe toda la altura de la pantalla */
-        z-index: 1060 !important; /* Por encima de todo */
+        max-height: 65vh !important;
+        z-index: 1060 !important;
         box-shadow: 0 16px 40px rgba(0,0,0,0.15) !important;
         border: 1px solid #efe2d4 !important;
     }

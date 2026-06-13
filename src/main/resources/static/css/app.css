@@ -1752,13 +1752,11 @@ body {
 
 
 @media (max-width: 768px) {
-	/* 1. Ocultamos los botones de imprimir completamente en móvil */
 	#btnImprimirOrden,
 	#btnImprimirOrdenProveedor {
 		display: none !important;
 	}
 
-	/* 2. Centramos los botones restantes */
 	.floating-actions-bar {
 		flex-wrap: nowrap !important;
 		justify-content: center !important;

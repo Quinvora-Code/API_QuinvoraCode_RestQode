@@ -1133,6 +1133,19 @@ topbar-nav-link[data-permiso] {
     .mobile-profile-item:hover {
         background: #f8eee8;
     }
+
+    #panelNotificaciones {
+        position: fixed !important; /* Lo desenganchamos de la campana */
+        top: 75px !important; /* Lo colocamos justo debajo del nav */
+        left: 16px !important; /* Margen izquierdo */
+        right: 16px !important; /* Margen derecho */
+        width: auto !important; /* Ocupa el espacio disponible */
+        max-width: none !important;
+        max-height: 65vh !important; /* Que no ocupe toda la altura de la pantalla */
+        z-index: 1060 !important; /* Por encima de todo */
+        box-shadow: 0 16px 40px rgba(0,0,0,0.15) !important;
+        border: 1px solid #efe2d4 !important;
+    }
 }
 
 @keyframes slideDownMenu {

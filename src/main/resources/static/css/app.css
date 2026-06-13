@@ -1749,9 +1749,7 @@ body {
 
 
 
-/* =======================================================
-   BARRA DE ACCIONES FLOTANTE (SÓLO CELULARES)
-   ======================================================= */
+
 
 @media (max-width: 768px) {
 	/* 1. Ocultamos los botones de imprimir completamente en móvil */

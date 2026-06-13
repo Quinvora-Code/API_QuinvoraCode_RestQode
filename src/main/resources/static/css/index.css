@@ -1018,15 +1018,14 @@ topbar-nav-link[data-permiso] {
         transition: all 0.2s ease;
     }
 
-    /* --- CONTENEDOR DEL MENÚ DESPLEGABLE --- */
     .topbar-modern__center {
-        display: none; /* Oculto por defecto */
+        display: none;
         flex-direction: column;
         align-items: flex-start;
         width: 100%;
         order: 3;
 
-        /* Estilo de la "caja" del menú */
+
         margin-top: 14px;
         background: #fffdfb;
         padding: 16px;
@@ -1034,9 +1033,8 @@ topbar-nav-link[data-permiso] {
         box-shadow: 0 12px 30px rgba(90, 52, 27, 0.12);
         border: 1px solid #efe2d4;
 
-        /* Posición absoluta para que caiga por encima del dashboard */
         position: absolute;
-        top: 65px; /* Altura aproximada de tu nav */
+        top: 65px;
         left: 0;
         right: 0;
         z-index: 1050;
@@ -1047,19 +1045,18 @@ topbar-nav-link[data-permiso] {
         animation: slideDownMenu 0.3s ease;
     }
 
-    /* --- BOTONES PRINCIPALES (Resumen, Operaciones, etc.) --- */
     .topbar-menu-group,
     .topbar-nav-link.active {
         width: 100%;
         display: block;
-        margin-bottom: 4px; /* Pequeña separación entre botones */
+        margin-bottom: 4px;
     }
 
     .topbar-nav-link,
     .topbar-group-btn {
         width: 100%;
         display: flex;
-        justify-content: space-between; /* Texto a la izq, flechita a la der */
+        justify-content: space-between;
         align-items: center;
         padding: 12px 14px;
         font-size: 1.05rem;
@@ -1067,16 +1064,15 @@ topbar-nav-link[data-permiso] {
         box-sizing: border-box;
     }
 
-    /* --- SUBMENÚS TIPO ACORDEÓN --- */
+
     .topbar-submenu-panel {
-        position: relative !important; /* Quitamos el panel flotante de PC */
+        position: relative !important;
         top: 0 !important;
         right: auto !important;
         width: 100% !important;
-        box-shadow: none !important; /* Sin sombra interna */
+        box-shadow: none !important;
         border: none !important;
 
-        /* Sangría visual para que se note que están dentro */
         border-radius: 0 !important;
         padding: 4px 0 4px 16px !important;
         border-left: 2px solid #f6e0d3 !important;
@@ -1084,14 +1080,12 @@ topbar-nav-link[data-permiso] {
         margin-bottom: 8px;
         background: transparent !important;
 
-        /* Reemplazamos la lógica de Opacity por Display para que empuje el contenido */
         display: none;
         opacity: 1 !important;
         visibility: visible !important;
         transform: none !important;
     }
 
-    /* Cuando tu JavaScript le añade la clase .show al tocar */
     .topbar-submenu-panel.show {
         display: flex !important;
         flex-direction: column;
@@ -1104,7 +1098,6 @@ topbar-nav-link[data-permiso] {
         width: 100%;
     }
 
-    /* --- SECCIÓN DE PERFIL INFERIOR --- */
     .mobile-profile-section {
         display: flex;
         flex-direction: column;
@@ -1131,7 +1124,7 @@ topbar-nav-link[data-permiso] {
     }
 
     #panelNotificaciones {
-        position: fixed !important; /* Lo desenganchamos de la campana */
+        position: fixed !important;
         top: 75px !important; /* Lo colocamos justo debajo del nav */
         left: 16px !important; /* Margen izquierdo */
         right: 16px !important; /* Margen derecho */

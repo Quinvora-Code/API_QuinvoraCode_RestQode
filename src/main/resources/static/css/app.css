@@ -1765,12 +1765,11 @@ body {
 		gap: 12px !important;
 	}
 
-	/* 3. Hacemos los botones de Confirmar y Cancelar más delgados y estilizados */
 	.floating-actions-bar .btn {
-		flex: 0 1 auto !important; /* Se adaptan al tamaño de su texto, no estiran a la fuerza */
-		padding: 8px 18px !important; /* Menos alto, más alargados (delgados) */
+		flex: 0 1 auto !important;
+		padding: 8px 18px !important;
 		font-size: 0.9rem !important;
-		border-radius: 999px !important; /* Bordes totalmente redondeados estilo píldora */
+		border-radius: 999px !important;
 		min-height: auto !important;
 		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
 

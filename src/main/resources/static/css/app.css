@@ -1787,21 +1787,15 @@ body {
 	}
 }
 
-/* =======================================================
-   RESPONSIVE PARA VISTA DE "SALIDAS" (SÓLO CELULARES)
-   ======================================================= */
 
 @media (max-width: 768px) {
-	/* 1. Ajuste de espaciados de las tarjetas principales */
 	.main-card {
 		padding: 16px !important;
 		margin-bottom: 16px !important;
 	}
 
-	/* 2. Ajuste del diagrama visual de flujo (Origen -> Destino) */
 	.flujo-salida-card {
 		padding: 16px !important;
-		/* Cambiamos de flex-row a una columna en celular */
 		grid-template-columns: 1fr !important;
 		display: flex;
 		flex-direction: column;

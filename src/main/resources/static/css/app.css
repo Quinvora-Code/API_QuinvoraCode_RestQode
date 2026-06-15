@@ -1823,12 +1823,10 @@ body {
 		background: #bfdbfe !important;
 	}
 
-	/* Rotamos la flecha visualmente hacia abajo */
 	.flujo-salida-arrow-circle i {
 		transform: rotate(90deg);
 	}
 
-	/* 3. Transformación de la tabla de Salidas en tarjetas apilables */
 	#tablaSalida thead {
 		display: none !important;
 	}
@@ -1856,7 +1854,6 @@ body {
 		align-items: center;
 	}
 
-	/* Usamos ::before para crear etiquetas simuladas en móvil */
 	#tablaSalida tbody td:nth-child(1)::before { content: "Categoría:"; font-weight: 600; color: #8b786d; }
 	#tablaSalida tbody td:nth-child(2)::before { content: "Producto:"; font-weight: 600; color: #8b786d; }
 	#tablaSalida tbody td:nth-child(3)::before { content: "Lote:"; font-weight: 600; color: #8b786d; }
@@ -1867,7 +1864,6 @@ body {
 	#tablaSalida tbody td:nth-child(8)::before { content: "Precio:"; font-weight: 600; color: #8b786d; }
 	#tablaSalida tbody td:nth-child(9)::before { content: "Importe:"; font-weight: 600; color: #8b786d; }
 
-	/* El botón de eliminar lo ponemos al centro */
 	#tablaSalida tbody td:nth-child(10) {
 		justify-content: center !important;
 		margin-top: 8px;
@@ -1876,13 +1872,11 @@ body {
 	}
 	#tablaSalida tbody td:nth-child(10)::before { display: none; }
 
-	/* Ajuste de inputs de cantidad dentro de la tarjeta */
 	#tablaSalida tbody td input[type="number"] {
 		width: 120px;
 		text-align: right;
 	}
 
-	/* 4. Barra de Acciones Flotante y Resumen Total */
 	.floating-actions-bar {
 		flex-direction: column !important;
 		justify-content: flex-end !important;

@@ -1883,7 +1883,6 @@ body {
 	}
 
 	/* 4. Barra de Acciones Flotante y Resumen Total */
-	/* Reseteamos los estilos en línea molestos */
 	.floating-actions-bar {
 		flex-direction: column !important;
 		justify-content: flex-end !important;
@@ -1893,7 +1892,6 @@ body {
 		background: linear-gradient(0deg, rgba(255,255,255,1) 60%, rgba(255,255,255,0) 100%) !important;
 	}
 
-	/* La tarjeta azul de Monto Total la ponemos arriba de los botones, ocupando todo el ancho */
 	.resumen-total-card-pro {
 		width: 100% !important;
 		margin-bottom: 12px !important;

@@ -1786,3 +1786,158 @@ body {
 		font-size: 1.1rem !important;
 	}
 }
+
+/* =======================================================
+   RESPONSIVE PARA VISTA DE "SALIDAS" (SÓLO CELULARES)
+   ======================================================= */
+
+@media (max-width: 768px) {
+	/* 1. Ajuste de espaciados de las tarjetas principales */
+	.main-card {
+		padding: 16px !important;
+		margin-bottom: 16px !important;
+	}
+
+	/* 2. Ajuste del diagrama visual de flujo (Origen -> Destino) */
+	.flujo-salida-card {
+		padding: 16px !important;
+		/* Cambiamos de flex-row a una columna en celular */
+		grid-template-columns: 1fr !important;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+
+	.flujo-salida-centro {
+		min-height: 40px !important;
+		display: flex;
+		justify-content: center;
+		align-items: center;
+	}
+
+	.flujo-salida-linea {
+		width: 2px !important;
+		height: 100% !important;
+		left: 50% !important;
+		transform: translateX(-50%);
+		background: #bfdbfe !important;
+	}
+
+	/* Rotamos la flecha visualmente hacia abajo */
+	.flujo-salida-arrow-circle i {
+		transform: rotate(90deg);
+	}
+
+	/* 3. Transformación de la tabla de Salidas en tarjetas apilables */
+	#tablaSalida thead {
+		display: none !important;
+	}
+
+	#tablaSalida tbody tr {
+		display: flex !important;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
+		padding: 14px;
+		border: 1px solid #f0e5db;
+		border-radius: 12px;
+		margin-bottom: 12px;
+		background: #fffdfb;
+		box-shadow: 0 2px 6px rgba(90, 52, 27, 0.02);
+	}
+
+	#tablaSalida tbody td {
+		width: 100% !important;
+		text-align: left !important;
+		padding: 4px 0 !important;
+		border: none !important;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+	}
+
+	/* Usamos ::before para crear etiquetas simuladas en móvil */
+	#tablaSalida tbody td:nth-child(1)::before { content: "Categoría:"; font-weight: 600; color: #8b786d; }
+	#tablaSalida tbody td:nth-child(2)::before { content: "Producto:"; font-weight: 600; color: #8b786d; }
+	#tablaSalida tbody td:nth-child(3)::before { content: "Lote:"; font-weight: 600; color: #8b786d; }
+	#tablaSalida tbody td:nth-child(4)::before { content: "Fecha:"; font-weight: 600; color: #8b786d; }
+	#tablaSalida tbody td:nth-child(5)::before { content: "Medida:"; font-weight: 600; color: #8b786d; }
+	#tablaSalida tbody td:nth-child(6)::before { content: "Stock:"; font-weight: 600; color: #8b786d; }
+	#tablaSalida tbody td:nth-child(7)::before { content: "Cantidad:"; font-weight: 600; color: #8b786d; }
+	#tablaSalida tbody td:nth-child(8)::before { content: "Precio:"; font-weight: 600; color: #8b786d; }
+	#tablaSalida tbody td:nth-child(9)::before { content: "Importe:"; font-weight: 600; color: #8b786d; }
+
+	/* El botón de eliminar lo ponemos al centro */
+	#tablaSalida tbody td:nth-child(10) {
+		justify-content: center !important;
+		margin-top: 8px;
+		padding-top: 12px !important;
+		border-top: 1px dashed #f0e5db !important;
+	}
+	#tablaSalida tbody td:nth-child(10)::before { display: none; }
+
+	/* Ajuste de inputs de cantidad dentro de la tarjeta */
+	#tablaSalida tbody td input[type="number"] {
+		width: 120px;
+		text-align: right;
+	}
+
+	/* 4. Barra de Acciones Flotante y Resumen Total */
+	/* Reseteamos los estilos en línea molestos */
+	.floating-actions-bar {
+		flex-direction: column !important;
+		justify-content: flex-end !important;
+		align-items: center !important;
+		padding: 12px !important;
+		bottom: 0 !important;
+		background: linear-gradient(0deg, rgba(255,255,255,1) 60%, rgba(255,255,255,0) 100%) !important;
+	}
+
+	/* La tarjeta azul de Monto Total la ponemos arriba de los botones, ocupando todo el ancho */
+	.resumen-total-card-pro {
+		width: 100% !important;
+		margin-bottom: 12px !important;
+		text-align: center;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding: 12px 16px !important;
+	}
+
+	.resumen-total-card-pro .resumen-total-value-pro {
+		margin-top: 0;
+		font-size: 1.2rem;
+	}
+
+	/* Botones de confirmar/cancelar en pastilla */
+	.floating-actions-bar .position-absolute {
+		position: relative !important;
+		transform: none !important;
+		left: 0 !important;
+		bottom: 0 !important;
+		width: 100% !important;
+	}
+
+	.floating-actions-bar .btn {
+		flex: 1 1 auto !important;
+		padding: 10px 16px !important;
+		font-size: 0.95rem !important;
+		border-radius: 999px !important;
+		min-height: 44px !important;
+		display: flex !important;
+		flex-direction: row !important;
+		justify-content: center !important;
+		align-items: center !important;
+	}
+
+	.floating-actions-bar .btn i {
+		margin-right: 6px !important;
+		margin-bottom: 0 !important;
+	}
+
+	/* Ajuste modal Lotes */
+	#tablaLotesDisponibles thead { display: none; }
+	#tablaLotesDisponibles tbody tr { display: block; border-bottom: 2px solid #ccc; padding-bottom: 10px; margin-bottom: 10px;}
+	#tablaLotesDisponibles td { display: flex; justify-content: space-between; border: none; padding: 6px 10px;}
+	#tablaLotesDisponibles td::before { content: attr(data-label); font-weight: bold; color: #666;}
+}

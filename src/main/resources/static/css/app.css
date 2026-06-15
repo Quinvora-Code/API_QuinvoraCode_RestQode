@@ -1788,6 +1788,10 @@ body {
 }
 
 
+
+
+
+
 @media (max-width: 768px) {
 	.main-card {
 		padding: 16px !important;
@@ -1797,7 +1801,7 @@ body {
 	.flujo-salida-card {
 		padding: 16px !important;
 		grid-template-columns: 1fr !important;
-		display: flex;
+
 		flex-direction: column;
 		gap: 12px;
 	}
@@ -1875,7 +1879,15 @@ body {
 		flex-direction: column !important;
 		justify-content: flex-end !important;
 		align-items: center !important;
-		padding: 12px !important;
+		padding: 30px !important;
+		bottom: 0 !important;
+		background: linear-gradient(0deg, rgba(255,255,255,1) 60%, rgba(255,255,255,0) 100%) !important;
+	}
+	.floating-actions-bar.barra-ordenes {
+
+
+		align-items: center !important;
+		padding: 30px !important;
 		bottom: 0 !important;
 		background: linear-gradient(0deg, rgba(255,255,255,1) 60%, rgba(255,255,255,0) 100%) !important;
 	}
@@ -1887,7 +1899,7 @@ body {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		padding: 12px 16px !important;
+		padding: 5px 16px !important;
 	}
 
 	.resumen-total-card-pro .resumen-total-value-pro {

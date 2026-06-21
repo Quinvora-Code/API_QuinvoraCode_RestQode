@@ -1138,3 +1138,26 @@ if (document.readyState === "loading") {
 } else {
     initTopbar();
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+    const enlacesMenu = document.querySelectorAll('.topbar-nav-link:not(.topbar-group-btn), .submenu-link');
+    const menuContenedor = document.getElementById('topbarMenu');
+
+    enlacesMenu.forEach(enlace => {
+        enlace.addEventListener('click', function () {
+
+            const panelPadre = this.closest('.topbar-submenu-panel');
+            if (panelPadre) {
+                panelPadre.classList.remove('show');
+            }
+
+            if (menuContenedor && menuContenedor.classList.contains('menu-abierto')) {
+                menuContenedor.classList.remove('menu-abierto');
+            }
+
+            document.querySelectorAll('.topbar-submenu-panel.show').forEach(panel => {
+                panel.classList.remove('show');
+            });
+        });
+    });
+});

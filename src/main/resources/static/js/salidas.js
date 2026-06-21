@@ -656,7 +656,6 @@ async function confirmarSalida() {
         cerrarCargandoSalida();
         mostrarExitoSalida("Salida confirmada correctamente.");
         await new Promise(resolve => setTimeout(resolve, 1800));
-        window.location.href = `/salidas/recibo/${salidaId}`;
     } catch (error) {
         console.error(error);
         cerrarCargandoSalida();

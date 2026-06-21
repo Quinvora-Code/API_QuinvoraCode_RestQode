@@ -193,9 +193,22 @@ function cargar(event, url, element = null) {
                 if (url.includes("locales") && typeof initLocales === "function") initLocales();
                 if (url.includes("mermas") && typeof initMermas === "function") initMermas();
                 if (url.includes("proveedores") && typeof initProveedores === "function") initProveedores();
-				if (url.includes("roles") && typeof initRoles === "function") initRoles();
+                if (url.includes("roles") && typeof initRoles === "function") initRoles();
 				if (url.includes("usuarios") && typeof initUsuarios === "function") initUsuarios();
 				if (url.includes("stock-auditoria") && typeof initStockAuditoria === "function") initStockAuditoria();
+				
+				// Reportes - cargar script dinámicamente
+				if (url.includes("gastos-productos")) {
+					const script = document.createElement('script');
+					script.src = '/js/gastos-productos.js';
+					script.onload = () => {
+						setTimeout(() => {
+							if (typeof initGastosProductos === "function") initGastosProductos();
+						}, 200);
+					};
+					script.onerror = (e) => console.error('Error cargando gastos-productos.js:', e);
+					document.head.appendChild(script);
+				}
 				
 				aplicarPermisosEnVista();
 				aplicarDatosUsuarioEnUI();
@@ -1125,27 +1138,3 @@ if (document.readyState === "loading") {
 } else {
     initTopbar();
 }
-
-
-/* =======================================================
-   AUTOCERRAR MENÚS AL SELECCIONAR UNA OPCIÓN
-   ======================================================= */
-
-document.addEventListener('click', function(e) {
-
-    const esSubmenu = e.target.closest('.submenu-link');
-    const esLinkPrincipal = e.target.closest('.topbar-nav-link') && !e.target.closest('.topbar-group-btn');
-
-    if (esSubmenu || esLinkPrincipal) {
-
-        document.querySelectorAll('.topbar-submenu-panel').forEach(panel => {
-            panel.classList.remove('show');
-            panel.style.display = '';
-        });
-
-        const topbarMenu = document.getElementById('topbarMenu');
-        if (topbarMenu && topbarMenu.classList.contains('menu-abierto')) {
-            topbarMenu.classList.remove('menu-abierto');
-        }
-    }
-});

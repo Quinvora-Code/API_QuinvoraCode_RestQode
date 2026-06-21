@@ -1,17 +1,96 @@
+let filtrosMovimientos = {
+    tipo: 'TODOS',
+    fechaDesde: '',
+    fechaHasta: '',
+    page: 0,
+    size: 10
+};
+
 async function initMovimientos() {
-    await cargarMovimientos();
+    configurarFiltrosMovimientos();
+    await cargarMovimientos(0);
 }
 
-async function cargarMovimientos() {
-    let res = await fetch('/api/movimientos/resumen');
-    let data = await res.json();
+function configurarFiltrosMovimientos() {
+    const tipo = document.getElementById('tipoMovimientoFiltro');
+    const desde = document.getElementById('fechaDesdeFiltro');
+    const hasta = document.getElementById('fechaHastaFiltro');
+    const btnAplicar = document.getElementById('btnAplicarFiltroMovimientos');
+
+    if (tipo) tipo.value = filtrosMovimientos.tipo;
+    if (desde) desde.value = filtrosMovimientos.fechaDesde;
+    if (hasta) hasta.value = filtrosMovimientos.fechaHasta;
+
+    document.querySelectorAll('[data-rango-movimientos]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const rango = btn.dataset.rangoMovimientos;
+            const hoy = new Date();
+
+            if (rango === 'semana') {
+                const inicio = new Date();
+                inicio.setDate(hoy.getDate() - 6);
+                desde.value = inicio.toISOString().slice(0, 10);
+                hasta.value = hoy.toISOString().slice(0, 10);
+            } else if (rango === 'mes') {
+                const inicio = new Date();
+                inicio.setMonth(hoy.getMonth() - 1);
+                desde.value = inicio.toISOString().slice(0, 10);
+                hasta.value = hoy.toISOString().slice(0, 10);
+            } else {
+                desde.value = '';
+                hasta.value = '';
+            }
+
+            filtrosMovimientos.fechaDesde = desde.value;
+            filtrosMovimientos.fechaHasta = hasta.value;
+            filtrosMovimientos.page = 0;
+            cargarMovimientos(0);
+        });
+    });
+
+    if (btnAplicar) {
+        btnAplicar.addEventListener('click', () => {
+            filtrosMovimientos.tipo = tipo?.value || 'TODOS';
+            filtrosMovimientos.fechaDesde = desde?.value || '';
+            filtrosMovimientos.fechaHasta = hasta?.value || '';
+            filtrosMovimientos.page = 0;
+            cargarMovimientos(0);
+        });
+    }
+}
+
+async function cargarMovimientos(page = 0) {
+    filtrosMovimientos.page = page;
+
+    const params = new URLSearchParams({
+        page: String(filtrosMovimientos.page),
+        size: String(filtrosMovimientos.size)
+    });
+
+    if (filtrosMovimientos.tipo && filtrosMovimientos.tipo !== 'TODOS') {
+        params.set('tipo', filtrosMovimientos.tipo);
+    }
+
+    if (filtrosMovimientos.fechaDesde) {
+        params.set('fechaDesde', `${filtrosMovimientos.fechaDesde}T00:00:00`);
+    }
+
+    if (filtrosMovimientos.fechaHasta) {
+        params.set('fechaHasta', `${filtrosMovimientos.fechaHasta}T23:59:59`);
+    }
+
+    const res = await fetch(`/api/movimientos/resumen?${params.toString()}`);
+    if (!res.ok) throw new Error('No se pudieron cargar los movimientos');
+
+    const data = await res.json();
+    const items = Array.isArray(data) ? data : (data.content || []);
 
     let tbody = document.querySelector("#tablaMovimientos tbody");
     if (!tbody) return;
 
     tbody.innerHTML = "";
 
-    data.forEach((m, index) => {
+    items.forEach((m, index) => {
         let fechaObj = new Date(m.fecha);
 
         let fecha = fechaObj.toLocaleDateString('es-PE', {
@@ -80,6 +159,38 @@ async function cargarMovimientos() {
 
         tbody.appendChild(row);
     });
+
+    renderizarPaginacionMovimientos(data, page);
+}
+
+function renderizarPaginacionMovimientos(data, currentPage) {
+    const contenedor = document.getElementById('paginacionMovimientos');
+    const totalPages = Math.max(1, Number(data.totalPages || 1));
+
+    if (!contenedor) return;
+
+    const pageLabel = data.totalElements != null
+        ? `Mostrando ${Math.min((currentPage * (filtrosMovimientos.size || 10)) + (data.content?.length || 0), data.totalElements)} de ${data.totalElements} registros`
+        : 'Resultados';
+
+    const paginas = [];
+    for (let i = 0; i < totalPages; i++) {
+        paginas.push(`
+            <button class="btn btn-sm ${i === currentPage ? 'btn-primary' : 'btn-outline-secondary'}"
+                    onclick="cargarMovimientos(${i})">
+                ${i + 1}
+            </button>`);
+    }
+
+    contenedor.innerHTML = `
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+            <div class="text-muted small">${pageLabel}</div>
+            <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-sm btn-outline-secondary" ${currentPage === 0 ? 'disabled' : ''} onclick="cargarMovimientos(${Math.max(0, currentPage - 1)})">Anterior</button>
+                ${paginas.join('')}
+                <button class="btn btn-sm btn-outline-secondary" ${currentPage >= totalPages - 1 ? 'disabled' : ''} onclick="cargarMovimientos(${Math.min(totalPages - 1, currentPage + 1)})">Siguiente</button>
+            </div>
+        </div>`;
 }
 
 function verMovimiento(referencia) {

@@ -1,8 +1,14 @@
 package com.loloyta.controller;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.web.bind.annotation.*;
 
 import com.loloyta.dto.MovimientoDetalleDto;
@@ -24,8 +30,32 @@ public class MovimientoController {
 
    
     @GetMapping("/resumen")
-    public List<MovimientoResumenDto> resumen() {
-        return service.listarResumen();
+    public Page<MovimientoResumenDto> resumen(@RequestParam(required = false) String tipo,
+                                              @RequestParam(required = false) String fechaDesde,
+                                              @RequestParam(required = false) String fechaHasta,
+                                              @RequestParam(defaultValue = "0") int page,
+                                              @RequestParam(defaultValue = "10") int size) {
+        LocalDateTime desde = parseFecha(fechaDesde, false);
+        LocalDateTime hasta = parseFecha(fechaHasta, true);
+
+        return service.listarResumenFiltrado(tipo, desde, hasta, PageRequest.of(page, size));
+    }
+
+    private LocalDateTime parseFecha(String valor, boolean esHasta) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+
+        try {
+            return LocalDateTime.parse(valor.trim());
+        } catch (DateTimeParseException ignored) {
+            try {
+                LocalDate fecha = LocalDate.parse(valor.trim());
+                return esHasta ? fecha.atTime(LocalTime.MAX) : fecha.atStartOfDay();
+            } catch (DateTimeParseException ex) {
+                throw new IllegalArgumentException("Formato de fecha inválido: " + valor, ex);
+            }
+        }
     }
     
     @GetMapping("/detalle/{referencia}")

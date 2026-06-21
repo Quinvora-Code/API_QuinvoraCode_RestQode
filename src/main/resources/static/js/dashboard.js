@@ -1,10 +1,25 @@
 let dashboardCharts = {};
 
 async function initDashboard() {
-    debugger;
     try {
         console.log('=== INIT DASHBOARD ===');
-        
+
+        const filtrosDashboard = obtenerFiltrosDashboard();
+        const paramsMovimientos = new URLSearchParams({ page: '0', size: '100' });
+
+        if (filtrosDashboard.tipo && filtrosDashboard.tipo !== 'TODOS') {
+            paramsMovimientos.set('tipo', filtrosDashboard.tipo);
+        }
+
+        if (filtrosDashboard.fechaDesde) {
+            paramsMovimientos.set('fechaDesde', `${filtrosDashboard.fechaDesde}T00:00:00`);
+        }
+
+        if (filtrosDashboard.fechaHasta) {
+            paramsMovimientos.set('fechaHasta', `${filtrosDashboard.fechaHasta}T23:59:59`);
+        }
+
+        const movimientosUrl = `/api/movimientos/resumen?${paramsMovimientos.toString()}`;
 
         const [
             productosRes,
@@ -17,7 +32,7 @@ async function initDashboard() {
             fetch('/api/productos'),
             fetch('/api/almacenes'),
             fetch('/api/stock'),
-            fetch('/api/movimientos/resumen'),
+            fetch(movimientosUrl),
             fetch('/api/mermas'),
             fetch('/api/mermas/resumen-dashboard')
         ]);
@@ -34,7 +49,8 @@ async function initDashboard() {
         const productosJson = productosRes.ok ? await productosRes.json() : [];
         const almacenes = almacenesRes.ok ? await almacenesRes.json() : [];
         const stock = stockRes.ok ? await stockRes.json() : [];
-        const movimientos = movimientosRes.ok ? await movimientosRes.json() : [];
+        const movimientosPage = movimientosRes.ok ? await movimientosRes.json() : { content: [] };
+        const movimientos = Array.isArray(movimientosPage) ? movimientosPage : (movimientosPage.content || []);
         const mermas = mermasRes.ok ? await mermasRes.json() : [];
         const resumenMermas = resumenMermasRes.ok ? await resumenMermasRes.json() : {};
 
@@ -490,6 +506,48 @@ function mostrarDashboard(event = null) {
             </div>
         </section>
 
+        <section class="dashboard-block reveal-on-scroll">
+            <div class="dashboard-block__header">
+                <div>
+                    <div class="dashboard-block__title">Filtro de movimientos</div>
+                    <p class="panel-subtitle mb-0">Consulta por semana, mes o rango personalizado con tipos INGRESO, SALIDA y MERMA.</p>
+                </div>
+            </div>
+
+            <div class="dashboard-filter-card">
+                <div class="dashboard-filter-grid">
+                    <div>
+                        <label class="form-label text-muted small">Rango rápido</label>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-periodo-dashboard="semana">Última semana</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-periodo-dashboard="mes">Último mes</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-periodo-dashboard="personalizado">Todo</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label text-muted small">Tipo</label>
+                        <select id="dashboardTipoMovimiento" class="form-select form-select-sm">
+                            <option value="TODOS">Todos</option>
+                            <option value="INGRESO">Ingresos</option>
+                            <option value="SALIDA">Salidas</option>
+                            <option value="MERMA">Mermas</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label text-muted small">Desde</label>
+                        <input id="dashboardFechaDesde" type="date" class="form-control form-control-sm">
+                    </div>
+                    <div>
+                        <label class="form-label text-muted small">Hasta</label>
+                        <input id="dashboardFechaHasta" type="date" class="form-control form-control-sm">
+                    </div>
+                    <div class="d-flex align-items-end">
+                        <button id="btnAplicarFiltroDashboard" type="button" class="btn btn-primary btn-sm">Consultar</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         <section class="kpi-grid">
             <article class="kpi-card">
                 <div class="kpi-card__icon kpi-icon-blue">
@@ -609,7 +667,50 @@ function mostrarDashboard(event = null) {
         </section>
     `;
 
+    configurarFiltroDashboard();
     initDashboard();
+}
+
+function configurarFiltroDashboard() {
+    if (window.__dashboardFiltroConfigurado) return;
+    window.__dashboardFiltroConfigurado = true;
+
+    document.querySelectorAll('[data-periodo-dashboard]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const periodo = btn.dataset.periodoDashboard;
+            const hoy = new Date();
+            const desde = document.getElementById('dashboardFechaDesde');
+            const hasta = document.getElementById('dashboardFechaHasta');
+
+            if (periodo === 'semana') {
+                const inicio = new Date();
+                inicio.setDate(hoy.getDate() - 6);
+                desde.value = inicio.toISOString().slice(0, 10);
+                hasta.value = hoy.toISOString().slice(0, 10);
+            } else if (periodo === 'mes') {
+                const inicio = new Date();
+                inicio.setMonth(hoy.getMonth() - 1);
+                desde.value = inicio.toISOString().slice(0, 10);
+                hasta.value = hoy.toISOString().slice(0, 10);
+            } else {
+                desde.value = '';
+                hasta.value = '';
+            }
+
+            initDashboard();
+        });
+    });
+
+    const btnAplicar = document.getElementById('btnAplicarFiltroDashboard');
+    btnAplicar?.addEventListener('click', () => initDashboard());
+}
+
+function obtenerFiltrosDashboard() {
+    return {
+        tipo: document.getElementById('dashboardTipoMovimiento')?.value || 'TODOS',
+        fechaDesde: document.getElementById('dashboardFechaDesde')?.value || '',
+        fechaHasta: document.getElementById('dashboardFechaHasta')?.value || ''
+    };
 }
 
 function formatearMonedaDashboard(valor) {

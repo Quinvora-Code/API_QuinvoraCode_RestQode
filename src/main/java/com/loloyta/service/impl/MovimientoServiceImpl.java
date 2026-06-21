@@ -7,7 +7,10 @@ import java.util.stream.Collectors;
 
 import com.loloyta.dto.MovimientoFlatDto;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import com.loloyta.dto.MovimientoResumenDto;
@@ -95,6 +98,96 @@ public class MovimientoServiceImpl implements MovimientoService {
 
             BigDecimal importeTotal = BigDecimal.ZERO;
 
+            for (MovimientoFlatDto m : lista) {
+                BigDecimal cantidad = m.getCantidad() != null ? m.getCantidad() : BigDecimal.ZERO;
+                BigDecimal precio = m.getPrecioActual() != null ? BigDecimal.valueOf(m.getPrecioActual()) : BigDecimal.ZERO;
+                importeTotal = importeTotal.add(cantidad.multiply(precio));
+            }
+
+            String usuarioNombre = "-";
+            if (primero.getUsuarioNombre() != null || primero.getUsuarioApellido() != null) {
+                String nombreCompleto = java.util.stream.Stream
+                        .of(primero.getUsuarioNombre(), primero.getUsuarioApellido())
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.joining(" "));
+                usuarioNombre = nombreCompleto.isBlank() ? primero.getUsuarioUsername() : nombreCompleto;
+            } else if (primero.getUsuarioUsername() != null) {
+                usuarioNombre = primero.getUsuarioUsername();
+            }
+
+            resumen.add(new MovimientoResumenDto(
+                    primero.getTipo(),
+                    primero.getFecha(),
+                    entry.getKey(),
+                    lista.size(),
+                    importeTotal,
+                    usuarioNombre
+            ));
+        }
+
+        resumen.sort((a, b) -> b.getFecha().compareTo(a.getFecha()));
+        return resumen;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<MovimientoResumenDto> listarResumenFiltrado(String tipo,
+                                                            LocalDateTime fechaDesde,
+                                                            LocalDateTime fechaHasta,
+                                                            Pageable pageable) {
+        String tipoNormalizado = normalizarTipo(tipo);
+
+        List<Long> ids = repository.findIdsByFilters(tipoNormalizado, fechaDesde, fechaHasta, pageable);
+        if (ids.isEmpty()) {
+            return Page.empty(pageable);
+        }
+
+        List<MovimientoResumenDto> resumen = construirResumen(ids);
+        long total = repository.countByFilters(tipoNormalizado, fechaDesde, fechaHasta);
+
+        return new PageImpl<>(resumen, pageable, total);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<com.loloyta.dto.ProductoGastoDto> listarGastosPorProducto(LocalDateTime fechaDesde,
+                                                                                                         LocalDateTime fechaHasta,
+                                                                                                         String productoNombre,
+                                                                                                         Long almacenId,
+                                                                                                         Pageable pageable) {
+        return detalleSalidaRepository.findGastosPorProducto(fechaDesde, fechaHasta, productoNombre, almacenId, pageable);
+    }
+
+    private String normalizarTipo(String tipo) {
+        if (tipo == null || tipo.isBlank() || "TODOS".equalsIgnoreCase(tipo) || "ALL".equalsIgnoreCase(tipo)) {
+            return null;
+        }
+        return tipo.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private List<MovimientoResumenDto> construirResumen(List<Long> ids) {
+        List<MovimientoFlatDto> movimientos = repository.findFlatResumenByIds(ids);
+
+        Map<String, List<MovimientoFlatDto>> agrupados = movimientos.stream()
+                .collect(Collectors.groupingBy(m -> {
+                    if (m.getOrdenCompraId() != null) {
+                        return "OC-" + m.getOrdenCompraId();
+                    } else if (m.getSalidaId() != null) {
+                        return "SAL-" + m.getSalidaId();
+                    } else if (m.getMermaId() != null) {
+                        return "MER-" + m.getMermaId();
+                    } else {
+                        return "OTRO-" + m.getId();
+                    }
+                }));
+
+        List<MovimientoResumenDto> resumen = new ArrayList<>();
+
+        for (Map.Entry<String, List<MovimientoFlatDto>> entry : agrupados.entrySet()) {
+            List<MovimientoFlatDto> lista = entry.getValue();
+            MovimientoFlatDto primero = lista.get(0);
+
+            BigDecimal importeTotal = BigDecimal.ZERO;
             for (MovimientoFlatDto m : lista) {
                 BigDecimal cantidad = m.getCantidad() != null ? m.getCantidad() : BigDecimal.ZERO;
                 BigDecimal precio = m.getPrecioActual() != null ? BigDecimal.valueOf(m.getPrecioActual()) : BigDecimal.ZERO;

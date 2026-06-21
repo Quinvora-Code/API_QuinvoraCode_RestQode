@@ -83,9 +83,7 @@ function renderDetalleMovimiento(m) {
                         <div class="d-flex align-items-center gap-3 flex-wrap mb-2">
                             <span class="badge ${badgeTipo} px-3 py-2 fs-6">${m.tipo ?? "-"}</span>
                             <span class="text-muted">Referencia: <strong>${m.referencia ?? "-"}</strong></span>
-                            <button class="btn btn-outline-primary btn-sm no-print" onclick="window.print()">
-                                <i class="bi bi-printer me-1"></i> Imprimir PDF
-                            </button>
+                            
                         </div>
 
                         <div class="row g-3 mt-1">

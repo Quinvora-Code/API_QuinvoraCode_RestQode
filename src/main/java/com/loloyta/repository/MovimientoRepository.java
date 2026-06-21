@@ -15,18 +15,18 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
     List<Movimiento> findByOrdenCompraId(Long ordenId);
 
     List<Movimiento> findBySalidaId(Long salidaId);
-    
+
     List<Movimiento> findByMermaId(Long mermaId);
-    
+
     List<Movimiento> findAllByOrderByFechaDesc();
 
     @Query("SELECT m.id FROM Movimiento m ORDER BY m.fecha DESC")
     List<Long> findTopMovimientoIds(Pageable pageable);
 
     @Query("SELECT m.id FROM Movimiento m " +
-            "WHERE (:tipo IS NULL OR :tipo = '' OR UPPER(m.tipo) = UPPER(:tipo)) " +
-            "AND (:fechaDesde IS NULL OR m.fecha >= :fechaDesde) " +
-            "AND (:fechaHasta IS NULL OR m.fecha <= :fechaHasta) " +
+            "WHERE (CAST(:tipo AS string) IS NULL OR CAST(:tipo AS string) = '' OR UPPER(m.tipo) = UPPER(CAST(:tipo AS string))) " +
+            "AND (m.fecha >= COALESCE(:fechaDesde, m.fecha)) " +
+            "AND (m.fecha <= COALESCE(:fechaHasta, m.fecha)) " +
             "ORDER BY m.fecha DESC")
     List<Long> findIdsByFilters(@Param("tipo") String tipo,
                                 @Param("fechaDesde") LocalDateTime fechaDesde,
@@ -34,9 +34,9 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
                                 Pageable pageable);
 
     @Query("SELECT COUNT(m) FROM Movimiento m " +
-            "WHERE (:tipo IS NULL OR :tipo = '' OR UPPER(m.tipo) = UPPER(:tipo)) " +
-            "AND (:fechaDesde IS NULL OR m.fecha >= :fechaDesde) " +
-            "AND (:fechaHasta IS NULL OR m.fecha <= :fechaHasta)")
+            "WHERE (CAST(:tipo AS string) IS NULL OR CAST(:tipo AS string) = '' OR UPPER(m.tipo) = UPPER(CAST(:tipo AS string))) " +
+            "AND (m.fecha >= COALESCE(:fechaDesde, m.fecha)) " +
+            "AND (m.fecha <= COALESCE(:fechaHasta, m.fecha))")
     long countByFilters(@Param("tipo") String tipo,
                         @Param("fechaDesde") LocalDateTime fechaDesde,
                         @Param("fechaHasta") LocalDateTime fechaHasta);
@@ -57,10 +57,10 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
     @Query("SELECT new com.loloyta.dto.ProductoGastoDto(p.id, p.nombre, a.id, a.nombre, p.precioActual, SUM(m.cantidad * p.precioActual), SUM(m.cantidad)) " +
             "FROM Movimiento m JOIN m.producto p JOIN m.almacen a " +
             "WHERE m.tipo = 'SALIDA' " +
-            "AND (:fechaDesde IS NULL OR m.fecha >= :fechaDesde) " +
-            "AND (:fechaHasta IS NULL OR m.fecha <= :fechaHasta) " +
-            "AND (:productoNombre IS NULL OR :productoNombre = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :productoNombre, '%'))) " +
-            "AND (:almacenId IS NULL OR a.id = :almacenId) " +
+            "AND (m.fecha >= COALESCE(:fechaDesde, m.fecha)) " +
+            "AND (m.fecha <= COALESCE(:fechaHasta, m.fecha)) " +
+            "AND (CAST(:productoNombre AS string) IS NULL OR CAST(:productoNombre AS string) = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', CAST(:productoNombre AS string), '%'))) " +
+            "AND (a.id = COALESCE(:almacenId, a.id)) " +
             "GROUP BY p.id, p.nombre, a.id, a.nombre, p.precioActual " +
             "ORDER BY SUM(m.cantidad * p.precioActual) DESC")
     List<com.loloyta.dto.ProductoGastoDto> findGastosPorProducto(@Param("fechaDesde") LocalDateTime fechaDesde,
@@ -71,10 +71,10 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
 
     @Query("SELECT COUNT(DISTINCT CONCAT(p.id, '-', a.id)) FROM Movimiento m JOIN m.producto p JOIN m.almacen a " +
             "WHERE m.tipo = 'SALIDA' " +
-            "AND (:fechaDesde IS NULL OR m.fecha >= :fechaDesde) " +
-            "AND (:fechaHasta IS NULL OR m.fecha <= :fechaHasta) " +
-            "AND (:productoNombre IS NULL OR :productoNombre = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :productoNombre, '%'))) " +
-            "AND (:almacenId IS NULL OR a.id = :almacenId)")
+            "AND (m.fecha >= COALESCE(:fechaDesde, m.fecha)) " +
+            "AND (m.fecha <= COALESCE(:fechaHasta, m.fecha)) " +
+            "AND (CAST(:productoNombre AS string) IS NULL OR CAST(:productoNombre AS string) = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', CAST(:productoNombre AS string), '%'))) " +
+            "AND (a.id = COALESCE(:almacenId, a.id))")
     Long countProductosGastos(@Param("fechaDesde") LocalDateTime fechaDesde,
                               @Param("fechaHasta") LocalDateTime fechaHasta,
                               @Param("productoNombre") String productoNombre,

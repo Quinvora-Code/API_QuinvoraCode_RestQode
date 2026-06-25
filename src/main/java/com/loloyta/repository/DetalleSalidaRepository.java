@@ -23,14 +23,14 @@ public interface DetalleSalidaRepository extends JpaRepository<DetalleSalida, Lo
             "SUM(CAST(d.cantidadDespacho AS java.math.BigDecimal))) " +
             "FROM DetalleSalida d JOIN d.producto p JOIN d.salida s JOIN s.almacenes a " +
             "WHERE (s.fecha >= :fechaDesde AND s.fecha <= :fechaHasta) " +
-            "AND (:productoNombre = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :productoNombre, '%'))) " +
-            "AND (:almacenId = -1L OR a.id = :almacenId) " +
+            "AND (:productoNombre = 'TODOS' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :productoNombre, '%'))) " +
+            "AND (:almacenId = 0L OR a.id = :almacenId) " +
             "GROUP BY p.id, p.nombre, a.id, a.nombre, p.precioActual " +
             "ORDER BY SUM(CAST(d.cantidadDespacho AS java.math.BigDecimal) * CAST(p.precioActual AS java.math.BigDecimal)) DESC",
             countQuery = "SELECT COUNT(DISTINCT CONCAT(CAST(p.id AS string), '-', CAST(a.id AS string))) FROM DetalleSalida d JOIN d.producto p JOIN d.salida s JOIN s.almacenes a " +
                     "WHERE (s.fecha >= :fechaDesde AND s.fecha <= :fechaHasta) " +
-                    "AND (:productoNombre = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :productoNombre, '%'))) " +
-                    "AND (:almacenId = -1L OR a.id = :almacenId)")
+                    "AND (:productoNombre = 'TODOS' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :productoNombre, '%'))) " +
+                    "AND (:almacenId = 0L OR a.id = :almacenId)")
     Page<ProductoGastoDto> findGastosPorProducto(@Param("fechaDesde") LocalDateTime fechaDesde,
                                                  @Param("fechaHasta") LocalDateTime fechaHasta,
                                                  @Param("productoNombre") String productoNombre,

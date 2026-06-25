@@ -43,11 +43,11 @@ public class ReporteController {
                 hasta = LocalDateTime.of(2100, 12, 31, 23, 59, 59);
             }
 
-            if (productoNombre == null || productoNombre.equals("null")) {
-                productoNombre = "";
+            if (productoNombre == null || productoNombre.trim().isEmpty() || productoNombre.equals("null")) {
+                productoNombre = "TODOS";
             }
 
-            Long idAlmacen = null;
+            Long idAlmacen = 0L;
             if (almacenId != null && !almacenId.trim().isEmpty() && !almacenId.equals("null")) {
                 idAlmacen = Long.valueOf(almacenId);
             }

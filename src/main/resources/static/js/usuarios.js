@@ -24,24 +24,31 @@ async function cargarUsuarios() {
 
 async function cargarAlmacenesParaUsuario() {
     try {
-        const res = await fetch("/api/almacenes", {
-            credentials: "include"
-        });
-
+        const res = await fetch("/api/almacenes", { credentials: "include" });
         if (!res.ok) throw new Error();
 
         almacenesGlobal = await res.json();
 
-        const select = document.getElementById("usuarioAlmacenes");
-        if (!select) return;
+        const contenedor = document.getElementById("contenedorAlmacenesCheckboxes");
+        if (!contenedor) return;
 
-        select.innerHTML = "";
+        contenedor.innerHTML = "";
+
+        if (almacenesGlobal.length === 0) {
+            contenedor.innerHTML = '<span class="text-muted small">No hay almacenes registrados.</span>';
+            return;
+        }
 
         almacenesGlobal.forEach(a => {
-            const option = document.createElement("option");
-            option.value = a.id;
-            option.textContent = a.nombre;
-            select.appendChild(option);
+            const div = document.createElement("div");
+            div.className = "form-check mb-2";
+            div.innerHTML = `
+                <input class="form-check-input checkbox-almacen" type="checkbox" value="${a.id}" id="chkAlmacen_${a.id}">
+                <label class="form-check-label user-select-none cursor-pointer" for="chkAlmacen_${a.id}">
+                    ${escapeHtml(a.nombre)}
+                </label>
+            `;
+            contenedor.appendChild(div);
         });
 
     } catch (e) {

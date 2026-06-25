@@ -149,13 +149,11 @@ function limpiarFormularioUsuario() {
     document.getElementById("usuarioRol").value = "";
     document.getElementById("usuarioActivo").value = "true";
 
-    const select = document.getElementById("usuarioAlmacenes");
-    if (select) {
-        [...select.options].forEach(opt => opt.selected = false);
-    }
+    document.querySelectorAll('.checkbox-almacen').forEach(chk => {
+        chk.checked = false;
+    });
 
     document.getElementById("usuarioSalidaEntreAlmacenes").checked = true;
-
     ocultarAlertaUsuario();
 }
 

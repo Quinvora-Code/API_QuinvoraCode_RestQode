@@ -86,11 +86,12 @@
                         <label class="form-label">Rol</label>
                         <select id="usuarioRol" class="form-select"></select>
                     </div>
-					<div class="mb-3">
-					    <label class="form-label">Almacenes asignados</label>
-					    <select id="usuarioAlmacenes" class="form-select" multiple></select>
-					    <small class="text-muted">Selecciona uno o más almacenes que el usuario podrá gestionar.</small>
-					</div>
+                    <div class="col-md-12">
+                        <label class="form-label">Almacenes asignados</label>
+                        <div id="contenedorAlmacenesCheckboxes" class="border rounded p-3 bg-light" style="max-height: 150px; overflow-y: auto;">
+                        </div>
+                        <small class="text-muted d-block mt-1">Selecciona uno o más almacenes que el usuario podrá gestionar.</small>
+                    </div>
 
 					<div class="form-check form-switch mb-3">
 					    <input class="form-check-input" type="checkbox" id="usuarioSalidaEntreAlmacenes" checked>

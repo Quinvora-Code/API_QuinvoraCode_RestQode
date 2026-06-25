@@ -133,10 +133,8 @@ function abrirModalUsuario() {
 }
 
 function obtenerAlmacenesSeleccionados() {
-    const select = document.getElementById("usuarioAlmacenes");
-    if (!select) return [];
-
-    return [...select.selectedOptions].map(o => Number(o.value));
+    const checkboxes = document.querySelectorAll('.checkbox-almacen:checked');
+    return Array.from(checkboxes).map(chk => Number(chk.value));
 }
 
 function limpiarFormularioUsuario() {

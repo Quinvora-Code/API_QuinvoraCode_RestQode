@@ -33,7 +33,6 @@ public class ReporteController {
             @RequestParam(defaultValue = "10") int size) {
 
         try {
-            // Asignamos comodines de fecha para que PostgreSQL nunca reciba "null"
             LocalDateTime desde = parseFecha(fechaDesde, false);
             if (desde == null) {
                 desde = LocalDateTime.of(1970, 1, 1, 0, 0);
@@ -48,7 +47,6 @@ public class ReporteController {
                 productoNombre = "";
             }
 
-            // Mantenemos null para el almacén, ya que los IDs numéricos no causan el error "bytea"
             Long idAlmacen = null;
             if (almacenId != null && !almacenId.trim().isEmpty() && !almacenId.equals("null")) {
                 idAlmacen = Long.valueOf(almacenId);
@@ -58,7 +56,6 @@ public class ReporteController {
             return ResponseEntity.ok(resultado);
 
         } catch (Exception e) {
-            // ¡Esto atrapará el error y lo imprimirá con rojo en tu terminal de IntelliJ!
             e.printStackTrace();
             return ResponseEntity.badRequest().body("ERROR DEL SERVIDOR: " + e.getMessage());
         }

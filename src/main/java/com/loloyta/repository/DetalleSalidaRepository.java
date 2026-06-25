@@ -15,24 +15,22 @@ import com.loloyta.model.DetalleSalida;
 public interface DetalleSalidaRepository extends JpaRepository<DetalleSalida, Long> {
 
     List<DetalleSalida> findBySalidaId(Long salidaId);
-    
+
     void deleteBySalidaId(Long salidaId);
 
     @Query(value = "SELECT new com.loloyta.dto.ProductoGastoDto(p.id, p.nombre, a.id, a.nombre, p.precioActual, " +
             "SUM(CAST(d.cantidadDespacho AS java.math.BigDecimal) * CAST(p.precioActual AS java.math.BigDecimal)), " +
             "SUM(CAST(d.cantidadDespacho AS java.math.BigDecimal))) " +
             "FROM DetalleSalida d JOIN d.producto p JOIN d.salida s JOIN s.almacenes a " +
-            "WHERE (:fechaDesde IS NULL OR s.fecha >= :fechaDesde) " +
-            "AND (:fechaHasta IS NULL OR s.fecha <= :fechaHasta) " +
-            "AND (:productoNombre IS NULL OR :productoNombre = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :productoNombre, '%'))) " +
-            "AND (:almacenId IS NULL OR a.id = :almacenId) " +
+            "WHERE (s.fecha >= :fechaDesde AND s.fecha <= :fechaHasta) " +
+            "AND (:productoNombre = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :productoNombre, '%'))) " +
+            "AND (:almacenId = -1L OR a.id = :almacenId) " +
             "GROUP BY p.id, p.nombre, a.id, a.nombre, p.precioActual " +
             "ORDER BY SUM(CAST(d.cantidadDespacho AS java.math.BigDecimal) * CAST(p.precioActual AS java.math.BigDecimal)) DESC",
             countQuery = "SELECT COUNT(DISTINCT CONCAT(CAST(p.id AS string), '-', CAST(a.id AS string))) FROM DetalleSalida d JOIN d.producto p JOIN d.salida s JOIN s.almacenes a " +
-                    "WHERE (:fechaDesde IS NULL OR s.fecha >= :fechaDesde) " +
-                    "AND (:fechaHasta IS NULL OR s.fecha <= :fechaHasta) " +
-                    "AND (:productoNombre IS NULL OR :productoNombre = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :productoNombre, '%'))) " +
-                    "AND (:almacenId IS NULL OR a.id = :almacenId)")
+                    "WHERE (s.fecha >= :fechaDesde AND s.fecha <= :fechaHasta) " +
+                    "AND (:productoNombre = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :productoNombre, '%'))) " +
+                    "AND (:almacenId = -1L OR a.id = :almacenId)")
     Page<ProductoGastoDto> findGastosPorProducto(@Param("fechaDesde") LocalDateTime fechaDesde,
                                                  @Param("fechaHasta") LocalDateTime fechaHasta,
                                                  @Param("productoNombre") String productoNombre,

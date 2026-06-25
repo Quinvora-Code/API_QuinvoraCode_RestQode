@@ -1161,3 +1161,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 });
+
+window.cerrarTodosLosPaneles = function() {
+    document.querySelectorAll('.topbar-submenu-panel').forEach(p => p.classList.remove('show'));
+    const menu = document.getElementById('topbarMenu');
+    if (menu) menu.classList.remove('menu-abierto');
+};

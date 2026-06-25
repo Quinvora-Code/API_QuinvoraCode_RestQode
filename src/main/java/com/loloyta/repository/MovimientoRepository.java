@@ -57,10 +57,9 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
     @Query("SELECT new com.loloyta.dto.ProductoGastoDto(p.id, p.nombre, a.id, a.nombre, p.precioActual, SUM(m.cantidad * p.precioActual), SUM(m.cantidad)) " +
             "FROM Movimiento m JOIN m.producto p JOIN m.almacen a " +
             "WHERE m.tipo = 'SALIDA' " +
-            "AND (m.fecha >= COALESCE(:fechaDesde, m.fecha)) " +
-            "AND (m.fecha <= COALESCE(:fechaHasta, m.fecha)) " +
-            "AND (CAST(:productoNombre AS string) IS NULL OR CAST(:productoNombre AS string) = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', CAST(:productoNombre AS string), '%'))) " +
-            "AND (a.id = COALESCE(:almacenId, a.id)) " +
+            "AND (m.fecha >= :fechaDesde AND m.fecha <= :fechaHasta) " +
+            "AND (:productoNombre = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :productoNombre, '%'))) " +
+            "AND (:almacenId IS NULL OR a.id = :almacenId) " +
             "GROUP BY p.id, p.nombre, a.id, a.nombre, p.precioActual " +
             "ORDER BY SUM(m.cantidad * p.precioActual) DESC")
     List<com.loloyta.dto.ProductoGastoDto> findGastosPorProducto(@Param("fechaDesde") LocalDateTime fechaDesde,
@@ -71,10 +70,9 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
 
     @Query("SELECT COUNT(DISTINCT CONCAT(p.id, '-', a.id)) FROM Movimiento m JOIN m.producto p JOIN m.almacen a " +
             "WHERE m.tipo = 'SALIDA' " +
-            "AND (m.fecha >= COALESCE(:fechaDesde, m.fecha)) " +
-            "AND (m.fecha <= COALESCE(:fechaHasta, m.fecha)) " +
-            "AND (CAST(:productoNombre AS string) IS NULL OR CAST(:productoNombre AS string) = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', CAST(:productoNombre AS string), '%'))) " +
-            "AND (a.id = COALESCE(:almacenId, a.id))")
+            "AND (m.fecha >= :fechaDesde AND m.fecha <= :fechaHasta) " +
+            "AND (:productoNombre = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :productoNombre, '%'))) " +
+            "AND (:almacenId IS NULL OR a.id = :almacenId)")
     Long countProductosGastos(@Param("fechaDesde") LocalDateTime fechaDesde,
                               @Param("fechaHasta") LocalDateTime fechaHasta,
                               @Param("productoNombre") String productoNombre,

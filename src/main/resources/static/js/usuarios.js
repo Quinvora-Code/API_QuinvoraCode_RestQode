@@ -182,9 +182,9 @@ async function editarUsuario(id) {
     document.getElementById("usuarioRol").value = rol ? rol.id : "";
 
     const select = document.getElementById("usuarioAlmacenes");
-    if (select && u.almacenIds) {
-        [...select.options].forEach(opt => {
-            opt.selected = u.almacenIds.includes(Number(opt.value));
+    if (u.almacenIds) {
+        document.querySelectorAll('.checkbox-almacen').forEach(chk => {
+            chk.checked = u.almacenIds.includes(Number(chk.value));
         });
     }
 

@@ -131,10 +131,7 @@ async function cargarMovimientos(page = 0) {
             </td>
 					
 			<td class="col-importe">
-			    ${Number(m.importeTotal || 0).toLocaleString('es-PE', {
-			        style: 'currency',
-			        currency: 'PEN'
-			    })}
+                <span class="fw-semibold">${m.totalImporte.toLocaleString('es-PE', { style: 'currency', currency: 'PEN' })}</span>
 			</td>
 			
 			<td>${m.usuarioNombre || '-'}</td>

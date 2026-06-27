@@ -9,7 +9,6 @@ let accionPendienteOrden = null;
 async function initOrdenes() {
     await cargarAlmacenesOrden();
     configurarBuscador();
-    //restaurarBorradorLocal();
     renderizarEstadoOrden();
     actualizarResumenOrden();
 
@@ -51,29 +50,17 @@ async function initOrdenes() {
 
 async function cargarAlmacenesOrden() {
     try {
-        console.log("Llamando API almacenes...");
 
         let res = await fetch("/api/almacenes/mis-almacenes", { credentials: "include" })
-
-        console.log("Status:", res.status);
-
         let data = await res.json();
-
-        console.log("Data recibida:", data);
-
         let select = document.getElementById("almacenSelect");
-
-        console.log("Select encontrado:", select);
-
         if (!select) {
-            console.error("No existe #almacenSelect en el DOM");
             return;
         }
 
         select.innerHTML = "";
 
         data.forEach(a => {
-            console.log("Pintando:", a);
 
             select.innerHTML += `<option value="${a.id}">${a.nombre}</option>`;
         });

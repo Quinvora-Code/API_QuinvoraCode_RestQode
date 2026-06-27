@@ -15,11 +15,19 @@
             <label class="form-label">Hasta</label>
             <input id="gastosFechaHasta" type="date" class="form-control">
         </div>
+        
+
         <div class="col-md-2">
-            <label class="form-label">Producto</label>
-            <input id="gastosProductoNombre" type="text" class="form-control" placeholder="Buscar producto" autocomplete="off">
-            <div id="resultadosGastosProducto" class="list-group mt-2" style="max-height: 320px; overflow-y: auto; display:none;"></div>
+    <label class="form-label">Producto</label>
+    <div class="position-relative"> <input id="gastosProductoNombre" type="text" class="form-control"
+                                    placeholder="Buscar producto" autocomplete="off">
+    <div id="resultadosGastosProducto"
+             class="list-group resultados-busqueda">
         </div>
+    </div>
+</div>
+
+
         <div class="col-md-2">
             <label class="form-label">Almacén</label>
             <select id="gastosAlmacen" class="form-select">
@@ -57,7 +65,7 @@
             <table class="table table-hover table-striped align-middle mb-0" id="tablaGastosProductos">
                 <thead class="text-center">
                     <tr>
-                                <th>Producto</th>
+                        <th>Producto</th>
                         <th>Almacén</th>
                         <th>Cantidad salida</th>
                         <th>Precio actual</th>

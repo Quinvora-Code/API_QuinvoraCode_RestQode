@@ -1,4 +1,23 @@
+.resultados-busqueda{
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
 
+    z-index: 1050;
+
+    max-height: 280px;
+    overflow-y: auto;
+
+    display: none;
+
+    background: #fff;
+    border: 1px solid #dee2e6;
+    border-top: none;
+    border-radius: 0 0 .5rem .5rem;
+
+    box-shadow: 0 6px 16px rgba(0,0,0,.15);
+}
 .dashboard-riotter-root {
     display: flex;
     flex-direction: column;

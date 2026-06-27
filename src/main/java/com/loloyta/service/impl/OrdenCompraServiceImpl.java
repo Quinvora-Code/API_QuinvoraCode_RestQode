@@ -135,13 +135,12 @@ public class OrdenCompraServiceImpl implements OrdenCompraService {
             
             
 
-         // Pruebas lote:
-            /*
+
+
             if (producto != null && d.getPrecioUnitario() != null) {
                 producto.setPrecioActual(d.getPrecioUnitario().doubleValue());
                 productoRepository.save(producto);
             }
-            */
 
             Stock stock = stockRepository
                     .findByAlmacenesIdAndProductoId(

@@ -243,6 +243,11 @@ public class SalidaServiceImpl implements SalidaService {
 
         for (DetalleSalida d : detalles) {
 
+            if (d.getProducto() != null && d.getProducto().getPrecioActual() != null) {
+                d.setPrecioUnitario(d.getProducto().getPrecioActual());
+                detalleRepository.save(d);
+            }
+
             BigDecimal cantidadDespacho = d.getCantidadDespacho() != null
                     ? d.getCantidadDespacho()
                     : BigDecimal.ZERO;

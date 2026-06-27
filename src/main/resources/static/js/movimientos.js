@@ -109,6 +109,12 @@ async function cargarMovimientos(page = 0) {
         if (m.tipo === "SALIDA") badgeClass = "bg-warning text-dark";
         if (m.tipo === "MERMA") badgeClass = "bg-danger";
 
+        let importeSeguro = Number(m.importeTotal || 0);
+        let importeFormateado = new Intl.NumberFormat('es-PE', {
+            style: 'currency',
+            currency: 'PEN'
+        }).format(importeSeguro);
+
         let row = document.createElement("tr");
         row.classList.add("fade-in-row");
         row.style.animationDelay = `${index * 0.05}s`;
@@ -116,7 +122,7 @@ async function cargarMovimientos(page = 0) {
         row.innerHTML = `
             <td>
                 <span class="badge ${badgeClass} px-3 py-2">
-                    ${m.tipo}
+                    ${m.tipo || '-'}
                 </span>
             </td>
 
@@ -126,15 +132,15 @@ async function cargarMovimientos(page = 0) {
             </td>
 
             <td>
-                <span class="fw-semibold">${m.totalItems}</span>
+                <span class="fw-semibold">${m.totalItems || 0}</span>
                 <small class="text-muted"> productos</small>
             </td>
-					
-			<td class="col-importe">
-                <span class="fw-semibold">${m.totalImporte.toLocaleString('es-PE', { style: 'currency', currency: 'PEN' })}</span>
-			</td>
-			
-			<td>${m.usuarioNombre || '-'}</td>
+                
+            <td class="col-importe">
+                ${importeFormateado}
+            </td>
+          
+            <td>${m.usuarioNombre || '-'}</td>
 
             <td>
                 <div class="d-flex justify-content-center gap-2">

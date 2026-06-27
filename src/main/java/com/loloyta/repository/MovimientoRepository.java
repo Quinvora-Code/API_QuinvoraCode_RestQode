@@ -42,7 +42,12 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
                         @Param("fechaHasta") LocalDateTime fechaHasta);
 
     @Query("SELECT new com.loloyta.dto.MovimientoFlatDto(" +
-            "m.id, m.tipo, m.fecha, m.cantidad, p.precioActual, " +
+            "m.id, m.tipo, m.fecha, m.cantidad, " +
+            "COALESCE(" +
+            "  (SELECT CAST(MAX(doc.precioUnitario) AS double) FROM DetalleOrdenCompra doc WHERE doc.ordenCompra.id = oc.id AND doc.producto.id = p.id), " +
+            "  (SELECT CAST(MAX(ds.precioUnitario) AS double) FROM DetalleSalida ds WHERE ds.salida.id = s.id AND ds.producto.id = p.id), " +
+            "  (SELECT CAST(MAX(dm.precioUnitario) AS double) FROM DetalleMerma dm WHERE dm.merma.id = me.id AND dm.producto.id = p.id), " +
+            "  p.precioActual), " +
             "u.nombre, u.apellido, u.username, oc.id, s.id, me.id) " +
             "FROM Movimiento m " +
             "LEFT JOIN m.producto p " +

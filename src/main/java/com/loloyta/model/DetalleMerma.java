@@ -25,8 +25,9 @@ public class DetalleMerma {
 
     private BigDecimal cantidad;
 
-    public DetalleMerma() {
-    }
+    private Double precioUnitario;
+
+    public DetalleMerma() { }
 
     public DetalleMerma(Merma merma, Producto producto, BigDecimal cantidad) {
         this.merma = merma;
@@ -34,43 +35,21 @@ public class DetalleMerma {
         this.cantidad = cantidad;
     }
 
-    public Long getId() {
-        return id;
-    }
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
 
-    public Merma getMerma() {
-        return merma;
-    }
+    public Merma getMerma() { return merma; }
+    public void setMerma(Merma merma) { this.merma = merma; }
 
-    public void setMerma(Merma merma) {
-        this.merma = merma;
-    }
+    public BigDecimal getCantidad() { return cantidad; }
+    public void setCantidad(BigDecimal cantidad) { this.cantidad = cantidad; }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
+    public Producto getProducto() { return producto; }
+    public void setProducto(Producto producto) { this.producto = producto; }
 
-    public BigDecimal getCantidad() {
-        return cantidad;
-    }
+    public MotivoMerma getMotivo() { return motivo; }
+    public void setMotivo(MotivoMerma motivo) { this.motivo = motivo; }
 
-    public void setCantidad(BigDecimal cantidad) {
-        this.cantidad = cantidad;
-    }
-
-    public Producto getProducto() {
-        return producto;
-    }
-
-    public void setProducto(Producto producto) {
-        this.producto = producto;
-    }
-
-    public MotivoMerma getMotivo() {
-        return motivo;
-    }
-
-    public void setMotivo(MotivoMerma motivo) {
-        this.motivo = motivo;
-    }
+    public Double getPrecioUnitario() { return precioUnitario; }
+    public void setPrecioUnitario(Double precioUnitario) { this.precioUnitario = precioUnitario; }
 }

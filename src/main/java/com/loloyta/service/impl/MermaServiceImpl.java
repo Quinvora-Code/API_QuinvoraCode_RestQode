@@ -118,6 +118,11 @@ public class MermaServiceImpl implements MermaService {
                 throw new RuntimeException("Existe un detalle sin producto");
             }
 
+            if (d.getProducto().getPrecioActual() != null) {
+                d.setPrecioUnitario(d.getProducto().getPrecioActual());
+                detalleMermaRepository.save(d);
+            }
+
             if (d.getCantidad() == null || d.getCantidad().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new RuntimeException("La cantidad de merma debe ser mayor a cero");
             }

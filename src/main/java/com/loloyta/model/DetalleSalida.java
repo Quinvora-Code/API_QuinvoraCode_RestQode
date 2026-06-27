@@ -7,64 +7,41 @@ import jakarta.persistence.*;
 @Table(name = "detalle_salida")
 public class DetalleSalida {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "salida_id")
-    private Salida salida;
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "salida_id")
+	private Salida salida;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "producto_id")
-    private Producto producto;
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "producto_id")
+	private Producto producto;
 
-  
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "lote_id")
-    private StockLote lote;
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "lote_id")
+	private StockLote lote;
 
-    private BigDecimal cantidadDespacho;
+	private BigDecimal cantidadDespacho;
 
-	public Long getId() {
-		return id;
-	}
+	private Double precioUnitario;
 
-	public void setId(Long id) {
-		this.id = id;
-	}
+	public Long getId() { return id; }
+	public void setId(Long id) { this.id = id; }
 
-	public Salida getSalida() {
-		return salida;
-	}
+	public Salida getSalida() { return salida; }
+	public void setSalida(Salida salida) { this.salida = salida; }
 
-	public void setSalida(Salida salida) {
-		this.salida = salida;
-	}
+	public Producto getProducto() { return producto; }
+	public void setProducto(Producto producto) { this.producto = producto; }
 
-	public Producto getProducto() {
-		return producto;
-	}
+	public StockLote getLote() { return lote; }
+	public void setLote(StockLote lote) { this.lote = lote; }
 
-	public void setProducto(Producto producto) {
-		this.producto = producto;
-	}
+	public BigDecimal getCantidadDespacho() { return cantidadDespacho; }
+	public void setCantidadDespacho(BigDecimal cantidadDespacho) { this.cantidadDespacho = cantidadDespacho; }
 
-	public StockLote getLote() {
-		return lote;
-	}
-
-	public void setLote(StockLote lote) {
-		this.lote = lote;
-	}
-
-	public BigDecimal getCantidadDespacho() {
-		return cantidadDespacho;
-	}
-
-	public void setCantidadDespacho(BigDecimal cantidadDespacho) {
-		this.cantidadDespacho = cantidadDespacho;
-	}
-
-    
+	public Double getPrecioUnitario() { return precioUnitario; }
+	public void setPrecioUnitario(Double precioUnitario) { this.precioUnitario = precioUnitario; }
 }

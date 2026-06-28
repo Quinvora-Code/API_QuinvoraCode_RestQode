@@ -1,0 +1,108 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="section-title">Mi Perfil</h2>
+        <p class="section-subtitle">Visualiza los detalles y configuración de tu cuenta.</p>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8 col-xl-6">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden fade-in-soft">
+            <div class="bg-primary text-white p-4 d-flex align-items-center gap-4" style="background: linear-gradient(135deg, #2563eb, #1e40af) !important;">
+                <div class="rounded-circle bg-white text-primary d-flex align-items-center justify-content-center flex-shrink-0 shadow"
+                     style="width: 80px; height: 80px; font-size: 2rem; font-weight: bold;" id="perfilAvatar">
+                    U
+                </div>
+                <div>
+                    <h3 class="mb-1 fw-bold text-white" id="perfilNombreCompleto">Cargando...</h3>
+                    <div class="d-flex align-items-center gap-2 opacity-75">
+                        <i class="bi bi-person-badge"></i>
+                        <span id="perfilRol">...</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-body p-4 p-md-5">
+                <h5 class="fw-bold mb-4 text-secondary border-bottom pb-2">Información de la Cuenta</h5>
+
+                <div class="row g-4">
+                    <div class="col-sm-6">
+                        <div class="d-flex gap-3">
+                            <div class="text-primary fs-4"><i class="bi bi-person"></i></div>
+                            <div>
+                                <small class="text-muted d-block mb-1">Nombre de usuario</small>
+                                <strong class="fs-6 text-dark" id="perfilUsername">...</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <div class="d-flex gap-3">
+                            <div class="text-primary fs-4"><i class="bi bi-envelope"></i></div>
+                            <div>
+                                <small class="text-muted d-block mb-1">Correo electrónico</small>
+                                <strong class="fs-6 text-dark" id="perfilCorreo">...</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <div class="d-flex gap-3">
+                            <div class="text-primary fs-4"><i class="bi bi-card-text"></i></div>
+                            <div>
+                                <small class="text-muted d-block mb-1">DNI / Documento</small>
+                                <strong class="fs-6 text-dark" id="perfilDni">...</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <div class="d-flex gap-3">
+                            <div class="text-primary fs-4"><i class="bi bi-telephone"></i></div>
+                            <div>
+                                <small class="text-muted d-block mb-1">Teléfono</small>
+                                <strong class="fs-6 text-dark" id="perfilTelefono">...</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-5 pt-4 border-top text-center">
+                    <p class="text-muted small mb-0">Para modificar tu contraseña o detalles personales, por favor contacta al administrador del sistema.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function inicializarVistaPerfil() {
+        const sesion = JSON.parse(sessionStorage.getItem("sesionUsuario") || "null");
+
+        if (!sesion) {
+            window.location.href = "/login";
+            return;
+        }
+
+        const nombre = (sesion.nombre || "").trim();
+        const apellido = (sesion.apellido || "").trim();
+        const nombreCompleto = [nombre, apellido].filter(Boolean).join(" ") || "Usuario Sin Nombre";
+
+        let iniciales = "U";
+        if (nombre || apellido) {
+            iniciales = [nombre, apellido].filter(Boolean).map(x => x.charAt(0).toUpperCase()).join("").slice(0, 2);
+        } else if (sesion.username) {
+            iniciales = sesion.username.charAt(0).toUpperCase();
+        }
+
+        document.getElementById('perfilAvatar').textContent = iniciales;
+        document.getElementById('perfilNombreCompleto').textContent = nombreCompleto;
+        document.getElementById('perfilRol').textContent = sesion.rol || "Sin rol asignado";
+        document.getElementById('perfilUsername').textContent = sesion.username || "-";
+        document.getElementById('perfilCorreo').textContent = sesion.correo || "No registrado";
+        document.getElementById('perfilDni').textContent = sesion.dni || "No registrado";
+        document.getElementById('perfilTelefono').textContent = sesion.telefono || "No registrado";
+    }
+
+    inicializarVistaPerfil();
+</script>

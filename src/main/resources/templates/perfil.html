@@ -7,28 +7,33 @@
 
 <div class="row justify-content-center">
     <div class="col-lg-8 col-xl-6">
-        <div class="card border-0 shadow-sm rounded-4 overflow-hidden fade-in-soft">
-            <div class="bg-primary text-white p-4 d-flex align-items-center gap-4" style="background: linear-gradient(135deg, #2563eb, #1e40af) !important;">
-                <div class="rounded-circle bg-white text-primary d-flex align-items-center justify-content-center flex-shrink-0 shadow"
-                     style="width: 80px; height: 80px; font-size: 2rem; font-weight: bold;" id="perfilAvatar">
+        <div class="card border-0 shadow-sm overflow-hidden fade-in-soft" style="border-radius: 30px;">
+
+            <div class="p-4 d-flex align-items-center gap-4" style="background: linear-gradient(135deg, #fff1eb 0%, #fffaf6f0 100%) !important;">
+
+                <div class="rounded-circle bg-white d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm"
+                     style="width: 80px; height: 80px; font-size: 2.2rem; font-weight: bold; color: #722F37;" id="perfilAvatar">
                     U
                 </div>
+
                 <div>
-                    <h3 class="mb-1 fw-bold text-white" id="perfilNombreCompleto">Cargando...</h3>
-                    <div class="d-flex align-items-center gap-2 opacity-75">
+                    <h3 class="mb-1 fw-bold text-dark" id="perfilNombreCompleto">Cargando...</h3>
+                    <div class="d-flex align-items-center gap-2" style="color: #722F37;">
                         <i class="bi bi-person-badge"></i>
                         <span id="perfilRol">...</span>
                     </div>
                 </div>
             </div>
 
+            <!-- Cuerpo del perfil -->
             <div class="card-body p-4 p-md-5">
                 <h5 class="fw-bold mb-4 text-secondary border-bottom pb-2">Información de la Cuenta</h5>
 
                 <div class="row g-4">
                     <div class="col-sm-6">
                         <div class="d-flex gap-3">
-                            <div class="text-primary fs-4"><i class="bi bi-person"></i></div>
+                            <!-- Los iconos combinan con el nuevo color pastel de la cabecera -->
+                            <div class="fs-4" style="color: #d97757;"><i class="bi bi-person"></i></div>
                             <div>
                                 <small class="text-muted d-block mb-1">Nombre de usuario</small>
                                 <strong class="fs-6 text-dark" id="perfilUsername">...</strong>
@@ -38,7 +43,7 @@
 
                     <div class="col-sm-6">
                         <div class="d-flex gap-3">
-                            <div class="text-primary fs-4"><i class="bi bi-envelope"></i></div>
+                            <div class="fs-4" style="color: #d97757;"><i class="bi bi-envelope"></i></div>
                             <div>
                                 <small class="text-muted d-block mb-1">Correo electrónico</small>
                                 <strong class="fs-6 text-dark" id="perfilCorreo">...</strong>
@@ -48,7 +53,7 @@
 
                     <div class="col-sm-6">
                         <div class="d-flex gap-3">
-                            <div class="text-primary fs-4"><i class="bi bi-card-text"></i></div>
+                            <div class="fs-4" style="color: #d97757;"><i class="bi bi-card-text"></i></div>
                             <div>
                                 <small class="text-muted d-block mb-1">DNI / Documento</small>
                                 <strong class="fs-6 text-dark" id="perfilDni">...</strong>
@@ -58,7 +63,7 @@
 
                     <div class="col-sm-6">
                         <div class="d-flex gap-3">
-                            <div class="text-primary fs-4"><i class="bi bi-telephone"></i></div>
+                            <div class="fs-4" style="color: #d97757;"><i class="bi bi-telephone"></i></div>
                             <div>
                                 <small class="text-muted d-block mb-1">Teléfono</small>
                                 <strong class="fs-6 text-dark" id="perfilTelefono">...</strong>
@@ -74,50 +79,3 @@
         </div>
     </div>
 </div>
-
-<script>
-    async function inicializarVistaPerfil() {
-        try {
-            document.getElementById('perfilNombreCompleto').textContent = "Cargando datos reales...";
-
-            const res = await fetch('/api/usuarios/mi-perfil', { credentials: 'include' });
-
-            if (!res.ok) {
-                throw new Error("No se pudo obtener la información del servidor.");
-            }
-
-            const data = await res.json();
-
-            const nombre = (data.nombre || "").trim();
-            const apellido = (data.apellido || "").trim();
-            const nombreCompleto = [nombre, apellido].filter(Boolean).join(" ") || "Usuario Sin Nombre";
-
-            let iniciales = "U";
-            if (nombre || apellido) {
-                iniciales = [nombre, apellido].filter(Boolean).map(x => x.charAt(0).toUpperCase()).join("").slice(0, 2);
-            } else if (data.username) {
-                iniciales = data.username.charAt(0).toUpperCase();
-            }
-
-            document.getElementById('perfilAvatar').textContent = iniciales;
-            document.getElementById('perfilNombreCompleto').textContent = nombreCompleto;
-            document.getElementById('perfilRol').textContent = data.rolNombre || "Sin rol asignado";
-            document.getElementById('perfilUsername').textContent = data.username || "-";
-            document.getElementById('perfilCorreo').textContent = data.correo || "No registrado";
-            document.getElementById('perfilDni').textContent = data.dni || "No registrado";
-            document.getElementById('perfilTelefono').textContent = data.telefono || "No registrado";
-
-        } catch (error) {
-            console.error("Error cargando el perfil real:", error);
-            document.getElementById('perfilNombreCompleto').textContent = "Error de conexión";
-
-            const sesion = JSON.parse(sessionStorage.getItem("sesionUsuario") || "null");
-            if (sesion) {
-                document.getElementById('perfilUsername').textContent = sesion.username || "-";
-                document.getElementById('perfilRol').textContent = sesion.rol || "-";
-            }
-        }
-    }
-
-    inicializarVistaPerfil();
-</script>

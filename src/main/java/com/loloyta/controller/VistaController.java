@@ -84,6 +84,11 @@ public class VistaController {
     public String gastosProductos() {
         return "gastos-productos";
     }
+
+    @GetMapping("/perfil")
+    public String perfil() {
+        return "perfil";
+    }
     
     
 

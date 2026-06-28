@@ -195,6 +195,7 @@ function cargar(event, url, element = null) {
                 if (url.includes("proveedores") && typeof initProveedores === "function") initProveedores();
                 if (url.includes("roles") && typeof initRoles === "function") initRoles();
 				if (url.includes("usuarios") && typeof initUsuarios === "function") initUsuarios();
+                if (url.includes("perfil") && typeof inicializarVistaPerfil === "function") inicializarVistaPerfil();
 				if (url.includes("stock-auditoria") && typeof initStockAuditoria === "function") initStockAuditoria();
 				
 				// Reportes - cargar script dinámicamente
@@ -1033,7 +1034,7 @@ function cargarAjustesPanel() {
             <div style="display:flex; align-items:center; gap:12px;">
                 <i class="bi bi-person-circle" style="font-size:1.1rem; color:#4b5563;"></i>
                 <div>
-                    <div style="font-weight:600;">Mi sesión</div>
+                    <div style="font-weight:600;">Mi Perfil</div>
                     <div style="font-size:0.8rem; color:#6b7280;">Ver información de usuario</div>
                 </div>
             </div>

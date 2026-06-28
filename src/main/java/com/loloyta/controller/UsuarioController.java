@@ -94,4 +94,9 @@ public class UsuarioController {
     	        request.getAlmacenIds()
     	);
     }
+
+	@GetMapping("/perfil")
+	public String vistaPerfil() {
+		return "perfil";
+	}
 }

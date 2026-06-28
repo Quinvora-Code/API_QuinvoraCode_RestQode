@@ -1076,21 +1076,17 @@ function mostrarInfoSesion() {
         return;
     }
 
-    const html = `
-        <div style="text-align:left; line-height:1.5; font-size:0.95rem;">
-            <strong>Nombre:</strong> ${escapeHtml(obtenerNombreMostrableUsuario())}<br>
-            <strong>Usuario:</strong> ${escapeHtml(sesion.username || "-")}<br>
-            <strong>Rol:</strong> ${escapeHtml(sesion.rol || "-")}<br>
-            <strong>Correo:</strong> ${escapeHtml(sesion.correo || "-")}<br>
-        </div>
-    `;
+    const panelAjustes = document.getElementById("panelAjustes");
+    if (panelAjustes) {
+        panelAjustes.classList.remove("show");
+    }
 
-    Swal.fire({
-        title: 'Información de sesión',
-        html,
-        icon: 'info',
-        confirmButtonText: 'Aceptar'
-    });
+    const menuMobile = document.getElementById('topbarMenu');
+    if(menuMobile) {
+        menuMobile.classList.remove('menu-abierto');
+    }
+
+    cargar({ preventDefault() {} }, "/perfil");
 }
 
 function cerrarSesion() {

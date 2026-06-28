@@ -2,7 +2,9 @@ package com.loloyta.controller;
 
 import java.util.List;
 
+import com.loloyta.service.AuthService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.loloyta.dto.UsuarioAdminUpdateRequest;
@@ -17,6 +19,8 @@ import com.loloyta.service.UsuarioService;
 @CrossOrigin("*")
 public class UsuarioController {
 
+	@Autowired
+	private AuthService authService;
     @Autowired
     private UsuarioService usuarioService;
     @Autowired
@@ -95,8 +99,23 @@ public class UsuarioController {
     	);
     }
 
-	@GetMapping("/perfil")
-	public String vistaPerfil() {
-		return "perfil";
+	@GetMapping("/mi-perfil")
+	public ResponseEntity<?> obtenerMiPerfil() {
+		try {
+			var u = authService.obtenerUsuarioAutenticado();
+
+			java.util.Map<String, Object> perfil = new java.util.HashMap<>();
+			perfil.put("nombre", u.getNombre());
+			perfil.put("apellido", u.getApellido());
+			perfil.put("username", u.getUsername());
+			perfil.put("correo", u.getCorreo());
+			perfil.put("dni", u.getDni());
+			perfil.put("telefono", u.getTelefono());
+			perfil.put("rolNombre", u.getRol() != null ? u.getRol().getNombre() : "Sin rol");
+
+			return ResponseEntity.ok(perfil);
+		} catch (Exception e) {
+			return ResponseEntity.badRequest().body("Error al cargar la información del perfil.");
+		}
 	}
 }

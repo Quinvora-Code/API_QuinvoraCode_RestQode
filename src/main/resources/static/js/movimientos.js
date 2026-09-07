@@ -168,13 +168,21 @@ async function cargarMovimientos(page = 0) {
 
 function renderizarPaginacionMovimientos(data, currentPage) {
     const contenedor = document.getElementById('paginacionMovimientos');
-    const totalPages = Math.max(1, Number(data.totalPages || 1));
-
     if (!contenedor) return;
 
-    const pageLabel = data.totalElements != null
-        ? `Mostrando ${Math.min((currentPage * (filtrosMovimientos.size || 10)) + (data.content?.length || 0), data.totalElements)} de ${data.totalElements} registros`
-        : 'Resultados';
+    // 1. Identificar correctamente cuántas filas (movimientos) llegaron en esta página
+    const filasEnPagina = Array.isArray(data) ? data.length : (data.content?.length || 0);
+
+    const totalElements = data.totalElements != null ? data.totalElements : filasEnPagina;
+    const totalPages = Math.max(1, Number(data.totalPages || 1));
+
+    // 2. Calcular el rango exacto de las filas (Ej: "Mostrando filas del 1 al 10")
+    const inicio = filasEnPagina > 0 ? (currentPage * (filtrosMovimientos.size || 10)) + 1 : 0;
+    const fin = inicio > 0 ? inicio + filasEnPagina - 1 : 0;
+
+    const pageLabel = totalElements > 0
+        ? `Mostrando filas del ${inicio} al ${fin} de un total de ${totalElements} movimientos`
+        : 'No hay movimientos registrados';
 
     const paginas = [];
     for (let i = 0; i < totalPages; i++) {
@@ -187,15 +195,22 @@ function renderizarPaginacionMovimientos(data, currentPage) {
 
     contenedor.innerHTML = `
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
-            <div class="text-muted small">${pageLabel}</div>
+            <div class="text-muted small fw-semibold">${pageLabel}</div>
             <div class="d-flex flex-wrap gap-2">
-                <button class="btn btn-sm btn-outline-secondary" ${currentPage === 0 ? 'disabled' : ''} onclick="cargarMovimientos(${Math.max(0, currentPage - 1)})">Anterior</button>
+                <button class="btn btn-sm btn-outline-secondary" 
+                        ${currentPage === 0 ? 'disabled' : ''} 
+                        onclick="cargarMovimientos(${Math.max(0, currentPage - 1)})">
+                    Anterior
+                </button>
                 ${paginas.join('')}
-                <button class="btn btn-sm btn-outline-secondary" ${currentPage >= totalPages - 1 ? 'disabled' : ''} onclick="cargarMovimientos(${Math.min(totalPages - 1, currentPage + 1)})">Siguiente</button>
+                <button class="btn btn-sm btn-outline-secondary" 
+                        ${currentPage >= totalPages - 1 ? 'disabled' : ''} 
+                        onclick="cargarMovimientos(${Math.min(totalPages - 1, currentPage + 1)})">
+                    Siguiente
+                </button>
             </div>
         </div>`;
 }
-
 function verMovimiento(referencia) {
     window.location.href = `/movimientos/detalle?ref=${encodeURIComponent(referencia)}`;
 }

@@ -39,7 +39,16 @@ public class SecurityConfig {
                     "/js/**",
                     "/img/**",
                     "/images/**",
-                    "/favicon.ico"
+                    "/favicon.ico",
+                        "/mesas",
+                        "/gestion-mesas",
+                        "/mesa-atencion/**",
+                        "/cocina",
+                        "/carta",
+                        "/admin/carta/**",
+                        "/ventas-restaurante/**",
+                        "/api/mesas-restaurante/**",
+                        "/ws/**"
                 ).permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers("/api/**").permitAll()

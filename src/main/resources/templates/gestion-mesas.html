@@ -1,0 +1,19 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h2 class="section-title mb-0">Diseño del Plano (Mesas)</h2>
+    <p class="section-subtitle mb-0">Arrastra desde el centro para mover, y desde la esquina inferior derecha para redimensionar.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <button class="btn btn-outline-secondary btn-sm" onclick="deshacer()" id="btnUndo" disabled><i class="bi bi-arrow-90deg-left"></i> Deshacer</button>
+    <button class="btn btn-outline-secondary btn-sm" onclick="rehacer()" id="btnRedo" disabled><i class="bi bi-arrow-90deg-right"></i> Rehacer</button>
+    <button class="btn btn-warning btn-sm" onclick="restablecer()"><i class="bi bi-arrow-counterclockwise"></i> Restablecer</button>
+    <button class="btn btn-danger btn-sm" onclick="cancelarTodo()"><i class="bi bi-x-circle"></i> Cancelar</button>
+    <button class="btn btn-success btn-sm" onclick="crearNuevaMesa()"><i class="bi bi-plus-circle"></i> Añadir Mesa</button>
+    <button class="btn btn-primary btn-sm shadow-sm" onclick="guardarPlano()"><i class="bi bi-save"></i> Guardar Plano</button>
+  </div>
+</div>
+
+<div class="main-card p-0 overflow-hidden position-relative" style="height: 600px; background-color: #f8f9fa; border: 2px dashed #dee2e6;" id="planoRestaurante">
+</div>
+
+<img src="data:," onerror="cargarMesasAdmin()" style="display:none;">

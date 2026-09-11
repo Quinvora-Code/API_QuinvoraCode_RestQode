@@ -1165,3 +1165,48 @@ window.cerrarTodosLosPaneles = function() {
     const menu = document.getElementById('topbarMenu');
     if (menu) menu.classList.remove('menu-abierto');
 };
+
+function toggleSidebarMenu() {
+    const sidebar = document.getElementById('leftSidebar');
+    const content = document.querySelector('.page-wrap');
+    const icon = document.getElementById('toggleIcon');
+
+    sidebar.classList.toggle('collapsed');
+    if (content) content.classList.toggle('expanded');
+
+    if (sidebar.classList.contains('collapsed')) {
+        icon.classList.replace('bi-chevron-left', 'bi-chevron-right');
+    } else {
+        icon.classList.replace('bi-chevron-right', 'bi-chevron-left');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    fetch('/api/auth/me')
+        .then(response => response.json())
+        .then(user => {
+            if (user) {
+                document.getElementById('headerUserName').textContent = user.nombre + ' ' + (user.apellido || '');
+                let rolCorto = (user.rol || 'USER').substring(0, 3).toUpperCase();
+                document.getElementById('headerUserRole').textContent = rolCorto;
+
+                document.getElementById('headerAvatar').src = `https://ui-avatars.com/api/?name=${user.nombre}+${user.apellido || ''}&background=1a2b4c&color=ffffff&rounded=true&bold=true`;
+            }
+        }).catch(err => console.error('Error cargando usuario', err));
+});
+
+function toggleNotificaciones(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    const panel = document.getElementById('panelNotificaciones');
+    panel.classList.toggle('show');
+}
+
+document.addEventListener('click', function(event) {
+    const panel = document.getElementById('panelNotificaciones');
+    const btnCampana = event.target.closest('button[onclick="toggleNotificaciones(event)"]');
+
+    if (panel && panel.classList.contains('show') && !btnCampana && !panel.contains(event.target)) {
+        panel.classList.remove('show');
+    }
+});

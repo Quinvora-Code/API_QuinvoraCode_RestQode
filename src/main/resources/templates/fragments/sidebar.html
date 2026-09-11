@@ -1,0 +1,95 @@
+<aside th:fragment="sidebar" id="leftSidebar" class="sidebar-modern">
+  <!-- Botón flotante para ocultar/mostrar -->
+  <button id="toggleSidebar" class="sidebar-toggle-btn" onclick="toggleSidebarMenu()">
+    <i class="bi bi-chevron-left"></i>
+  </button>
+
+  <div class="sidebar-brand">
+    <img src="/img/loloyta-logo.png" alt="Logo" class="sidebar-logo">
+    <span class="sidebar-brand-text">Sistema Loloyta</span>
+  </div>
+
+  <div class="sidebar-menu-container">
+    <!-- PRINCIPAL -->
+    <div class="sidebar-subtitle">Principal</div>
+    <a href="#" class="sidebar-link active" data-permiso="DASHBOARD_VER" onclick="irResumen(event, this)">
+      <i class="bi bi-house-door"></i> <span>Inicio</span>
+    </a>
+
+    <!-- PUNTO DE VENTA -->
+    <div class="sidebar-subtitle">Punto de Venta</div>
+    <a href="#" class="sidebar-link" data-permiso="MESAS_VER" onclick="cargar(event, '/mesas', this)">
+      <i class="bi bi-tablet"></i> <span>Toma de Pedidos</span>
+    </a>
+    <a href="#" class="sidebar-link" data-permiso="COCINA_VER" onclick="cargar(event, '/cocina', this)">
+      <i class="bi bi-fire"></i> <span>Panel de Cocina</span>
+    </a>
+
+    <!-- INVENTARIO -->
+    <div class="sidebar-subtitle">Inventario y Logística</div>
+
+    <div class="sidebar-item">
+      <a class="sidebar-link" data-bs-toggle="collapse" href="#menuStock" role="button" aria-expanded="false">
+        <i class="bi bi-box-seam"></i> <span>Gestión de Stock</span> <i class="bi bi-chevron-down ms-auto arrow-icon"></i>
+      </a>
+      <div class="collapse sidebar-submenu" id="menuStock">
+        <a href="#" data-permiso="PRODUCTOS_VER" onclick="cargar(event, '/productos', this)">Catálogo de Productos</a>
+        <a href="#" data-permiso="CARTA_VER" onclick="cargar(event, '/admin/carta/carta', this)">Menú y Carta</a>
+        <a href="#" data-permiso="STOCK_VER" onclick="cargar(event, '/stock', this)">Inventario Actual</a>
+        <a href="#" data-permiso="STOCK_VER" onclick="cargar(event, '/stock-auditoria', this)">Auditoría de Stock</a>
+      </div>
+    </div>
+
+    <div class="sidebar-item">
+      <a class="sidebar-link" data-bs-toggle="collapse" href="#menuMovimientos" role="button" aria-expanded="false">
+        <i class="bi bi-arrow-left-right"></i> <span>Movimientos</span> <i class="bi bi-chevron-down ms-auto arrow-icon"></i>
+      </a>
+      <div class="collapse sidebar-submenu" id="menuMovimientos">
+        <a href="#" data-permiso="ORDENES_VER" onclick="cargar(event, '/ordenes', this)">Ingresos (Órdenes)</a>
+        <a href="#" data-permiso="SALIDAS_VER" onclick="cargar(event, '/salidas', this)">Salidas y Traspasos</a>
+        <a href="#" data-permiso="MERMAS_VER" onclick="cargar(event, '/mermas', this)">Mermas</a>
+        <a href="#" data-permiso="MOVIMIENTOS_VER" onclick="cargar(event, '/movimientos', this)">Historial General</a>
+      </div>
+    </div>
+
+    <!-- ADMINISTRACIÓN -->
+    <div class="sidebar-subtitle">Administración</div>
+
+    <div class="sidebar-item">
+      <a class="sidebar-link" data-bs-toggle="collapse" href="#menuReportes" role="button" aria-expanded="false">
+        <i class="bi bi-bar-chart-line"></i> <span>Reportes</span> <i class="bi bi-chevron-down ms-auto arrow-icon"></i>
+      </a>
+      <div class="collapse sidebar-submenu" id="menuReportes">
+        <a href="#" data-permiso="VENTAS_VER" onclick="cargar(event, '/ventas-restaurante', this)">Ventas del Restaurante</a>
+        <a href="#" data-permiso="GASTOSPRODUCTOS_VER" onclick="cargar(event, '/gastos-productos', this)">Gastos por Producto</a>
+      </div>
+    </div>
+
+    <div class="sidebar-item">
+      <a class="sidebar-link" data-bs-toggle="collapse" href="#menuInfra" role="button" aria-expanded="false">
+        <i class="bi bi-building"></i> <span>Infraestructura</span> <i class="bi bi-chevron-down ms-auto arrow-icon"></i>
+      </a>
+      <div class="collapse sidebar-submenu" id="menuInfra">
+        <a href="#" data-permiso="CARTA_VER" onclick="cargar(event, '/gestion-mesas', this)">Diseño de Plano (Mesas)</a>
+        <a href="#" data-permiso="ALMACENES_VER" onclick="cargar(event, '/almacenes', this)">Almacenes</a>
+        <a href="#" data-permiso="LOCALES_VER" onclick="cargar(event, '/locales', this)">Locales Destino</a>
+      </div>
+    </div>
+
+    <a href="#" class="sidebar-link" data-permiso="PROVEEDORES_VER" onclick="cargar(event, '/proveedores', this)">
+      <i class="bi bi-truck"></i> <span>Proveedores</span>
+    </a>
+
+    <!-- SEGURIDAD -->
+    <div class="sidebar-subtitle">Seguridad</div>
+    <div class="sidebar-item">
+      <a class="sidebar-link" data-bs-toggle="collapse" href="#menuUsers" role="button" aria-expanded="false">
+        <i class="bi bi-shield-lock"></i> <span>Accesos</span> <i class="bi bi-chevron-down ms-auto arrow-icon"></i>
+      </a>
+      <div class="collapse sidebar-submenu" id="menuUsers">
+        <a href="#" data-permiso="USUARIOS_VER" onclick="cargar(event, '/usuarios', this)">Usuarios</a>
+        <a href="#" data-permiso="ROLES_VER" onclick="cargar(event, '/roles', this)">Roles y Permisos</a>
+      </div>
+    </div>
+  </div>
+</aside>

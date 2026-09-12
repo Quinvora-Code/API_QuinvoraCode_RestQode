@@ -1,7 +1,8 @@
-let productosCrud = [];
+let productosCrud = [];          // solo la pagina visible
 let modalProducto = null;
 let categoriasCrud = [];
 let guardandoProducto = false;
+let paginadorProductos = null;
 
 function initProductos() {
     const modalElement = document.getElementById('modalProducto');
@@ -10,7 +11,7 @@ function initProductos() {
     modalProducto = new bootstrap.Modal(modalElement);
 
     cargarCategorias();
-    cargarProductosCrud();
+    initTablaProductos();
     initEventosProducto();
 	actualizarBotonLimpiarBuscadorProducto();
 }
@@ -18,7 +19,7 @@ function initProductos() {
 function initEventosProducto() {
 	document.getElementById("buscadorProducto")
 	    ?.addEventListener("input", () => {
-	        filtrarProductos();
+	        buscarProductosEnServidor();
 	        actualizarBotonLimpiarBuscadorProducto();
 	    });
 		document.getElementById("nombre")
@@ -77,83 +78,104 @@ function validarNombreDuplicadoEnTiempoReal() {
 
     if (!nombreNormalizado) return;
 
-    const duplicado = productosCrud.find(p => {
-        const existente = normalizarTexto(p.nombre || "");
-        return existente === nombreNormalizado && String(p.id || "") !== idActual;
+    // El listado esta paginado: la verificacion se hace contra toda la tabla en el servidor
+    verificarNombreDuplicado(nombre, idActual).then(duplicado => {
+        if (duplicado) {
+            mostrarErrorCampo("nombre", "Ya existe un producto registrado con ese nombre.");
+        } else if (validarCampo("nombre")) {
+            mostrarCampoValido("nombre");
+        }
     });
-
-    if (duplicado) {
-        mostrarErrorCampo("nombre", `Ya existe un producto con ese nombre (ID ${duplicado.id}).`);
-        return false;
-    }
-
-    if (validarCampo("nombre")) {
-        mostrarCampoValido("nombre");
-    }
 
     return true;
 }
 
-async function cargarProductosCrud() {
-    let res = await fetch('/api/productos');
-    let data = await res.json();
+async function verificarNombreDuplicado(nombre, idActual) {
+    const limpio = (nombre || "").trim();
+    if (!limpio) return false;
 
-    productosCrud = Array.isArray(data) ? data : [];
-    renderProductos(productosCrud);
+    try {
+        let url = `/api/productos/existe-nombre?nombre=${encodeURIComponent(limpio)}`;
+        if (idActual) url += `&id=${idActual}`;
+
+        const res = await fetch(url);
+        if (!res.ok) return false;
+
+        const data = await res.json();
+        return data.duplicado === true;
+    } catch (error) {
+        console.error("No se pudo verificar el nombre:", error);
+        return false;
+    }
 }
 
-function renderProductos(data) {
-    let tbody = document.querySelector("#tablaProductosCrud tbody");
-    if (!tbody) return;
-
-    tbody.innerHTML = "";
-
-    data.forEach(p => {
-        tbody.innerHTML += `
-            <tr class="row-soft-enter">
-                <td>${p.id}</td>
-                <td>${escapeHtml(p.categoria?.nombre || "")}</td>
-                <td>${escapeHtml(p.nombre || "")}</td>
-                <td>${escapeHtml(p.descripcion || "")}</td>
-                <td>${escapeHtml(p.unidadMedida || "")}</td>
-                <td>${formatearMoneda(p.precioActual)}</td>
-                <td>${p.stockMinimo ?? 0}</td>
-				<td>
-				    ${p.activo
-				        ? '<span class="badge badge-soft-success">Activo</span>'
-				        : '<span class="badge badge-soft-danger">Inactivo</span>'}
-				</td>
-                <td>
-                    <div class="d-flex justify-content-center gap-2">
-                        <button class="btn btn-sm btn-warning" onclick='editarProducto(${JSON.stringify(p)})'>✏️</button>
-                        <button 
-                            class="btn btn-sm ${p.activo ? "btn-danger" : "btn-success"}"
-                            onclick='toggleActivo(${p.id}, ${p.activo})'>
-                            ${p.activo ? "Desactivar" : "Activar"}
-                        </button>
-                    </div>
-                </td>
-            </tr>
-        `;
+function initTablaProductos() {
+    paginadorProductos = TablaPaginada.crear({
+        tabla: 'tablaProductosCrud',
+        etiqueta: 'productos',
+        mensajeVacio: 'No hay productos que coincidan con la búsqueda.',
+        iconoVacio: 'bi-box-seam',
+        url: ({ page, size, busqueda }) =>
+            `/api/productos/paginado?page=${page}&size=${size}&busqueda=${busqueda}`,
+        render: filaProducto,
+        onDatos: (data) => { productosCrud = data.content || []; }
     });
+
+    paginadorProductos.cargar();
+}
+
+/** Recarga manteniendo la página actual (tras guardar o cambiar estado). */
+async function cargarProductosCrud() {
+    if (paginadorProductos) await paginadorProductos.recargar();
+}
+
+const buscarProductosEnServidor = conRetardo(() => {
+    const texto = document.getElementById("buscadorProducto")?.value || "";
+    paginadorProductos?.buscar(texto);
+});
+
+function filaProducto(p) {
+    const producto = {
+        id: p.id,
+        nombre: p.nombre,
+        descripcion: p.descripcion,
+        unidadMedida: p.unidadMedida,
+        precioActual: p.precioActual,
+        stockMinimo: p.stockMinimo,
+        activo: p.activo,
+        categoria: p.categoriaId ? { id: p.categoriaId, nombre: p.categoriaNombre } : null
+    };
+
+    return `
+        <tr class="row-soft-enter">
+            <td>${p.id}</td>
+            <td title="${escapeHtml(p.categoriaNombre || "")}">${escapeHtml(p.categoriaNombre || "")}</td>
+            <td class="fw-semibold" title="${escapeHtml(p.nombre || "")}">${escapeHtml(p.nombre || "")}</td>
+            <td title="${escapeHtml(p.descripcion || "")}">${escapeHtml(p.descripcion || "")}</td>
+            <td>${escapeHtml(p.unidadMedida || "")}</td>
+            <td>${formatearMoneda(p.precioActual)}</td>
+            <td>${p.stockMinimo ?? 0}</td>
+            <td class="td-ancho-auto">
+                ${p.activo
+                    ? '<span class="badge badge-soft-success">Activo</span>'
+                    : '<span class="badge badge-soft-danger">Inactivo</span>'}
+            </td>
+            <td class="td-acciones">
+                <div class="d-flex justify-content-center gap-2">
+                    <button class="btn btn-sm btn-warning" onclick='editarProducto(${JSON.stringify(producto)})'>✏️</button>
+                    <button
+                        class="btn btn-sm ${p.activo ? "btn-danger" : "btn-success"}"
+                        onclick='toggleActivo(${p.id}, ${!!p.activo})'>
+                        ${p.activo ? "Desactivar" : "Activar"}
+                    </button>
+                </div>
+            </td>
+        </tr>
+    `;
 }
 
 function filtrarProductos() {
-    let texto = normalizarTexto(document.getElementById("buscadorProducto")?.value || "");
-
-    if (!texto) {
-        renderProductos(productosCrud);
-        return;
-    }
-
-    let filtrados = productosCrud.filter(p =>
-        normalizarTexto(p.nombre || "").includes(texto) ||
-        normalizarTexto(p.descripcion || "").includes(texto) ||
-        normalizarTexto(p.categoria?.nombre || "").includes(texto) ||
-        normalizarTexto(p.unidadMedida || "").includes(texto)
-    );
-
-    renderProductos(filtrados);
+    buscarProductosEnServidor();
 }
 
 function abrirModal() {
@@ -476,18 +498,7 @@ function validarFormularioProducto() {
 	const idActual = String(document.getElementById("productoId").value || "");
 	const nombreNormalizado = normalizarTexto(datos.nombre || "");
 
-	const productoDuplicado = productosCrud.find(p => {
-	    const nombreExistente = normalizarTexto(p.nombre || "");
-	    const mismoNombre = nombreExistente === nombreNormalizado;
-	    const esOtroRegistro = String(p.id || "") !== idActual;
-	    return mismoNombre && esOtroRegistro;
-	});
-
-	if (nombreNormalizado && productoDuplicado) {
-	    mostrarErrorCampo("nombre", `Ya existe un producto con ese nombre (ID ${productoDuplicado.id}).`);
-	    mostrarAlertaFormulario("Ese nombre ya está registrado. Usa uno diferente para evitar duplicados.");
-	    esValido = false;
-	}
+	// La comprobacion definitiva de duplicados la hace el servidor al guardar
 
     if (!esValido && !document.querySelector("#formProducto .is-invalid")) {
         mostrarAlertaFormulario("Hay campos por corregir antes de guardar.");
@@ -544,8 +555,14 @@ async function guardarProducto() {
 
         if (!res.ok) {
             console.error("Error backend:", texto);
-            mostrarAlertaFormulario("No se pudo guardar el producto. Verifica los datos e inténtalo nuevamente.");
-            mostrarToast("No se pudo guardar el producto.", "danger");
+
+            // El servidor valida los duplicados contra toda la tabla: se muestra su mensaje
+            const mensaje = (texto || "").trim() || "No se pudo guardar el producto. Verifica los datos e inténtalo nuevamente.";
+            if (mensaje.toLowerCase().includes("nombre")) {
+                mostrarErrorCampo("nombre", mensaje);
+            }
+            mostrarAlertaFormulario(mensaje);
+            mostrarToast(mensaje, "danger");
             return;
         }
 

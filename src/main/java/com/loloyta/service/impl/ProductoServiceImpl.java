@@ -6,6 +6,7 @@ import com.loloyta.service.ProductoService;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class ProductoServiceImpl implements ProductoService {
@@ -93,5 +94,19 @@ public class ProductoServiceImpl implements ProductoService {
         }
 
         return null;
+    }
+
+    @Override
+    public Map<String, Object> buscarDuplicadoPorNombre(String nombre, Long idActual) {
+        String limpio = (nombre == null) ? "" : nombre.trim();
+        if (limpio.isEmpty()) {
+            return Map.of("duplicado", false);
+        }
+
+        boolean duplicado = (idActual == null)
+                ? productoRepository.existsByNombreIgnoreCase(limpio)
+                : productoRepository.existsByNombreIgnoreCaseAndIdNot(limpio, idActual);
+
+        return Map.of("duplicado", duplicado);
     }
 }

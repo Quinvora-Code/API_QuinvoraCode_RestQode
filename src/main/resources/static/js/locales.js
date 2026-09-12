@@ -1,4 +1,5 @@
-let localesGlobal = [];
+let localesGlobal = [];          // solo la pagina visible
+let paginadorLocales = null;
 let almacenesLocalesGlobal = [];
 let modalLocalInstance = null;
 let areasTemporalesCrud = [];
@@ -8,7 +9,22 @@ async function initLocales() {
     inicializarModalLocal();
     await cargarAlmacenesLocalesCrud();
     configurarBuscadorLocal();
-    await cargarLocalesCrud();
+    initTablaLocales();
+}
+
+function initTablaLocales() {
+    paginadorLocales = TablaPaginada.crear({
+        tabla: 'tablaLocales',
+        etiqueta: 'locales',
+        mensajeVacio: 'No hay locales registrados con ese criterio.',
+        iconoVacio: 'bi-shop',
+        url: ({ page, size, busqueda }) =>
+            `/api/locales/paginado?page=${page}&size=${size}&busqueda=${busqueda}`,
+        render: filaLocal,
+        onDatos: (data) => { localesGlobal = data.content || []; }
+    });
+
+    paginadorLocales.cargar();
 }
 
 function inicializarModalLocal() {
@@ -18,64 +34,36 @@ function inicializarModalLocal() {
 }
 
 async function cargarLocalesCrud() {
-    try {
-        const res = await fetch("/api/locales");
-        if (!res.ok) throw new Error("No se pudo cargar la lista de locales.");
-
-        localesGlobal = await res.json();
-        renderTablaLocales(localesGlobal);
-    } catch (error) {
-        console.error(error);
-        mostrarErrorLocal(error.message || "No se pudieron cargar los locales.");
-    }
+    if (paginadorLocales) await paginadorLocales.recargar();
 }
 
-function renderTablaLocales(data) {
-    const tbody = document.querySelector("#tablaLocales tbody");
-    if (!tbody) return;
-
-    tbody.innerHTML = "";
-
-    if (!data.length) {
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="7" class="text-center py-4 text-muted">
-                    No hay locales registrados.
-                </td>
-            </tr>
-        `;
-        return;
-    }
-
-    data.forEach(l => {
-        tbody.innerHTML += `
-            <tr>
-                <td>${l.id ?? "-"}</td>
-                <td class="fw-semibold">${escapeHtmlLocal(l.nombre || "-")}</td>
-                <td>${escapeHtmlLocal(l.ubicacion || "-")}</td>
-                <td>${escapeHtmlLocal(l.almacen?.nombre || "Sin almacén")}</td>
-                <td>
-                    <span class="badge ${l.activo ? 'text-bg-success' : 'text-bg-secondary'}">
-                        ${l.activo ? 'Activo' : 'Inactivo'}
-                    </span>
-                </td>
-                <td>${formatearFechaLocal(l.fechaCreacion)}</td>
-                <td>
-                    <div class="d-flex justify-content-center gap-2 flex-wrap">
-                        <button class="btn btn-sm btn-outline-primary" onclick="editarLocal(${l.id})">
-                            <i class="bi bi-pencil-square"></i>
-                        </button>
-                        <button class="btn btn-sm btn-outline-danger" onclick='desactivarLocalCrud(${l.id}, ${JSON.stringify(l.nombre || "")})'>
-                            <i class="bi bi-x-circle"></i>
-                        </button>
-                    </div>
-                </td>
-            </tr>
-        `;
-    });
+function filaLocal(l) {
+    return `
+        <tr>
+            <td>${l.id ?? "-"}</td>
+            <td class="fw-semibold" title="${escapeHtmlLocal(l.nombre || "")}">${escapeHtmlLocal(l.nombre || "-")}</td>
+            <td title="${escapeHtmlLocal(l.ubicacion || "")}">${escapeHtmlLocal(l.ubicacion || "-")}</td>
+            <td title="${escapeHtmlLocal(l.almacenNombre || "")}">${escapeHtmlLocal(l.almacenNombre || "Sin almacén")}</td>
+            <td class="td-ancho-auto">
+                <span class="badge ${l.activo ? 'badge-soft-success' : 'badge-soft-danger'}">
+                    ${l.activo ? 'Activo' : 'Inactivo'}
+                </span>
+            </td>
+            <td>${formatearFechaLocal(l.fechaCreacion)}</td>
+            <td class="td-acciones">
+                <div class="d-flex justify-content-center gap-2 flex-wrap">
+                    <button class="btn btn-sm btn-outline-primary" title="Editar" onclick="editarLocal(${l.id})">
+                        <i class="bi bi-pencil-square"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" title="Desactivar"
+                            onclick='desactivarLocalCrud(${l.id}, ${JSON.stringify(l.nombre || "")})'>
+                        <i class="bi bi-x-circle"></i>
+                    </button>
+                </div>
+            </td>
+        </tr>
+    `;
 }
-
-
 
 async function cargarAlmacenesLocalesCrud() {
     try {
@@ -103,25 +91,18 @@ async function cargarAlmacenesLocalesCrud() {
 function configurarBuscadorLocal() {
     const input = document.getElementById("buscadorLocal");
     const btnLimpiar = document.getElementById("limpiarBuscadorLocal");
-
     if (!input) return;
 
     input.addEventListener("input", function () {
-        const texto = this.value.trim().toLowerCase();
-
-        if (btnLimpiar) {
-            btnLimpiar.classList.toggle("d-none", !texto);
-        }
-
-        const filtrados = localesGlobal.filter(l => {
-            const nombre = (l.nombre || "").toLowerCase();
-            const ubicacion = (l.ubicacion || "").toLowerCase();
-            return nombre.includes(texto) || ubicacion.includes(texto);
-        });
-
-        renderTablaLocales(filtrados);
+        const texto = this.value.trim();
+        if (btnLimpiar) btnLimpiar.classList.toggle("d-none", !texto);
+        buscarLocalesEnServidor(texto);
     });
 }
+
+const buscarLocalesEnServidor = conRetardo((texto) => {
+    paginadorLocales?.buscar(texto);
+});
 
 function limpiarBuscadorLocal() {
     const input = document.getElementById("buscadorLocal");
@@ -130,7 +111,7 @@ function limpiarBuscadorLocal() {
     if (input) input.value = "";
     if (btnLimpiar) btnLimpiar.classList.add("d-none");
 
-    renderTablaLocales(localesGlobal);
+    paginadorLocales?.buscar("");
 }
 
 function abrirModalLocal() {
@@ -139,9 +120,14 @@ function abrirModalLocal() {
     modalLocalInstance?.show();
 }
 
-function editarLocal(id) {
-    const local = localesGlobal.find(l => Number(l.id) === Number(id));
-    if (!local) {
+async function editarLocal(id) {
+    let local;
+    try {
+        // El listado paginado trae los campos aplanados; para editar se pide el registro completo
+        const res = await fetch(`/api/locales/${id}`);
+        if (!res.ok) throw new Error();
+        local = await res.json();
+    } catch (error) {
         mostrarErrorLocal("No se encontró el local seleccionado.");
         return;
     }
@@ -168,6 +154,7 @@ function editarLocal(id) {
 
     modalLocalInstance?.show();
 }
+
 async function guardarLocal() {
     if (!validarFormularioLocal()) return;
 

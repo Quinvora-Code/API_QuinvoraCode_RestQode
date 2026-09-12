@@ -4,11 +4,14 @@ import com.loloyta.dto.ProveedorSunatDto;
 import com.loloyta.model.Proveedor;
 import com.loloyta.service.ProveedorService;
 import com.loloyta.service.impl.SunatServiceImpl;
+import com.loloyta.dto.PaginaDto;
+import com.loloyta.repository.SpPaginacionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/proveedores")
@@ -19,6 +22,9 @@ public class ProveedorController {
     @Autowired
     private SunatServiceImpl sunatService;
 
+    @Autowired
+    private SpPaginacionRepository spPaginacion;
+
     public ProveedorController(ProveedorService proveedorService) {
         this.proveedorService = proveedorService;
     }
@@ -26,6 +32,17 @@ public class ProveedorController {
     @GetMapping
     public List<Proveedor> listar() {
         return proveedorService.listar();
+    }
+
+    /** Listado paginado desde sp_proveedores_paginado. */
+    @GetMapping("/paginado")
+    public PaginaDto<Map<String, Object>> paginado(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String busqueda) {
+
+        return spPaginacion.paginar("sp_proveedores_paginado", page, size,
+                SpPaginacionRepository.textoOpcional(busqueda));
     }
 
     @GetMapping("/{id}")

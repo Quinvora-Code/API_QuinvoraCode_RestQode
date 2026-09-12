@@ -1,0 +1,91 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="section-title">Centro de Reportes</h2>
+        <p class="section-subtitle">Un solo lugar para consultar, analizar y exportar la información operativa del negocio.</p>
+    </div>
+
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-secondary btn-icon" onclick="exportarReporteCsv()">
+            <i class="bi bi-filetype-csv me-2"></i>
+            <span>Exportar CSV</span>
+        </button>
+        <button class="btn btn-dark btn-icon" onclick="imprimirReporte()">
+            <i class="bi bi-printer me-2"></i>
+            <span>Imprimir</span>
+        </button>
+    </div>
+</div>
+
+<!-- Selector de reporte -->
+<div class="reportes-selector mb-4" id="selectorReportes">
+    <!-- Las tarjetas se cargan por JS -->
+</div>
+
+<!-- Filtros -->
+<div class="main-card p-3 mb-4">
+    <div class="row g-3 align-items-end">
+        <div class="col-6 col-md-2 filtro-fecha">
+            <label class="form-label">Desde</label>
+            <input id="reporteDesde" type="date" class="form-control">
+        </div>
+        <div class="col-6 col-md-2 filtro-fecha">
+            <label class="form-label">Hasta</label>
+            <input id="reporteHasta" type="date" class="form-control">
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label">Almacén</label>
+            <select id="reporteAlmacen" class="form-select">
+                <option value="">Todos los almacenes</option>
+            </select>
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label">Buscar</label>
+            <div class="search-box">
+                <input id="reporteBuscador" type="text" class="form-control" placeholder="Producto, almacén..." autocomplete="off">
+            </div>
+        </div>
+        <div class="col-12 col-md-2 d-flex gap-2">
+            <button class="btn btn-primary flex-fill" onclick="aplicarFiltrosReporte()">
+                <i class="bi bi-funnel me-1"></i> Consultar
+            </button>
+            <button class="btn btn-light" onclick="limpiarFiltrosReporte()" title="Limpiar filtros">
+                <i class="bi bi-arrow-counterclockwise"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mt-3 filtro-fecha">
+        <button class="btn btn-sm btn-outline-dark rango-reporte" data-rango="hoy">Hoy</button>
+        <button class="btn btn-sm btn-outline-dark rango-reporte" data-rango="semana">Últimos 7 días</button>
+        <button class="btn btn-sm btn-outline-dark rango-reporte" data-rango="mes">Este mes</button>
+        <button class="btn btn-sm btn-outline-dark rango-reporte" data-rango="trimestre">Últimos 90 días</button>
+        <button class="btn btn-sm btn-outline-dark rango-reporte" data-rango="todo">Todo</button>
+    </div>
+</div>
+
+<!-- Indicadores -->
+<div class="row g-3 mb-4" id="kpisReporte"></div>
+
+<!-- Gráfico + tabla -->
+<div class="main-card p-3 mb-4" id="bloqueGraficoReporte">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="mb-0 fw-bold" id="tituloGraficoReporte">Distribución</h6>
+        <small class="text-muted" id="subtituloReporte">Todo el histórico</small>
+    </div>
+    <div style="height: 260px;">
+        <canvas id="chartReporte"></canvas>
+    </div>
+</div>
+
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table table-hover table-striped align-middle mb-0" id="tablaReporte">
+            <thead class="text-center">
+                <tr id="cabeceraReporte"></tr>
+            </thead>
+            <tbody class="text-center"></tbody>
+        </table>
+    </div>
+</div>
+
+<img src="data:," onerror="initCentroReportes()" style="display:none;">

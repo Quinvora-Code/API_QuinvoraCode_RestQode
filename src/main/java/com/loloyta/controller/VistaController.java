@@ -80,6 +80,11 @@ public class VistaController {
         return "roles";
     }
 
+    @GetMapping("/reportes")
+    public String verCentroReportes(){
+        return "reportes";
+    }
+
     @GetMapping("/gastos-productos")
     public String gastosProductos() {
         return "gastos-productos";

@@ -1,10 +1,26 @@
-let proveedoresGlobal = [];
+let proveedoresGlobal = [];      // solo la pagina visible
+let paginadorProveedores = null;
 let modalProveedorInstance = null;
 
 async function initProveedores() {
     inicializarModalProveedor();
     configurarBuscadorProveedor();
-    await cargarProveedoresCrud();
+    initTablaProveedores();
+}
+
+function initTablaProveedores() {
+    paginadorProveedores = TablaPaginada.crear({
+        tabla: 'tablaProveedores',
+        etiqueta: 'proveedores',
+        mensajeVacio: 'No hay proveedores que coincidan con la búsqueda.',
+        iconoVacio: 'bi-truck',
+        url: ({ page, size, busqueda }) =>
+            `/api/proveedores/paginado?page=${page}&size=${size}&busqueda=${busqueda}`,
+        render: filaProveedor,
+        onDatos: (data) => { proveedoresGlobal = data.content || []; }
+    });
+
+    paginadorProveedores.cargar();
 }
 
 function inicializarModalProveedor() {
@@ -14,95 +30,54 @@ function inicializarModalProveedor() {
 }
 
 async function cargarProveedoresCrud() {
-    try {
-        const res = await fetch("/api/proveedores");
-        if (!res.ok) throw new Error("No se pudo cargar la lista de proveedores.");
-
-        proveedoresGlobal = await res.json();
-        renderTablaProveedores(proveedoresGlobal);
-    } catch (error) {
-        console.error(error);
-        mostrarErrorProveedor(error.message || "No se pudieron cargar los proveedores.");
-    }
+    if (paginadorProveedores) await paginadorProveedores.recargar();
 }
 
-function renderTablaProveedores(data) {
-    const tbody = document.querySelector("#tablaProveedores tbody");
-    if (!tbody) return;
-
-    tbody.innerHTML = "";
-
-    if (!data.length) {
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="9" class="text-center py-4 text-muted">
-                    No hay proveedores registrados.
-                </td>
-            </tr>
-        `;
-        return;
-    }
-
-    data.forEach(p => {
-        tbody.innerHTML += `
-            <tr>
-                <td>${p.id ?? "-"}</td>
-                <td class="fw-semibold">${escapeHtmlProveedor(p.nombre || "-")}</td>
-                <td>${escapeHtmlProveedor(p.ruc || "-")}</td>
-                <td>${escapeHtmlProveedor(p.telefono || "-")}</td>
-                <td>${escapeHtmlProveedor(p.correo || "-")}</td>
-                <td>${escapeHtmlProveedor(p.direccion || "-")}</td>
-                <td>
-                    <span class="badge ${p.activo ? 'text-bg-success' : 'text-bg-secondary'}">
-                        ${p.activo ? 'Activo' : 'Inactivo'}
-                    </span>
-                </td>
-                <td>${formatearFechaProveedor(p.fechaCreacion)}</td>
-                <td>
-                    <div class="d-flex justify-content-center gap-2 flex-wrap">
-                        <button class="btn btn-sm btn-outline-primary" onclick="editarProveedor(${p.id})">
-                            <i class="bi bi-pencil-square"></i>
-                        </button>
-                        <button class="btn btn-sm btn-outline-danger" onclick='eliminarProveedorCrud(${p.id}, ${JSON.stringify(p.nombre || "")})'>
-                            <i class="bi bi-x-circle"></i>
-                        </button>
-                    </div>
-                </td>
-            </tr>
-        `;
-    });
+function filaProveedor(p) {
+    return `
+        <tr>
+            <td>${p.id ?? "-"}</td>
+            <td class="fw-semibold" title="${escapeHtmlProveedor(p.nombre || "")}">${escapeHtmlProveedor(p.nombre || "-")}</td>
+            <td>${escapeHtmlProveedor(p.ruc || "-")}</td>
+            <td>${escapeHtmlProveedor(p.telefono || "-")}</td>
+            <td title="${escapeHtmlProveedor(p.correo || "")}">${escapeHtmlProveedor(p.correo || "-")}</td>
+            <td title="${escapeHtmlProveedor(p.direccion || "")}">${escapeHtmlProveedor(p.direccion || "-")}</td>
+            <td class="td-ancho-auto">
+                <span class="badge ${p.activo ? 'badge-soft-success' : 'badge-soft-danger'}">
+                    ${p.activo ? 'Activo' : 'Inactivo'}
+                </span>
+            </td>
+            <td>${formatearFechaProveedor(p.fechaCreacion)}</td>
+            <td class="td-acciones">
+                <div class="d-flex justify-content-center gap-2 flex-wrap">
+                    <button class="btn btn-sm btn-outline-primary" title="Editar" onclick="editarProveedor(${p.id})">
+                        <i class="bi bi-pencil-square"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" title="Desactivar"
+                            onclick='eliminarProveedorCrud(${p.id}, ${JSON.stringify(p.nombre || "")})'>
+                        <i class="bi bi-x-circle"></i>
+                    </button>
+                </div>
+            </td>
+        </tr>
+    `;
 }
 
 function configurarBuscadorProveedor() {
     const input = document.getElementById("buscadorProveedor");
     const btnLimpiar = document.getElementById("limpiarBuscadorProveedor");
-
     if (!input) return;
 
     input.addEventListener("input", function () {
-        const texto = this.value.trim().toLowerCase();
-
-        if (btnLimpiar) {
-            btnLimpiar.classList.toggle("d-none", !texto);
-        }
-
-        const filtrados = proveedoresGlobal.filter(p => {
-            const nombre = (p.nombre || "").toLowerCase();
-            const ruc = (p.ruc || "").toLowerCase();
-            const telefono = (p.telefono || "").toLowerCase();
-            const correo = (p.correo || "").toLowerCase();
-            const direccion = (p.direccion || "").toLowerCase();
-
-            return nombre.includes(texto)
-                || ruc.includes(texto)
-                || telefono.includes(texto)
-                || correo.includes(texto)
-                || direccion.includes(texto);
-        });
-
-        renderTablaProveedores(filtrados);
+        const texto = this.value.trim();
+        if (btnLimpiar) btnLimpiar.classList.toggle("d-none", !texto);
+        buscarProveedoresEnServidor(texto);
     });
 }
+
+const buscarProveedoresEnServidor = conRetardo((texto) => {
+    paginadorProveedores?.buscar(texto);
+});
 
 function limpiarBuscadorProveedor() {
     const input = document.getElementById("buscadorProveedor");
@@ -111,7 +86,7 @@ function limpiarBuscadorProveedor() {
     if (input) input.value = "";
     if (btnLimpiar) btnLimpiar.classList.add("d-none");
 
-    renderTablaProveedores(proveedoresGlobal);
+    paginadorProveedores?.buscar("");
 }
 
 async function abrirModalProveedor() {

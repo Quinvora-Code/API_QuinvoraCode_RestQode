@@ -1,0 +1,478 @@
+// =====================================================================
+//  SISTEMA LOLOYTA - Modelo de datos
+//  ---------------------------------------------------------------------
+//  Pegar este contenido en https://dbdiagram.io  (New Diagram > Editor)
+//
+//  27 tablas agrupadas en 9 modulos de negocio.
+//  Cada tabla y cada campo clave lleva una nota explicativa que
+//  dbdiagram muestra al pasar el cursor encima.
+// =====================================================================
+
+Project sistema_loloyta {
+  database_type: 'MySQL'
+  Note: '''
+  Sistema de gestion integral para el restaurante Loloyta.
+
+  Cubre dos operaciones que se conectan entre si:
+
+  1) ALMACEN: compra de insumos, control de stock por almacen y por lote,
+     salidas hacia locales, mermas y la trazabilidad de todo movimiento.
+
+  2) RESTAURANTE: carta, mesas, comandas de cocina en tiempo real y
+     registro de ventas.
+
+  El punto de union es el producto: lo que entra por compras se consume
+  en la operacion diaria y queda registrado en movimientos.
+  '''
+}
+
+// =====================================================================
+//  ENUMERACIONES
+// =====================================================================
+
+Enum estado_cocina {
+  RECIBIDO   [note: 'El mozo envio el platillo, cocina aun no lo toma']
+  PREPARANDO [note: 'Cocina esta preparando el platillo']
+  LISTO      [note: 'Listo para servir: detiene el contador de espera']
+}
+
+Enum tipo_carta {
+  PLATILLO
+  BEBIDA
+  POSTRE
+}
+
+// =====================================================================
+//  1. SEGURIDAD Y ACCESOS
+// =====================================================================
+
+Table usuarios [headercolor: #7a1c1c, note: 'Personas que usan el sistema: administradores, almaceneros, mozos y cocineros.'] {
+  id            bigint       [pk, increment]
+  nombre        varchar(80)  [not null]
+  apellido      varchar(80)  [not null]
+  username      varchar(50)  [not null, unique, note: 'Usuario de acceso']
+  password      varchar(255) [not null, note: 'Guardada cifrada, nunca en texto plano']
+  correo        varchar(120) [unique]
+  dni           varchar(20)  [unique]
+  telefono      varchar(20)
+  activo        boolean      [not null, note: 'Un usuario inactivo no puede iniciar sesion']
+  puede_salida_entre_almacenes boolean [not null, note: 'Permite mover mercaderia hacia otro almacen']
+  fecha_creacion datetime    [not null]
+  ultimo_acceso  datetime    [note: 'Ultima vez que inicio sesion']
+  rol_id        bigint       [not null]
+}
+
+Table roles [headercolor: #7a1c1c, note: 'Perfiles de trabajo. El rol define que puede ver y hacer cada usuario.'] {
+  id            bigint      [pk, increment]
+  nombre        varchar(50) [not null, unique, note: 'Ej.: Administrador, Almacenero, Cocinero, Mozo']
+  descripcion   varchar(150)
+  es_sistema    boolean     [not null, note: 'Roles base que no se pueden eliminar']
+  activo        boolean     [not null]
+  fecha_creacion datetime   [not null]
+}
+
+Table permisos [headercolor: #7a1c1c, note: 'Catalogo de acciones controlables del sistema.'] {
+  id          bigint      [pk, increment]
+  codigo      varchar(80) [not null, unique, note: 'Ej.: PRODUCTOS_VER, COCINA_VER, VENTAS_VER']
+  modulo      varchar(50) [not null, note: 'Seccion del sistema a la que pertenece']
+  accion      varchar(50) [not null, note: 'Tipo de accion: VER, EDITAR, etc.']
+  descripcion varchar(150)
+  activo      boolean     [not null]
+}
+
+Table rol_permiso [headercolor: #7a1c1c, note: 'Que permisos tiene cada rol. Un rol puede tener muchos permisos y un permiso puede repetirse en varios roles.'] {
+  rol_id     bigint [not null]
+  permiso_id bigint [not null]
+
+  indexes {
+    (rol_id, permiso_id) [pk]
+  }
+}
+
+Table usuario_almacen [headercolor: #7a1c1c, note: 'Almacenes que cada usuario tiene autorizado gestionar.'] {
+  usuario_id bigint [not null]
+  almacen_id bigint [not null]
+
+  indexes {
+    (usuario_id, almacen_id) [pk]
+  }
+}
+
+// =====================================================================
+//  2. CATALOGO MAESTRO
+// =====================================================================
+
+Table categorias [headercolor: #1d4ed8, note: 'Clasificacion de los productos: abarrotes, carnes, lacteos, etc.'] {
+  id          bigint       [pk, increment]
+  nombre      varchar(255)
+  descripcion varchar(255)
+  activo      boolean
+}
+
+Table productos [headercolor: #1d4ed8, note: 'Insumos que se compran, almacenan y consumen. Es la tabla central del inventario.'] {
+  id             bigint      [pk, increment]
+  nombre         varchar(80) [not null]
+  descripcion    varchar(180)
+  unidad_medida  varchar(20) [not null, note: 'Kg, Litro, Unidad, Caja...']
+  precio_actual  double      [not null, note: 'Precio de referencia para valorizar el inventario']
+  stock_minimo   double      [not null, note: 'Debajo de este nivel el sistema alerta stock critico']
+  activo         boolean     [not null]
+  fecha_creacion datetime
+  categoria_id   bigint      [not null]
+}
+
+Table proveedores [headercolor: #1d4ed8, note: 'Empresas a las que se compran los insumos. Los datos se pueden traer de SUNAT por RUC.'] {
+  id              bigint       [pk, increment]
+  nombre          varchar(255) [note: 'Razon social']
+  ruc             varchar(255)
+  telefono        varchar(255)
+  correo          varchar(255)
+  direccion       varchar(255)
+  estado_sunat    varchar(255) [note: 'Dato consultado en SUNAT']
+  condicion_sunat varchar(255) [note: 'Dato consultado en SUNAT']
+  activo          boolean
+  fecha_creacion  datetime
+}
+
+// =====================================================================
+//  3. INFRAESTRUCTURA FISICA
+// =====================================================================
+
+Table almacenes [headercolor: #0f766e, note: 'Lugares donde se guarda la mercaderia. Todo el stock vive dentro de un almacen.'] {
+  id             bigint       [pk, increment]
+  nombre         varchar(255)
+  ubicacion      varchar(255)
+  activo         boolean
+  fecha_creacion datetime
+}
+
+Table locales [headercolor: #0f766e, note: 'Puntos de venta o sedes que reciben mercaderia desde los almacenes.'] {
+  id             bigint       [pk, increment]
+  nombre         varchar(255)
+  ubicacion      varchar(255)
+  tiene_areas    boolean      [note: 'Indica si el local se divide en areas internas']
+  activo         boolean
+  fecha_creacion datetime
+  almacen_id     bigint       [note: 'Almacen propio del local']
+}
+
+Table areas [headercolor: #0f766e, note: 'Divisiones internas de un local: cocina, barra, terraza.'] {
+  id       bigint       [pk, increment]
+  nombre   varchar(255)
+  local_id bigint
+}
+
+// =====================================================================
+//  4. INVENTARIO
+// =====================================================================
+
+Table stock [headercolor: #b45309, note: 'Existencia actual de un producto en un almacen. Responde a: cuanto tengo y donde.'] {
+  id                   bigint        [pk, increment]
+  cantidad             decimal(38,2) [note: 'Saldo disponible hoy']
+  ultima_actualizacion datetime
+  almacen_id           bigint        [not null]
+  producto_id          bigint        [not null]
+  proveedor_id         bigint        [note: 'Proveedor habitual de ese producto en ese almacen']
+}
+
+Table stock_lote [headercolor: #b45309, note: 'Cada ingreso genera un lote con su costo y vencimiento propios. Permite costear las salidas y controlar caducidad.'] {
+  lote_id             bigint       [pk, increment]
+  codigo_lote         varchar(255)
+  cantidad_inicial    double       [note: 'Cantidad con la que entro el lote']
+  cantidad_disponible double       [note: 'Cantidad que queda sin consumir']
+  costo_unitario      double       [note: 'Costo real de compra de ese lote']
+  fecha_ingreso       datetime
+  fecha_vencimiento   datetime
+  activo              boolean
+  almacen_id          bigint
+  producto_id         bigint
+}
+
+Table consumo_lote [headercolor: #b45309, note: 'Registro de que lote se consumio en cada operacion. Es la trazabilidad del costo.'] {
+  id               bigint       [pk, increment]
+  cantidad         double
+  costo_unitario   double       [note: 'Costo del lote al momento de consumirlo']
+  fecha            datetime
+  tipo_movimiento  varchar(255) [note: 'Operacion que consumio el lote: SALIDA, MERMA...']
+  referencia_id    bigint       [note: 'Id del documento que origino el consumo']
+  almacen_id       bigint
+  producto_id      bigint
+  lote_id          bigint
+}
+
+// =====================================================================
+//  5. COMPRAS (INGRESOS)
+// =====================================================================
+
+Table ordenes_compra [headercolor: #4338ca, note: 'Compra de insumos que ingresa mercaderia al almacen.'] {
+  id           bigint       [pk, increment]
+  fecha        datetime
+  estado       varchar(255) [note: 'Situacion de la orden']
+  metodo_pago  varchar(255)
+  monto_total  double
+  almacen_id   bigint       [note: 'Almacen que recibe la compra']
+  creado_por   bigint       [note: 'Usuario que registro la orden']
+}
+
+Table detalle_orden_compra [headercolor: #4338ca, note: 'Productos y cantidades de cada orden de compra.'] {
+  id               bigint        [pk, increment]
+  cantidad         decimal(38,2)
+  precio_unitario  decimal(38,2)
+  importe_total    decimal(38,2)
+  metodo_pago      varchar(255)
+  orden_compra_id  bigint
+  producto_id      bigint
+}
+
+// =====================================================================
+//  6. SALIDAS Y TRASPASOS
+// =====================================================================
+
+Table salidas [headercolor: #0369a1, note: 'Despacho de mercaderia desde un almacen hacia un local o hacia otro almacen.'] {
+  id                 bigint       [pk, increment]
+  fecha              datetime
+  estado             varchar(255)
+  tipo_destino       varchar(255) [note: 'Indica si va a un local o a otro almacen']
+  areas_destino      varchar(255) [note: 'Area interna del local que recibe']
+  almacen_id         bigint       [note: 'Almacen de origen']
+  almacen_destino_id bigint       [note: 'Almacen de destino en un traspaso']
+  local_id           bigint       [note: 'Local de destino']
+  usuario_id         bigint       [note: 'Usuario que despacho']
+}
+
+Table detalle_salida [headercolor: #0369a1, note: 'Productos de cada salida. Guarda lo pedido y lo realmente despachado.'] {
+  id                 bigint        [pk, increment]
+  cantidad_pedido    decimal(38,2) [note: 'Lo que se solicito']
+  cantidad_despacho  decimal(38,2) [note: 'Lo que finalmente salio']
+  precio_unitario    double
+  producto_id        bigint
+  salida_id          bigint
+  lote_id            bigint        [note: 'Lote del que se tomo la mercaderia']
+}
+
+// =====================================================================
+//  7. MERMAS
+// =====================================================================
+
+Table motivos_merma [headercolor: #b91c1c, note: 'Razones por las que se pierde mercaderia: vencimiento, rotura, deterioro.'] {
+  id          bigint       [pk, increment]
+  nombre      varchar(255)
+  descripcion varchar(255)
+}
+
+Table mermas [headercolor: #b91c1c, note: 'Registro de perdida de mercaderia. Descuenta del stock y queda para analisis.'] {
+  id              bigint       [pk, increment]
+  fecha           datetime
+  estado          varchar(255) [note: 'Situacion de la merma: registrada, confirmada...']
+  observacion     varchar(255)
+  almacen_id      bigint
+  motivo_merma_id bigint
+  usuario_id      bigint       [note: 'Usuario que reporto la perdida']
+}
+
+Table detalle_merma [headercolor: #b91c1c, note: 'Productos y cantidades perdidas en cada merma.'] {
+  id              bigint        [pk, increment]
+  cantidad        decimal(38,2)
+  precio_unitario double        [note: 'Permite valorizar economicamente la perdida']
+  merma_id        bigint
+  producto_id     bigint
+  motivo_merma_id bigint
+}
+
+// =====================================================================
+//  8. TRAZABILIDAD (HISTORIAL GENERAL)
+// =====================================================================
+
+Table movimientos [headercolor: #334155, note: 'Bitacora unica de todo lo que entra, sale o se pierde. Alimenta los reportes y el historial general.'] {
+  id                 bigint        [pk, increment]
+  fecha              datetime
+  tipo               varchar(255)  [note: 'INGRESO, SALIDA o MERMA']
+  cantidad           decimal(38,2)
+  areas_destino      varchar(255)
+  almacen_id         bigint        [note: 'Almacen de origen']
+  almacen_destino_id bigint        [note: 'Almacen de destino en traspasos']
+  producto_id        bigint
+  usuario_id         bigint        [note: 'Responsable del movimiento']
+  orden_compra_id    bigint        [note: 'Documento origen si fue un ingreso']
+  salida_id          bigint        [note: 'Documento origen si fue una salida']
+  merma_id           bigint        [note: 'Documento origen si fue una merma']
+}
+
+Table detalle_movimiento [headercolor: #334155, note: 'Foto del stock antes y despues de cada movimiento. Sirve para auditar diferencias.'] {
+  id                     bigint        [pk, increment]
+  cantidad               decimal(12,2) [not null]
+  stock_antes_origen     decimal(12,2)
+  stock_despues_origen   decimal(12,2)
+  stock_antes_destino    decimal(12,2)
+  stock_despues_destino  decimal(12,2)
+  movimiento_id          bigint        [not null]
+  producto_id            bigint        [not null]
+}
+
+// =====================================================================
+//  9. RESTAURANTE
+// =====================================================================
+
+Table mesas_restaurante [headercolor: #9d174d, note: 'Mesas del salon con su posicion y tamano en el plano editable.'] {
+  id         bigint       [pk, increment]
+  numero     int          [not null, unique, note: 'Numero visible de la mesa']
+  nombre     varchar(100) [not null]
+  posicion_x int          [note: 'Ubicacion en el plano del salon']
+  posicion_y int
+  ancho      int
+  alto       int
+  activo     boolean      [not null]
+}
+
+Table carta [headercolor: #9d174d, note: 'Menu que el mozo puede enviar a cocina: platillos, bebidas y postres.'] {
+  carta_id   bigint       [pk, increment]
+  nombre     varchar(255)
+  tipo       tipo_carta
+  precio     double       [not null]
+  disponible boolean      [not null, note: 'Solo los disponibles aparecen en la vista de mesa']
+}
+
+Table cocina [headercolor: #9d174d, note: 'Comanda: cada platillo pedido en una mesa y su avance en cocina. Es la pantalla KDS en tiempo real.'] {
+  cocina_id    int           [pk, increment]
+  nombre       varchar(255)  [note: 'Platillo pedido']
+  detalle      varchar(255)  [note: 'Nota del comensal: sin aji, sin cebolla...']
+  numero_mesa  int           [note: 'Mesa que hizo el pedido']
+  precio       decimal(38,2) [not null]
+  estado       estado_cocina [note: 'RECIBIDO, PREPARANDO o LISTO']
+  fecha_envio  datetime      [note: 'Inicio del contador de espera del comensal']
+  fecha_listo  datetime      [note: 'Momento de entrega: congela el contador']
+  activo       boolean       [not null, note: 'Verdadero mientras el mozo todavia puede editar el pedido']
+}
+
+Table venta [headercolor: #9d174d, note: 'Consumo cobrado. Se genera al confirmar el pago de la mesa y alimenta el reporte de ventas.'] {
+  venta_id    bigint        [pk, increment]
+  nombre      varchar(255)  [note: 'Platillo vendido']
+  detalle     varchar(255)
+  precio      decimal(38,2)
+  numero_mesa int
+  fecha       datetime
+  cocina_id   int           [note: 'Comanda que origino la venta']
+}
+
+// =====================================================================
+//  RELACIONES
+// =====================================================================
+
+// --- Seguridad ---
+Ref: usuarios.rol_id > roles.id
+Ref: rol_permiso.rol_id > roles.id
+Ref: rol_permiso.permiso_id > permisos.id
+Ref: usuario_almacen.usuario_id > usuarios.id
+Ref: usuario_almacen.almacen_id > almacenes.id
+
+// --- Catalogo ---
+Ref: productos.categoria_id > categorias.id
+
+// --- Infraestructura ---
+Ref: locales.almacen_id > almacenes.id
+Ref: areas.local_id > locales.id
+
+// --- Inventario ---
+Ref: stock.almacen_id > almacenes.id
+Ref: stock.producto_id > productos.id
+Ref: stock.proveedor_id > proveedores.id
+Ref: stock_lote.almacen_id > almacenes.id
+Ref: stock_lote.producto_id > productos.id
+Ref: consumo_lote.almacen_id > almacenes.id
+Ref: consumo_lote.producto_id > productos.id
+Ref: consumo_lote.lote_id > stock_lote.lote_id
+
+// --- Compras ---
+Ref: ordenes_compra.almacen_id > almacenes.id
+Ref: ordenes_compra.creado_por > usuarios.id
+Ref: detalle_orden_compra.orden_compra_id > ordenes_compra.id
+Ref: detalle_orden_compra.producto_id > productos.id
+
+// --- Salidas ---
+Ref: salidas.almacen_id > almacenes.id
+Ref: salidas.almacen_destino_id > almacenes.id
+Ref: salidas.local_id > locales.id
+Ref: salidas.usuario_id > usuarios.id
+Ref: detalle_salida.salida_id > salidas.id
+Ref: detalle_salida.producto_id > productos.id
+Ref: detalle_salida.lote_id > stock_lote.lote_id
+
+// --- Mermas ---
+Ref: mermas.almacen_id > almacenes.id
+Ref: mermas.motivo_merma_id > motivos_merma.id
+Ref: mermas.usuario_id > usuarios.id
+Ref: detalle_merma.merma_id > mermas.id
+Ref: detalle_merma.producto_id > productos.id
+Ref: detalle_merma.motivo_merma_id > motivos_merma.id
+
+// --- Trazabilidad ---
+Ref: movimientos.almacen_id > almacenes.id
+Ref: movimientos.almacen_destino_id > almacenes.id
+Ref: movimientos.producto_id > productos.id
+Ref: movimientos.usuario_id > usuarios.id
+Ref: movimientos.orden_compra_id > ordenes_compra.id
+Ref: movimientos.salida_id > salidas.id
+Ref: movimientos.merma_id > mermas.id
+Ref: detalle_movimiento.movimiento_id > movimientos.id
+Ref: detalle_movimiento.producto_id > productos.id
+
+// --- Restaurante ---
+Ref: venta.cocina_id > cocina.cocina_id
+
+// =====================================================================
+//  AGRUPACION VISUAL POR MODULO
+// =====================================================================
+
+TableGroup "1. Seguridad y accesos" {
+  usuarios
+  roles
+  permisos
+  rol_permiso
+  usuario_almacen
+}
+
+TableGroup "2. Catalogo maestro" {
+  categorias
+  productos
+  proveedores
+}
+
+TableGroup "3. Infraestructura" {
+  almacenes
+  locales
+  areas
+}
+
+TableGroup "4. Inventario" {
+  stock
+  stock_lote
+  consumo_lote
+}
+
+TableGroup "5. Compras (ingresos)" {
+  ordenes_compra
+  detalle_orden_compra
+}
+
+TableGroup "6. Salidas y traspasos" {
+  salidas
+  detalle_salida
+}
+
+TableGroup "7. Mermas" {
+  motivos_merma
+  mermas
+  detalle_merma
+}
+
+TableGroup "8. Trazabilidad" {
+  movimientos
+  detalle_movimiento
+}
+
+TableGroup "9. Restaurante" {
+  mesas_restaurante
+  carta
+  cocina
+  venta
+}

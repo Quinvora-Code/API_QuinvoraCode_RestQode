@@ -1,6 +1,8 @@
 package com.loloyta.controller;
 
+import com.loloyta.dto.PaginaDto;
 import com.loloyta.model.Producto;
+import com.loloyta.repository.SpPaginacionRepository;
 import com.loloyta.service.AutorizacionService;
 import com.loloyta.service.ProductoService;
 
@@ -9,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/productos")
@@ -19,6 +22,9 @@ public class ProductoController {
     @Autowired
     private AutorizacionService autorizacionService;
 
+    @Autowired
+    private SpPaginacionRepository spPaginacion;
+
     public ProductoController(ProductoService productoService) {
         this.productoService = productoService;
     }
@@ -27,6 +33,31 @@ public class ProductoController {
     public List<Producto> listar(){
     	autorizacionService.validarPermiso("PRODUCTOS_VER");
         return productoService.listar();
+    }
+
+    /** Listado paginado desde el procedimiento almacenado sp_productos_paginado. */
+    @GetMapping("/paginado")
+    public PaginaDto<Map<String, Object>> paginado(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String busqueda) {
+
+        autorizacionService.validarPermiso("PRODUCTOS_VER");
+        return spPaginacion.paginar("sp_productos_paginado", page, size,
+                SpPaginacionRepository.textoOpcional(busqueda));
+    }
+
+    /**
+     * Valida nombres duplicados contra toda la tabla. Antes se hacia en el navegador
+     * recorriendo la lista completa; con el listado paginado esa lista ya no existe.
+     */
+    @GetMapping("/existe-nombre")
+    public Map<String, Object> existeNombre(
+            @RequestParam String nombre,
+            @RequestParam(required = false) Long id) {
+
+        autorizacionService.validarPermiso("PRODUCTOS_VER");
+        return productoService.buscarDuplicadoPorNombre(nombre, id);
     }
 
     @GetMapping("/{id}")

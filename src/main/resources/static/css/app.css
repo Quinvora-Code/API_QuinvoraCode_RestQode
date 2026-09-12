@@ -1966,3 +1966,346 @@ body {
 	#tablaLotesDisponibles td { display: flex; justify-content: space-between; border: none; padding: 6px 10px;}
 	#tablaLotesDisponibles td::before { content: attr(data-label); font-weight: bold; color: #666;}
 }
+/* =====================================================================
+   TABLA PAGINADA (componente compartido - js/tabla-paginada.js)
+   Alto fijo, filas adaptadas al alto de pantalla y paginador siempre
+   abajo del todo, aunque la pagina traiga un solo registro.
+   ===================================================================== */
+
+.tabla-paginada {
+    --tp-fila: 52px;
+    --tp-cabecera: 50px;
+    --tp-pie: 62px;
+
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border: 1px solid #eef2f7;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .06);
+}
+
+.tabla-paginada .tabla-paginada-body {
+    flex: 1 1 auto;
+    overflow: hidden !important;
+    border-radius: 0;
+}
+
+.tabla-paginada .tabla-paginada-tabla {
+    margin-bottom: 0;
+    table-layout: fixed;
+    width: 100%;
+}
+
+.tabla-paginada .tabla-paginada-tabla thead th {
+    height: var(--tp-cabecera);
+    padding-top: 0;
+    padding-bottom: 0;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+.tabla-paginada .tabla-paginada-tabla tbody tr {
+    height: var(--tp-fila);
+}
+
+.tabla-paginada .tabla-paginada-tabla tbody td {
+    height: var(--tp-fila);
+    max-width: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Celdas que no deben recortarse (botones de accion, badges) */
+.tabla-paginada .tabla-paginada-tabla tbody td.td-acciones,
+.tabla-paginada .tabla-paginada-tabla tbody td.td-ancho-auto {
+    overflow: visible;
+    white-space: nowrap;
+}
+
+/* Estado vacio */
+.tabla-paginada .tabla-paginada-vacia td {
+    border-bottom: 0;
+    white-space: normal;
+}
+
+.tabla-paginada-vacia-contenido {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-height: 160px;
+    color: #94a3b8;
+    font-weight: 600;
+}
+
+.tabla-paginada-vacia-contenido i {
+    font-size: 2rem;
+    opacity: .6;
+}
+
+/* Pie con el paginador */
+.tabla-paginada-footer {
+    flex: 0 0 auto;
+    height: var(--tp-pie, 62px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0 1rem;
+    border-top: 1px solid #eef2f7;
+    background: #fcfcfd;
+}
+
+.tabla-paginada-info {
+    font-size: .85rem;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tabla-paginada-info strong {
+    color: #1f2937;
+}
+
+.tabla-paginada-nav {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+}
+
+.tabla-paginada-nav .pag-btn {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 .5rem;
+    border: 1px solid #e5e7eb;
+    background: #fff;
+    border-radius: 10px;
+    color: #374151;
+    font-weight: 600;
+    font-size: .85rem;
+    line-height: 1;
+    transition: all .15s ease;
+}
+
+.tabla-paginada-nav .pag-btn:hover:not(:disabled) {
+    background: #f3f4f6;
+    border-color: #d1d5db;
+}
+
+.tabla-paginada-nav .pag-btn.activa {
+    background: #1f2937;
+    border-color: #1f2937;
+    color: #fff;
+}
+
+.tabla-paginada-nav .pag-btn:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+}
+
+.tabla-paginada-nav .pag-puntos {
+    padding: 0 .25rem;
+    color: #9ca3af;
+    font-weight: 700;
+}
+
+@media (max-width: 768px) {
+    .tabla-paginada-info {
+        display: none;
+    }
+
+    .tabla-paginada-footer {
+        justify-content: center;
+    }
+}
+
+/* =====================================================================
+   TARJETAS DE INDICADORES (KPI)
+   Usadas por Menu y Carta, Ventas del Restaurante y Centro de Reportes.
+   ===================================================================== */
+
+.kpi-card {
+    display: flex;
+    align-items: center;
+    gap: .9rem;
+    height: 100%;
+    padding: 1rem 1.15rem;
+    background: #fff;
+    border: 1px solid #eef2f7;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .05);
+    transition: transform .18s ease, box-shadow .18s ease;
+}
+
+.kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .08);
+}
+
+.kpi-icono {
+    flex: 0 0 auto;
+    width: 46px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    font-size: 1.25rem;
+}
+
+.kpi-icono-azul  { background: #e0e7ff; color: #3730a3; }
+.kpi-icono-verde { background: #dcfce7; color: #166534; }
+.kpi-icono-ambar { background: #fef3c7; color: #92400e; }
+.kpi-icono-rojo  { background: #fee2e2; color: #b91c1c; }
+.kpi-icono-gris  { background: #f1f5f9; color: #475569; }
+.kpi-icono-vino  { background: #f6e0d3; color: #7a1c1c; }
+
+.kpi-valor {
+    font-size: 1.45rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: #1f2937;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.kpi-etiqueta {
+    font-size: .78rem;
+    font-weight: 600;
+    letter-spacing: .3px;
+    text-transform: uppercase;
+    color: #94a3b8;
+}
+
+.kpi-detalle {
+    font-size: .75rem;
+    color: #64748b;
+}
+
+/* Badges por tipo de item de carta */
+.badge-tipo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 96px;
+    padding: .38rem .8rem;
+    border-radius: 999px;
+    font-size: .78rem;
+    font-weight: 700;
+}
+
+.badge-tipo-platillo { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+.badge-tipo-bebida   { background: #cffafe; color: #155e75; border: 1px solid #67e8f9; }
+.badge-tipo-postre   { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+
+/* =====================================================================
+   CENTRO DE REPORTES
+   ===================================================================== */
+
+.reportes-selector {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: .75rem;
+}
+
+.reporte-tarjeta {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .85rem 1rem;
+    text-align: left;
+    background: #fff;
+    border: 1px solid #eef2f7;
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .04);
+    transition: all .18s ease;
+    cursor: pointer;
+}
+
+.reporte-tarjeta:hover {
+    border-color: #d6bfa3;
+    transform: translateY(-2px);
+}
+
+.reporte-tarjeta.activa {
+    border-color: #7a1c1c;
+    background: #fffaf7;
+    box-shadow: 0 8px 22px rgba(122, 28, 28, .12);
+}
+
+.reporte-tarjeta-icono {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: #f6e0d3;
+    color: #7a1c1c;
+    font-size: 1.1rem;
+}
+
+.reporte-tarjeta.activa .reporte-tarjeta-icono {
+    background: #7a1c1c;
+    color: #fff;
+}
+
+.reporte-tarjeta-texto {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.reporte-tarjeta-nombre {
+    font-weight: 700;
+    font-size: .92rem;
+    color: #1f2937;
+}
+
+.reporte-tarjeta-desc {
+    font-size: .74rem;
+    color: #94a3b8;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* Impresion del reporte: solo el contenido */
+@media print {
+    .sidebar-modern,
+    .top-header,
+    .toolbar,
+    .reportes-selector,
+    .tabla-paginada-footer,
+    .btn {
+        display: none !important;
+    }
+
+    .page-wrap {
+        margin-left: 0 !important;
+    }
+
+    .tabla-paginada .tabla-paginada-body {
+        height: auto !important;
+        min-height: 0 !important;
+    }
+
+    .main-card,
+    .tabla-paginada,
+    .kpi-card {
+        box-shadow: none !important;
+        border: 1px solid #d1d5db !important;
+    }
+}

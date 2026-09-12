@@ -1,12 +1,13 @@
 let modalUsuario = null;
-let usuariosGlobal = [];
+let usuariosGlobal = [];         // solo la pagina visible
+let paginadorUsuarios = null;
 let rolesGlobal = [];
 window.almacenesGlobal = window.almacenesGlobal || [];
 
 async function initUsuarios() {
     modalUsuario = new bootstrap.Modal(document.getElementById("modalUsuario"));
     await cargarRolesUsuarios();
-    await cargarUsuarios();
+    initTablaUsuarios();
     configurarBuscadorUsuarios();
 
     if (typeof aplicarPermisosEnVista === "function") {
@@ -14,12 +15,27 @@ async function initUsuarios() {
     }
 }
 
-async function cargarUsuarios() {
-    const res = await fetch("/api/usuarios", { credentials: "include" });
-    if (!res.ok) throw new Error("No se pudieron cargar los usuarios.");
+function initTablaUsuarios() {
+    paginadorUsuarios = TablaPaginada.crear({
+        tabla: 'tablaUsuarios',
+        etiqueta: 'usuarios',
+        mensajeVacio: 'No hay usuarios que coincidan con la búsqueda.',
+        iconoVacio: 'bi-people',
+        url: ({ page, size, busqueda }) =>
+            `/api/usuarios/paginado?page=${page}&size=${size}&busqueda=${busqueda}`,
+        render: filaUsuario,
+        onDatos: (data) => {
+            usuariosGlobal = data.content || [];
+            if (typeof aplicarPermisosEnVista === "function") aplicarPermisosEnVista();
+        }
+    });
 
-    usuariosGlobal = await res.json();
-    renderTablaUsuarios(usuariosGlobal);
+    paginadorUsuarios.cargar();
+}
+
+/** Recarga manteniendo la pagina actual. */
+async function cargarUsuarios() {
+    if (paginadorUsuarios) await paginadorUsuarios.recargar();
 }
 
 async function cargarAlmacenesParaUsuario() {
@@ -71,56 +87,38 @@ async function cargarRolesUsuarios() {
     });
 }
 
-function renderTablaUsuarios(data) {
-    const tbody = document.querySelector("#tablaUsuarios tbody");
-    if (!tbody) return;
+function filaUsuario(u) {
+    const nombreCompleto = `${u.nombre || ""} ${u.apellido || ""}`.trim();
 
-    tbody.innerHTML = "";
-
-    if (!data.length) {
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="8" class="text-center text-muted py-4">
-                    No hay usuarios registrados.
-                </td>
-            </tr>
-        `;
-        return;
-    }
-
-    data.forEach(u => {
-        tbody.innerHTML += `
-            <tr>
-                <td>${escapeHtml((u.nombre || "") + " " + (u.apellido || ""))}</td>
-                <td>${escapeHtml(u.username || "-")}</td>
-                <td>${escapeHtml(u.rolNombre || "-")}</td>
-                <td>${escapeHtml(u.correo || "-")}</td>
-                <td>${escapeHtml(u.dni || "-")}</td>
-                <td>${escapeHtml(u.telefono || "-")}</td>
-                <td>
-                    <span class="badge ${u.activo ? 'badge-soft-success' : 'badge-soft-danger'}">
-                        ${u.activo ? 'Activo' : 'Inactivo'}
-                    </span>
-                </td>
-                <td>
-                    <div class="d-flex gap-2 justify-content-center">
-                        <button class="btn btn-sm btn-outline-primary" onclick="editarUsuario(${u.id})" data-permiso="USUARIOS_EDITAR">
-                            <i class="bi bi-pencil-square"></i>
-                        </button>
-                        <button class="btn btn-sm ${u.activo ? 'btn-outline-danger' : 'btn-outline-success'}"
-                                onclick="cambiarEstadoUsuario(${u.id}, ${!u.activo})"
-                                data-permiso="USUARIOS_DESACTIVAR">
-                            <i class="bi ${u.activo ? 'bi-person-x' : 'bi-person-check'}"></i>
-                        </button>
-                    </div>
-                </td>
-            </tr>
-        `;
-    });
-
-    if (typeof aplicarPermisosEnVista === "function") {
-        aplicarPermisosEnVista();
-    }
+    return `
+        <tr>
+            <td class="fw-semibold" title="${escapeHtml(nombreCompleto)}">${escapeHtml(nombreCompleto || "-")}</td>
+            <td>${escapeHtml(u.username || "-")}</td>
+            <td>${escapeHtml(u.rolNombre || "-")}</td>
+            <td title="${escapeHtml(u.correo || "")}">${escapeHtml(u.correo || "-")}</td>
+            <td>${escapeHtml(u.dni || "-")}</td>
+            <td>${escapeHtml(u.telefono || "-")}</td>
+            <td class="td-ancho-auto">
+                <span class="badge ${u.activo ? 'badge-soft-success' : 'badge-soft-danger'}">
+                    ${u.activo ? 'Activo' : 'Inactivo'}
+                </span>
+            </td>
+            <td class="td-acciones">
+                <div class="d-flex gap-2 justify-content-center">
+                    <button class="btn btn-sm btn-outline-primary" title="Editar"
+                            onclick="editarUsuario(${u.id})" data-permiso="USUARIOS_EDITAR">
+                        <i class="bi bi-pencil-square"></i>
+                    </button>
+                    <button class="btn btn-sm ${u.activo ? 'btn-outline-danger' : 'btn-outline-success'}"
+                            onclick="cambiarEstadoUsuario(${u.id}, ${!u.activo})"
+                            data-permiso="USUARIOS_DESACTIVAR"
+                            title="${u.activo ? 'Desactivar' : 'Activar'}">
+                        <i class="bi ${u.activo ? 'bi-person-x' : 'bi-person-check'}"></i>
+                    </button>
+                </div>
+            </td>
+        </tr>
+    `;
 }
 
 function abrirModalUsuario() {
@@ -265,17 +263,13 @@ function configurarBuscadorUsuarios() {
     if (!input) return;
 
     input.addEventListener("input", function () {
-        const texto = this.value.toLowerCase().trim();
-
-        const filtrados = usuariosGlobal.filter(u => {
-            const nombreCompleto = `${u.nombre || ""} ${u.apellido || ""}`.toLowerCase();
-            const username = (u.username || "").toLowerCase();
-            return nombreCompleto.includes(texto) || username.includes(texto);
-        });
-
-        renderTablaUsuarios(filtrados);
+        buscarUsuariosEnServidor(this.value.trim());
     });
 }
+
+const buscarUsuariosEnServidor = conRetardo((texto) => {
+    paginadorUsuarios?.buscar(texto);
+});
 
 function mostrarAlertaUsuario(msg) {
     const box = document.getElementById("usuarioAlert");

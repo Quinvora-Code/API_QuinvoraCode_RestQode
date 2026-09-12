@@ -1,7 +1,10 @@
 package com.loloyta.controller;
 
 import java.util.List;
+import java.util.Map;
 
+import com.loloyta.dto.PaginaDto;
+import com.loloyta.repository.SpPaginacionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,9 +18,23 @@ public class LocalesController {
     @Autowired
     private LocalesService localesService;
 
+    @Autowired
+    private SpPaginacionRepository spPaginacion;
+
     @GetMapping
     public List<Locales> listar() {
         return localesService.listarLocales();
+    }
+
+    /** Listado paginado desde sp_locales_paginado. */
+    @GetMapping("/paginado")
+    public PaginaDto<Map<String, Object>> paginado(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String busqueda) {
+
+        return spPaginacion.paginar("sp_locales_paginado", page, size,
+                SpPaginacionRepository.textoOpcional(busqueda));
     }
 
     @GetMapping("/{id}")

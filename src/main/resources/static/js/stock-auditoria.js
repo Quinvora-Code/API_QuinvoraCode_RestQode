@@ -1,7 +1,14 @@
 let almacenesAuditoriaGlobal = [];
 let proveedoresAuditoriaGlobal = [];
-let auditoriaProductosGlobal = [];
-let auditoriaProductosOriginal = [];
+let auditoriaProductosGlobal = [];        // solo la pagina visible
+let paginadorAuditoria = null;
+
+/**
+ * La tabla esta paginada, asi que los cambios no pueden vivir en la fila:
+ * aqui se acumulan los productos que el usuario marco/desmarco en cualquier
+ * pagina, y al guardar se envian solo esos.
+ */
+let cambiosAuditoria = new Map();
 
 async function initStockAuditoria() {
     await cargarCatalogosAuditoriaStock();
@@ -34,115 +41,110 @@ async function cargarCatalogosAuditoriaStock() {
 }
 
 function configurarEventosAuditoriaStock() {
-    document.getElementById("auditoriaAlmacenId")?.addEventListener("change", async function () {
-        const almacenId = this.value;
+    document.getElementById("auditoriaAlmacenId")?.addEventListener("change", function () {
         actualizarFlujoAuditoriaStock();
+        cambiosAuditoria.clear();
 
+        const almacenId = this.value;
         if (!almacenId) {
             auditoriaProductosGlobal = [];
-            auditoriaProductosOriginal = [];
-            renderTablaAuditoriaStock([]);
-            actualizarResumenAuditoriaStock();
+            document.querySelector("#tablaAuditoriaStock tbody").innerHTML = `
+                <tr class="tabla-paginada-vacia">
+                    <td colspan="7">
+                        <div class="tabla-paginada-vacia-contenido">
+                            <i class="bi bi-building"></i>
+                            <span>Selecciona un almacén para auditar sus productos.</span>
+                        </div>
+                    </td>
+                </tr>`;
+            actualizarResumenAuditoriaStock(0);
             return;
         }
 
-        await cargarAuditoriaStockPorAlmacen(almacenId);
+        cargarAuditoriaStockPorAlmacen(almacenId);
     });
 
     document.getElementById("buscadorAuditoriaStock")?.addEventListener("input", filtrarAuditoriaStock);
 }
 
-async function cargarAuditoriaStockPorAlmacen(almacenId) {
-    try {
-        mostrarCargandoAuditoriaStock("Cargando auditoría del almacén...");
-
-        const res = await fetch(`/api/stock/auditoria/${almacenId}`, {
-            credentials: "include"
+function cargarAuditoriaStockPorAlmacen(almacenId) {
+    if (!paginadorAuditoria) {
+        paginadorAuditoria = TablaPaginada.crear({
+            tabla: 'tablaAuditoriaStock',
+            etiqueta: 'productos',
+            mensajeVacio: 'No hay productos que coincidan con la búsqueda.',
+            iconoVacio: 'bi-box-seam',
+            filasFijas: 10,          // la auditoria mantiene su numero de filas
+            url: ({ page, size, busqueda, almacenId }) =>
+                `/api/stock/auditoria-paginada/${almacenId}?page=${page}&size=${size}&busqueda=${busqueda}`,
+            filtros: { almacenId },
+            render: filaAuditoria,
+            transformar: aplicarCambioPendiente,
+            onDatos: (data) => {
+                // misma referencia que usa el paginador: al mutar una fila, pintar() la refleja
+                auditoriaProductosGlobal = paginadorAuditoria.contenido;
+                actualizarResumenAuditoriaStock(data.totalElements);
+            }
         });
-
-        if (!res.ok) {
-            const msg = await res.text();
-            throw new Error(msg || "No se pudo cargar la auditoría.");
-        }
-
-        const data = await res.json();
-
-        auditoriaProductosGlobal = data.map(x => ({
-            ...x,
-            asignado: Boolean(x.asignado),
-            proveedorId: x.proveedorId ?? ""
-        }));
-
-        auditoriaProductosOriginal = JSON.parse(JSON.stringify(auditoriaProductosGlobal));
-
-        cerrarCargandoAuditoriaStock();
-        renderTablaAuditoriaStock(auditoriaProductosGlobal);
-        actualizarResumenAuditoriaStock();
-    } catch (error) {
-        console.error(error);
-        cerrarCargandoAuditoriaStock();
-        mostrarErrorAuditoriaStock(error.message || "No se pudo cargar la auditoría.");
-    }
-}
-
-function renderTablaAuditoriaStock(data) {
-    const tbody = document.querySelector("#tablaAuditoriaStock tbody");
-    if (!tbody) return;
-
-    tbody.innerHTML = "";
-
-    if (!data.length) {
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="7" class="text-center py-4 text-muted">
-                    Selecciona un almacén para auditar sus productos.
-                </td>
-            </tr>
-        `;
+        paginadorAuditoria.cargar();
         return;
     }
 
-    data.forEach(item => {
-        const proveedoresOptions = [
-            `<option value="">Sin proveedor</option>`,
-            ...proveedoresAuditoriaGlobal
-                .filter(p => p.activo !== false)
-                .map(p => `<option value="${p.id}" ${String(item.proveedorId) === String(p.id) ? "selected" : ""}>${escapeHtmlAuditoria(p.nombre)}</option>`)
-        ].join("");
+    paginadorAuditoria.filtrar({ almacenId });
+}
 
-        tbody.innerHTML += `
-            <tr>
-                <td>
-                    <div class="form-check d-flex justify-content-center">
-                        <input
-                            class="form-check-input auditoria-check"
-                            type="checkbox"
-                            ${item.asignado ? "checked" : ""}
-                            onchange="toggleAsignacionAuditoria(${item.productoId}, this.checked)"
-                        >
-                    </div>
-                </td>
-                <td class="fw-semibold text-start">${escapeHtmlAuditoria(item.nombre || "-")}</td>
-                <td class="text-start">${escapeHtmlAuditoria(item.descripcion || "-")}</td>
-                <td>${escapeHtmlAuditoria(item.categoria || "-")}</td>
-                <td>${escapeHtmlAuditoria(item.unidadMedida || "-")}</td>
-                <td>
-                    <select
-                        class="form-select form-select-sm"
-                        onchange="cambiarProveedorAuditoria(${item.productoId}, this.value)"
-                        ${!item.asignado ? "disabled" : ""}
+/** Sobrepone al dato del servidor lo que el usuario ya cambio en esta sesion. */
+function aplicarCambioPendiente(item) {
+    const pendiente = cambiosAuditoria.get(Number(item.productoId));
+    return {
+        ...item,
+        asignado: pendiente ? pendiente.asignado : Boolean(item.asignado),
+        proveedorId: pendiente ? (pendiente.proveedorId ?? "") : (item.proveedorId ?? "")
+    };
+}
+
+function filaAuditoria(item) {
+    const proveedoresOptions = [
+        `<option value="">Sin proveedor</option>`,
+        ...proveedoresAuditoriaGlobal
+            .filter(p => p.activo !== false)
+            .map(p => `<option value="${p.id}" ${String(item.proveedorId) === String(p.id) ? "selected" : ""}>${escapeHtmlAuditoria(p.nombre)}</option>`)
+    ].join("");
+
+    const cantidad = Number(item.cantidad || 0);
+
+    return `
+        <tr>
+            <td>
+                <div class="form-check d-flex justify-content-center">
+                    <input
+                        class="form-check-input auditoria-check"
+                        type="checkbox"
+                        ${item.asignado ? "checked" : ""}
+                        onchange="toggleAsignacionAuditoria(${item.productoId}, this.checked)"
                     >
-                        ${proveedoresOptions}
-                    </select>
-                </td>
-                <td>
-                    <span class="auditoria-stock-chip ${Number(item.cantidadActual || 0) > 0 ? 'auditoria-stock-chip-ok' : 'auditoria-stock-chip-zero'}">
-                        ${item.cantidadActual || 0}
-                    </span>
-                </td>
-            </tr>
-        `;
-    });
+                </div>
+            </td>
+            <td class="fw-semibold text-start" title="${escapeHtmlAuditoria(item.productoNombre || "")}">${escapeHtmlAuditoria(item.productoNombre || "-")}</td>
+            <td class="text-start" title="${escapeHtmlAuditoria(item.productoDescripcion || "")}">${escapeHtmlAuditoria(item.productoDescripcion || "-")}</td>
+            <td>${escapeHtmlAuditoria(item.categoriaNombre || "-")}</td>
+            <td>${escapeHtmlAuditoria(item.unidadMedida || "-")}</td>
+            <td class="td-ancho-auto">
+                <select
+                    class="form-select form-select-sm"
+                    onchange="cambiarProveedorAuditoria(${item.productoId}, this.value)"
+                    ${!item.asignado ? "disabled" : ""}
+                >
+                    ${proveedoresOptions}
+                </select>
+            </td>
+            <td class="td-ancho-auto">
+                <span class="auditoria-stock-chip ${cantidad > 0 ? 'auditoria-stock-chip-ok' : 'auditoria-stock-chip-zero'}">
+                    ${cantidad}
+                </span>
+            </td>
+        </tr>
+    `;
 }
 
 function toggleAsignacionAuditoria(productoId, checked) {
@@ -150,12 +152,10 @@ function toggleAsignacionAuditoria(productoId, checked) {
     if (!item) return;
 
     item.asignado = checked;
+    if (!checked) item.proveedorId = "";
 
-    if (!checked) {
-        item.proveedorId = "";
-    }
-
-    renderTablaAuditoriaStock(filtrarDataAuditoriaActual());
+    registrarCambioAuditoria(item);
+    paginadorAuditoria?.pintar();
     actualizarResumenAuditoriaStock();
 }
 
@@ -164,27 +164,25 @@ function cambiarProveedorAuditoria(productoId, proveedorId) {
     if (!item) return;
 
     item.proveedorId = proveedorId || "";
+    registrarCambioAuditoria(item);
     actualizarResumenAuditoriaStock();
+}
+
+function registrarCambioAuditoria(item) {
+    cambiosAuditoria.set(Number(item.productoId), {
+        productoId: Number(item.productoId),
+        asignado: !!item.asignado,
+        proveedorId: item.proveedorId || ""
+    });
 }
 
 function filtrarAuditoriaStock() {
-    renderTablaAuditoriaStock(filtrarDataAuditoriaActual());
-    actualizarResumenAuditoriaStock();
+    buscarAuditoriaEnServidor(document.getElementById("buscadorAuditoriaStock")?.value || "");
 }
 
-function filtrarDataAuditoriaActual() {
-    const texto = document.getElementById("buscadorAuditoriaStock")?.value.toLowerCase().trim() || "";
-
-    if (!texto) return auditoriaProductosGlobal;
-
-    return auditoriaProductosGlobal.filter(x => {
-        const nombre = (x.nombre || "").toLowerCase();
-        const descripcion = (x.descripcion || "").toLowerCase();
-        const categoria = (x.categoria || "").toLowerCase();
-
-        return nombre.includes(texto) || descripcion.includes(texto) || categoria.includes(texto);
-    });
-}
+const buscarAuditoriaEnServidor = conRetardo((texto) => {
+    paginadorAuditoria?.buscar(texto);
+});
 
 function actualizarFlujoAuditoriaStock() {
     const select = document.getElementById("auditoriaAlmacenId");
@@ -196,23 +194,24 @@ function actualizarFlujoAuditoriaStock() {
     box.textContent = select.value ? texto : "Selecciona un almacén para comenzar";
 }
 
-function actualizarResumenAuditoriaStock() {
+function actualizarResumenAuditoriaStock(totalProductos) {
     const resumen = document.getElementById("resumenAuditoriaStock");
     if (!resumen) return;
 
-    const total = auditoriaProductosGlobal.length;
-    const asignados = auditoriaProductosGlobal.filter(x => x.asignado).length;
-    const conProveedor = auditoriaProductosGlobal.filter(x => x.asignado && x.proveedorId).length;
+    const total = totalProductos ?? paginadorAuditoria?.totalElements ?? 0;
+    const pendientes = cambiosAuditoria.size;
+    const asignar = [...cambiosAuditoria.values()].filter(c => c.asignado).length;
 
     resumen.innerHTML = `
-        <strong>${asignados}</strong> asignado(s) de <strong>${total}</strong> producto(s) ·
-        Con proveedor: <strong>${conProveedor}</strong>
+        <strong>${total}</strong> producto(s) en el almacén ·
+        Cambios sin guardar: <strong class="${pendientes ? 'text-danger' : ''}">${pendientes}</strong>
+        ${pendientes ? `(${asignar} para asignar, ${pendientes - asignar} para quitar)` : ''}
     `;
 }
 
 function restaurarAuditoriaStock() {
-    auditoriaProductosGlobal = JSON.parse(JSON.stringify(auditoriaProductosOriginal));
-    renderTablaAuditoriaStock(filtrarDataAuditoriaActual());
+    cambiosAuditoria.clear();
+    paginadorAuditoria?.recargar();
     actualizarResumenAuditoriaStock();
 }
 
@@ -220,6 +219,11 @@ async function abrirConfirmacionGuardarAuditoriaStock() {
     const almacenId = document.getElementById("auditoriaAlmacenId")?.value;
     if (!almacenId) {
         mostrarInfoAuditoriaStock("Selecciona un almacén para guardar la auditoría.");
+        return;
+    }
+
+    if (cambiosAuditoria.size === 0) {
+        mostrarInfoAuditoriaStock("No hay cambios pendientes por guardar.");
         return;
     }
 
@@ -256,9 +260,10 @@ async function guardarAuditoriaStock() {
     try {
         mostrarCargandoAuditoriaStock("Guardando auditoría...");
 
+        // Solo se envian los productos que el usuario cambio en esta sesion
         const payload = {
             almacenId: Number(almacenId),
-            items: auditoriaProductosGlobal.map(x => ({
+            items: [...cambiosAuditoria.values()].map(x => ({
                 productoId: x.productoId,
                 asignado: x.asignado,
                 proveedorId: x.proveedorId ? Number(x.proveedorId) : null
@@ -289,7 +294,9 @@ async function guardarAuditoriaStock() {
             showConfirmButton: false
         });
 
-        await cargarAuditoriaStockPorAlmacen(almacenId);
+        cambiosAuditoria.clear();
+        await paginadorAuditoria?.recargar();
+        actualizarResumenAuditoriaStock();
     } catch (error) {
         console.error(error);
         cerrarCargandoAuditoriaStock();

@@ -1,4 +1,5 @@
-let stockGlobal = [];
+let stockGlobal = [];            // solo la pagina visible
+let paginadorStock = null;
 let almacenesStockGlobal = [];
 let productosStockGlobal = [];
 let proveedoresStockGlobal = [];
@@ -9,8 +10,24 @@ let modalProveedorStockInstance = null;
 async function initStock() {
     inicializarModalesStock();
     await cargarCatalogosStock();
-    await cargarStock();
+    initTablaStock();
     configurarFiltrosStock();
+}
+
+function initTablaStock() {
+    paginadorStock = TablaPaginada.crear({
+        tabla: 'tablaStock',
+        etiqueta: 'asignaciones',
+        mensajeVacio: 'No hay productos asignados a almacenes con ese criterio.',
+        iconoVacio: 'bi-boxes',
+        url: ({ page, size, busqueda, almacenId }) =>
+            `/api/stock/paginado?page=${page}&size=${size}&busqueda=${busqueda}&almacenId=${almacenId || 0}`,
+        filtros: { almacenId: 0 },
+        render: filaStock,
+        onDatos: (data) => { stockGlobal = data.content || []; }
+    });
+
+    paginadorStock.cargar();
 }
 
 function inicializarModalesStock() {
@@ -49,17 +66,9 @@ async function cargarCatalogosStock() {
     }
 }
 
+/** Recarga manteniendo la pagina actual. */
 async function cargarStock() {
-    try {
-        const res = await fetch("/api/stock", { credentials: "include" });
-        if (!res.ok) throw new Error("No se pudo cargar el stock.");
-
-        stockGlobal = await res.json();
-        renderStock(stockGlobal);
-    } catch (error) {
-        console.error(error);
-        mostrarErrorStock(error.message || "No se pudo cargar el stock.");
-    }
+    if (paginadorStock) await paginadorStock.recargar();
 }
 
 function cargarAlmacenesFiltroStock() {
@@ -124,29 +133,19 @@ function cargarSelectProveedoresStock() {
 
 function configurarFiltrosStock() {
     document.getElementById("buscadorStock")?.addEventListener("input", filtrarStock);
-    document.getElementById("filtroAlmacen")?.addEventListener("change", filtrarStock);
+    document.getElementById("filtroAlmacen")?.addEventListener("change", () => {
+        const almacenId = document.getElementById("filtroAlmacen")?.value || 0;
+        paginadorStock?.filtrar({ almacenId });
+    });
 }
 
 function filtrarStock() {
-    const texto = document.getElementById("buscadorStock")?.value.toLowerCase() || "";
-    const almacenId = document.getElementById("filtroAlmacen")?.value || "";
-
-    const filtrados = stockGlobal.filter(s => {
-        const nombre = s.producto?.nombre?.toLowerCase() || "";
-        const descripcion = s.producto?.descripcion?.toLowerCase() || "";
-        const proveedor = s.proveedor?.nombre?.toLowerCase() || "";
-        const coincideTexto =
-            nombre.includes(texto) ||
-            descripcion.includes(texto) ||
-            proveedor.includes(texto);
-
-        const coincideAlmacen = !almacenId || String(s.almacenes?.id) === String(almacenId);
-
-        return coincideTexto && coincideAlmacen;
-    });
-
-    renderStock(filtrados);
+    buscarStockEnServidor(document.getElementById("buscadorStock")?.value || "");
 }
+
+const buscarStockEnServidor = conRetardo((texto) => {
+    paginadorStock?.buscar(texto);
+});
 
 function obtenerEstadoStock(cantidad, stockMinimo) {
     const cant = Number(cantidad ?? 0);
@@ -175,54 +174,37 @@ function obtenerEstadoStock(cantidad, stockMinimo) {
     };
 }
 
-function renderStock(data) {
-    const tbody = document.querySelector("#tablaStock tbody");
-    if (!tbody) return;
+function filaStock(s) {
+    const stockMinimo = Number(s.stockMinimo ?? 0);
+    const cantidad = Number(s.cantidad ?? 0);
+    const estado = obtenerEstadoStock(cantidad, stockMinimo);
 
-    tbody.innerHTML = "";
-
-    if (!data.length) {
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="9" class="text-center py-4 text-muted">
-                    No hay productos asignados a almacenes.
-                </td>
-            </tr>
-        `;
-        return;
-    }
-
-    data.forEach(s => {
-        const stockMinimo = Number(s.producto?.stockMinimo ?? 0);
-        const cantidad = Number(s.cantidad ?? 0);
-        const estado = obtenerEstadoStock(cantidad, stockMinimo);
-
-        tbody.innerHTML += `
-            <tr class="${estado.rowClass}">
-                <td>${s.producto?.id ?? "N/A"}</td>
-                <td class="fw-semibold">${escapeHtmlStock(s.producto?.nombre || "N/A")}</td>
-                <td>${escapeHtmlStock(s.producto?.descripcion || "-")}</td>
-                <td>${escapeHtmlStock(s.producto?.unidadMedida || "-")}</td>
-                <td>${stockMinimo}</td>
-                <td>${escapeHtmlStock(s.almacenes?.nombre || "N/A")}</td>
-                <td>${escapeHtmlStock(s.proveedor?.nombre || "Sin proveedor")}</td>
-                <td>
-                    <span class="stock-badge ${estado.badgeClass}">
-                        <i class="${estado.icon} me-2"></i>
-                        ${cantidad}
-                    </span>
-                </td>
-                <td>
-                    <button
-                        class="btn btn-sm btn-outline-primary"
-                        onclick="abrirModalEditarProveedor(${s.producto?.id}, ${s.almacenes?.id}, ${s.proveedor?.id ?? 'null'})"
-                    >
-                        <i class="bi bi-pencil-square"></i>
-                    </button>
-                </td>
-            </tr>
-        `;
-    });
+    return `
+        <tr class="${estado.rowClass}">
+            <td>${s.productoId ?? "N/A"}</td>
+            <td class="fw-semibold" title="${escapeHtmlStock(s.productoNombre || "")}">${escapeHtmlStock(s.productoNombre || "N/A")}</td>
+            <td title="${escapeHtmlStock(s.productoDescripcion || "")}">${escapeHtmlStock(s.productoDescripcion || "-")}</td>
+            <td>${escapeHtmlStock(s.unidadMedida || "-")}</td>
+            <td>${stockMinimo}</td>
+            <td title="${escapeHtmlStock(s.almacenNombre || "")}">${escapeHtmlStock(s.almacenNombre || "N/A")}</td>
+            <td title="${escapeHtmlStock(s.proveedorNombre || "")}">${escapeHtmlStock(s.proveedorNombre || "Sin proveedor")}</td>
+            <td class="td-ancho-auto">
+                <span class="stock-badge ${estado.badgeClass}">
+                    <i class="${estado.icon} me-2"></i>
+                    ${cantidad}
+                </span>
+            </td>
+            <td class="td-acciones">
+                <button
+                    class="btn btn-sm btn-outline-primary"
+                    title="Cambiar proveedor"
+                    onclick="abrirModalEditarProveedor(${s.productoId}, ${s.almacenId}, ${s.proveedorId ?? 'null'})"
+                >
+                    <i class="bi bi-pencil-square"></i>
+                </button>
+            </td>
+        </tr>
+    `;
 }
 
 function abrirModalAsignacionStock() {

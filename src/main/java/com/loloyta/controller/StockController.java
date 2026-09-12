@@ -2,7 +2,10 @@ package com.loloyta.controller;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
+import com.loloyta.dto.PaginaDto;
+import com.loloyta.repository.SpPaginacionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,9 +21,38 @@ public class StockController {
     @Autowired
     private StockService stockService;
 
+    @Autowired
+    private SpPaginacionRepository spPaginacion;
+
     @GetMapping
     public List<Stock> listar() {
         return stockService.listar();
+    }
+
+    /** Inventario actual paginado desde sp_stock_paginado. */
+    @GetMapping("/paginado")
+    public PaginaDto<Map<String, Object>> paginado(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String busqueda,
+            @RequestParam(required = false) Long almacenId) {
+
+        return spPaginacion.paginar("sp_stock_paginado", page, size,
+                SpPaginacionRepository.textoOpcional(busqueda),
+                SpPaginacionRepository.idOpcional(almacenId));
+    }
+
+    /** Auditoria de stock paginada desde sp_stock_auditoria_paginado. */
+    @GetMapping("/auditoria-paginada/{almacenId}")
+    public PaginaDto<Map<String, Object>> auditoriaPaginada(
+            @PathVariable Long almacenId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String busqueda) {
+
+        return spPaginacion.paginar("sp_stock_auditoria_paginado", page, size,
+                almacenId,
+                SpPaginacionRepository.textoOpcional(busqueda));
     }
 
     @GetMapping("/almacen/{almacenId}")

@@ -1,10 +1,8 @@
 package com.loloyta.controller;
 
-import com.loloyta.dto.ProductoGastoDto;
-import com.loloyta.service.MovimientoService;
+import com.loloyta.dto.PaginaDto;
+import com.loloyta.repository.SpPaginacionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -12,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.util.Map;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
@@ -21,7 +20,7 @@ import java.time.format.DateTimeParseException;
 public class ReporteController {
 
     @Autowired
-    private MovimientoService movimientoService;
+    private SpPaginacionRepository spPaginacion;
 
     @GetMapping("/gastos-productos")
     public ResponseEntity<?> gastosPorProducto(
@@ -52,7 +51,19 @@ public class ReporteController {
                 idAlmacen = Long.valueOf(almacenId);
             }
 
-            Page<ProductoGastoDto> resultado = movimientoService.listarGastosPorProducto(desde, hasta, productoNombre, idAlmacen, PageRequest.of(page, size));
+            // Una sola llamada al SP resuelve pagina + total (antes eran dos consultas)
+            PaginaDto<Map<String, Object>> resultado = spPaginacion.paginar(
+                    "sp_gastos_productos_paginado", page, size,
+                    desde, hasta,
+                    "TODOS".equals(productoNombre) ? "" : productoNombre,
+                    idAlmacen);
+
+            // Se conservan los nombres de campo que ya consume la vista
+            resultado.getContent().forEach(fila -> {
+                fila.put("totalGasto", fila.remove("gastoTotal"));
+                fila.put("totalCantidad", fila.remove("cantidadSalida"));
+            });
+
             return ResponseEntity.ok(resultado);
 
         } catch (Exception e) {

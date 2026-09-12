@@ -13,7 +13,10 @@ const permisosPorRuta = {
     "/locales": "LOCALES_VER",
     "/usuarios": "USUARIOS_VER",
     "/roles": "ROLES_VER",
-    "/gastos-productos": "GASTOSPRODUCTOS_VER"
+    "/gastos-productos": "GASTOSPRODUCTOS_VER",
+    "/reportes": "STOCK_VER",
+    "/ventas-restaurante": "VENTAS_VER",
+    "/admin/carta/carta": "CARTA_VER"
 };
 
 async function mostrarNotificacionesStock() {

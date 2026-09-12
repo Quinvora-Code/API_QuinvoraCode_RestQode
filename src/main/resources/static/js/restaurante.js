@@ -4,6 +4,9 @@ let NOMBRE_MESA = '';
 let totalPrecioMesa = 0;
 let pedidosConfirmados = [];
 
+let modalMigrarInstance = null;
+let mesaOrigenId = null;
+
 // ==================== CONEXIÓN WEBSOCKET ====================
 function conectarWebSocket(esCocina) {
     if (stompClient !== null && stompClient.connected) {
@@ -322,4 +325,267 @@ function guardarCambiosCocina() {
         }
     });
     alert("Cambios de estado de cocina actualizados en el sistema.");
+}
+
+
+async function abrirModalMigrarMesa() {
+    // CORRECCIÓN 1: Tomamos el ID real de la mesa desde el HTML que ya tienes generado por Thymeleaf
+    mesaOrigenId = document.getElementById('mesaDatos').getAttribute('data-id');
+
+    if (!modalMigrarInstance) {
+        modalMigrarInstance = new bootstrap.Modal(document.getElementById('modalMigrarMesa'));
+    }
+
+    try {
+        const response = await fetch('/api/mesas-restaurante');
+        const mesas = await response.json();
+
+        const grid = document.getElementById('gridMesasMigrar');
+        grid.innerHTML = '';
+
+        mesas.forEach(mesa => {
+            if (mesa.id == mesaOrigenId) return;
+
+            // Como no usas un campo "estado", las mesas siempre se mostrarán disponibles por ahora
+            const isOcupada = false;
+
+            const div = document.createElement('div');
+            div.className = `mesa-migrar-item ${isOcupada ? 'ocupada' : 'disponible'}`;
+            div.innerHTML = `
+                <span>${mesa.numero}</span>
+                ${!isOcupada ? `<div class="overlay-text">Migrar aquí</div>` : ''}
+            `;
+
+            if (!isOcupada) {
+                div.onclick = () => procesarMigracion(mesa.id, mesa.numero);
+            }
+
+            grid.appendChild(div);
+        });
+
+        modalMigrarInstance.show();
+    } catch (error) {
+        console.error("Error cargando mesas para migración:", error);
+    }
+}
+
+async function procesarMigracion(mesaDestinoId, mesaDestinoNumero) {
+    const result = await Swal.fire({
+        title: `¿Migrar a la Mesa ${mesaDestinoNumero}?`,
+        text: "Todos los pedidos activos se moverán a esta mesa.",
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, migrar',
+        cancelButtonText: 'Cancelar'
+    });
+
+    if (!result.isConfirmed) return;
+
+    try {
+        const response = await fetch(`/api/mesas-restaurante/migrar`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                mesaOrigenId: parseInt(mesaOrigenId),
+                mesaDestinoId: parseInt(mesaDestinoId)
+            })
+        });
+
+        if (!response.ok) throw new Error('Error en la migración');
+
+        modalMigrarInstance.hide();
+
+        await Swal.fire({
+            title: '¡Migración Exitosa!',
+            text: `El pedido fue movido a la Mesa ${mesaDestinoNumero}`,
+            icon: 'success',
+            timer: 1500,
+            showConfirmButton: false
+        });
+
+        window.location.href = `/mesa-atencion/${mesaDestinoId}`;
+
+    } catch (error) {
+        Swal.fire('Error', 'No se pudo migrar la mesa.', 'error');
+    }
+}
+
+
+
+// Variables globales para KDS
+let cocinaCurrentPage = 0;
+const cocinaPageSize = 8;
+let cocinaTotalPages = 1;
+let cocinaEstadoActivo = true; // true = Pendientes
+
+// Función de arranque (Llamada por la imagen invisible del HTML)
+function initCocinaKDS() {
+    cocinaCurrentPage = 0;
+    cocinaEstadoActivo = true;
+    cargarMesasEnSelect();
+    cargarPaginaCocina();
+}
+
+// 1. Cargar las mesas disponibles en el Dropdown
+async function cargarMesasEnSelect() {
+    try {
+        const response = await fetch('/api/mesas-restaurante');
+        const mesas = await response.json();
+        const select = document.getElementById('filtroMesaSelect');
+
+        // Mantener la opción "Todas las mesas" y limpiar el resto
+        select.innerHTML = '<option value="">Todas las mesas</option>';
+
+        mesas.forEach(m => {
+            select.innerHTML += `<option value="${m.numero}">Mesa ${m.numero}</option>`;
+        });
+    } catch (error) {
+        console.error("Error cargando mesas en filtro:", error);
+    }
+}
+
+// 2. Traer los pedidos paginados
+function cargarPaginaCocina() {
+    const numeroMesa = document.getElementById('filtroMesaSelect').value;
+
+    let url = `/api/cocina/paginados?page=${cocinaCurrentPage}&size=${cocinaPageSize}&activo=${cocinaEstadoActivo}`;
+    if (numeroMesa !== "") {
+        url += `&mesa=${numeroMesa}`;
+    }
+
+    fetch(url)
+        .then(res => res.json())
+        .then(data => {
+            renderizarTablaCocina(data.content);
+            actualizarPaginadorCocina(data);
+        })
+        .catch(err => console.error("Error obteniendo pedidos:", err));
+}
+
+// 3. Pintar la tabla
+function renderizarTablaCocina(pedidos) {
+    const tbody = document.getElementById('tablaCocinaPaginada');
+    if(!tbody) return;
+
+    tbody.innerHTML = '';
+    document.getElementById('checkAll').checked = false;
+
+    if (pedidos.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted fs-5 py-5"><i class="bi bi-inbox fs-2 d-block mb-2"></i>No hay pedidos en esta vista.</td></tr>`;
+        return;
+    }
+
+    pedidos.forEach(p => {
+        const detalle = p.detalle ? p.detalle : '<span class="text-muted">Ninguno</span>';
+        const colorDetalle = p.detalle ? 'text-danger fw-bold' : '';
+
+        tbody.innerHTML += `
+            <tr onclick="toggleFila(this)" style="cursor: pointer; height: 60px;">
+                <td class="text-center align-middle" onclick="event.stopPropagation()">
+                    <input class="form-check-input kds-checkbox item-check" type="checkbox" value="${p.id}" onchange="verificarCheck(this)" style="width: 20px; height: 20px;">
+                </td>
+                <td class="text-muted fw-bold align-middle">#${p.id}</td>
+                <td class="align-middle"><span class="badge bg-primary fs-6 px-3 py-2 rounded-3 shadow-sm">Mesa ${p.numeroMesa}</span></td>
+                <td class="fw-bold fs-5 align-middle">${p.nombre}</td>
+                <td class="${colorDetalle} align-middle">${detalle}</td>
+            </tr>
+        `;
+    });
+}
+
+// 4. Cambiar Filtros y Páginas
+function aplicarFiltroEstado(esActivo) {
+    cocinaEstadoActivo = esActivo;
+
+    const btnPendientes = document.getElementById('btnPendientes');
+    const btnPreparados = document.getElementById('btnPreparados');
+    const btnAccion = document.getElementById('btnAccionMasiva');
+
+    if (esActivo) {
+        btnPendientes.className = 'btn btn-dark px-4 fw-bold shadow-sm';
+        btnPreparados.className = 'btn btn-outline-secondary px-4 fw-bold';
+        btnAccion.className = 'btn btn-success btn-lg fw-bold px-4 shadow-sm';
+        btnAccion.innerHTML = '<i class="bi bi-check2-all me-2"></i>Marcar Seleccionados como LISTOS';
+    } else {
+        btnPreparados.className = 'btn btn-dark px-4 fw-bold shadow-sm';
+        btnPendientes.className = 'btn btn-outline-secondary px-4 fw-bold';
+        btnAccion.className = 'btn btn-warning btn-lg fw-bold px-4 shadow-sm text-dark';
+        btnAccion.innerHTML = '<i class="bi bi-arrow-counterclockwise me-2"></i>Devolver a PENDIENTES';
+    }
+
+    cocinaCurrentPage = 0;
+    cargarPaginaCocina();
+}
+
+function aplicarFiltroMesa() {
+    cocinaCurrentPage = 0;
+    cargarPaginaCocina();
+}
+
+function cambiarPagina(delta) {
+    const nuevaPagina = cocinaCurrentPage + delta;
+    if (nuevaPagina >= 0 && nuevaPagina < cocinaTotalPages) {
+        cocinaCurrentPage = nuevaPagina;
+        cargarPaginaCocina();
+    }
+}
+
+function actualizarPaginadorCocina(data) {
+    cocinaTotalPages = data.totalPages || 1;
+    document.getElementById('lblPaginaActual').innerText = data.number + 1;
+    document.getElementById('lblTotalPaginas').innerText = cocinaTotalPages;
+    document.getElementById('btnPrev').disabled = data.first;
+    document.getElementById('btnNext').disabled = data.last;
+}
+
+// 5. Selección y Envío Masivo
+function toggleAll(source) {
+    document.querySelectorAll('.item-check').forEach(cb => {
+        cb.checked = source.checked;
+        verificarCheck(cb);
+    });
+}
+
+function toggleFila(tr) {
+    const cb = tr.querySelector('.item-check');
+    cb.checked = !cb.checked;
+    verificarCheck(cb);
+}
+
+function verificarCheck(cb) {
+    const tr = cb.closest('tr');
+    if (cb.checked) {
+        tr.style.backgroundColor = '#e0f2fe';
+    } else {
+        tr.style.backgroundColor = '';
+    }
+}
+
+function procesarSeleccionados() {
+    const seleccionados = Array.from(document.querySelectorAll('.item-check:checked')).map(cb => parseInt(cb.value));
+
+    if (seleccionados.length === 0) {
+        if(typeof Swal !== 'undefined') {
+            Swal.fire({ icon: 'warning', title: 'Atención', text: 'Selecciona al menos un pedido.', confirmButtonColor: '#1a2b4c' });
+        } else {
+            alert('Selecciona al menos un pedido.');
+        }
+        return;
+    }
+
+    const nuevoEstado = !cocinaEstadoActivo;
+
+    fetch('/api/cocina/estado-masivo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: seleccionados, activo: nuevoEstado })
+    })
+        .then(res => {
+            if (res.ok) {
+                if(typeof Swal !== 'undefined') {
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Actualizado', showConfirmButton: false, timer: 1500 });
+                }
+                cargarPaginaCocina();
+            }
+        });
 }

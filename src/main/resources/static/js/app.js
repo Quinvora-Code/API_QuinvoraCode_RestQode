@@ -418,7 +418,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     await cargarSesionActual();
     aplicarPermisosEnTopbar();
 	aplicarDatosUsuarioEnUI();
-    actualizarBadgeNotificaciones();
+    cargarNotificacionesPanel();
 
     const vistaPendiente = sessionStorage.getItem("abrirVistaAlCargar");
 
@@ -434,9 +434,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 	
 	aplicarPermisosEnVista();
 
-    if (typeof initDashboardHome === "function") {
-        initDashboardHome();
-    }
+    irResumen(null, document.querySelector('.sidebar-link[onclick*="irResumen"]'));
 });
 
 async function initDashboardHome() {
@@ -927,11 +925,22 @@ async function cargarNotificacionesPanel() {
 
         const stocks = await response.json();
         const panel = document.getElementById("panelNotificaciones");
+        const badge = document.getElementById("badgeNotificaciones");
+
+        if (badge) {
+            badge.innerText = stocks ? stocks.length : 0;
+            if (!stocks || stocks.length === 0) {
+                badge.style.display = 'none';
+            } else {
+                badge.style.display = 'inline-block';
+            }
+        }
 
         if (!stocks || stocks.length === 0) {
             panel.innerHTML = `
-                <div style="text-align:center; padding: 12px; color:#6b7280; font-size: 13px;">
-                    Sin notificaciones
+                <div class="p-4 text-center text-muted small">
+                    <i class="bi bi-bell-slash fs-3 d-block mb-2 opacity-50"></i>
+                    No tienes alertas de stock bajo.
                 </div>
             `;
             return;
@@ -946,19 +955,16 @@ async function cargarNotificacionesPanel() {
             const id = producto.id || '';
 
             html += `
-                <div class="notif-item"
+                <div class="dropdown-item py-2 border-bottom notif-item"
                      data-id="${id}"
-                     style="padding:10px; border-bottom:1px solid #eee; cursor:pointer;"
-                     onmouseover="this.style.background='#f3f4f6'"
-                     onmouseout="this.style.background='white'"
-                >
-                    <div style="font-weight:600; font-size:13px;">
+                     style="cursor: pointer; white-space: normal;">
+                    <div class="fw-bold text-dark" style="font-size: 0.85rem; line-height: 1.2;">
                         ${escapeHtml(producto.nombre)}
                     </div>
-                    <div style="font-size:11px; color:#6b7280;">
+                    <div class="text-muted mt-1" style="font-size: 0.75rem;">
                         ${escapeHtml(almacen.nombre)}
                     </div>
-                    <div style="font-size:12px; color:#dc2626;">
+                    <div class="text-danger fw-semibold mt-1" style="font-size: 0.8rem;">
                         Stock: ${cantidad} / Min: ${min}
                     </div>
                 </div>
@@ -967,19 +973,17 @@ async function cargarNotificacionesPanel() {
 
         panel.innerHTML = html;
 
+        // 3. Tu lógica original para redirigir a Órdenes se mantiene intacta
         document.querySelectorAll(".notif-item").forEach(item => {
             item.addEventListener("click", () => {
                 const id = item.getAttribute("data-id");
                 sessionStorage.setItem("productoParaIngreso", id);
-
-                panel.classList.remove("show");
-
                 cargar({ preventDefault() {} }, "/ordenes");
             });
         });
 
     } catch (error) {
-        console.error(error);
+        console.error("Error cargando notificaciones:", error);
     }
 }
 
@@ -1128,7 +1132,7 @@ document.addEventListener("click", function (event) {
 function initTopbar() {
     aplicarPermisosEnTopbar();
     aplicarDatosUsuarioEnUI();
-    actualizarBadgeNotificaciones();
+    cargarNotificacionesPanel();
 }
 
 if (document.readyState === "loading") {
@@ -1193,20 +1197,4 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.getElementById('headerAvatar').src = `https://ui-avatars.com/api/?name=${user.nombre}+${user.apellido || ''}&background=1a2b4c&color=ffffff&rounded=true&bold=true`;
             }
         }).catch(err => console.error('Error cargando usuario', err));
-});
-
-function toggleNotificaciones(event) {
-    event.preventDefault();
-    event.stopPropagation();
-    const panel = document.getElementById('panelNotificaciones');
-    panel.classList.toggle('show');
-}
-
-document.addEventListener('click', function(event) {
-    const panel = document.getElementById('panelNotificaciones');
-    const btnCampana = event.target.closest('button[onclick="toggleNotificaciones(event)"]');
-
-    if (panel && panel.classList.contains('show') && !btnCampana && !panel.contains(event.target)) {
-        panel.classList.remove('show');
-    }
 });

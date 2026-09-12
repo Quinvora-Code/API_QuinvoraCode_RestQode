@@ -2,6 +2,8 @@ let productosGlobal = [];
 let ordenId = null;
 
 
+
+
 let modalAccionOrdenInstance = null;
 let modalLoadingOrdenInstance = null;
 let accionPendienteOrden = null;

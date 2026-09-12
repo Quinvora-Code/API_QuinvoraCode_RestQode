@@ -17,7 +17,7 @@
 <div th:replace="~{fragments/sidebar :: sidebar}"></div>
 
 <div class="page-wrap page-wrap-dashboard">
-	<header class="top-header d-flex justify-content-between align-items-center p-3 bg-white shadow-sm mb-4">
+	<header class="top-header d-flex justify-content-between align-items-center p-3 bg-white mb-4">
 		<div class="header-search d-none d-md-flex" style="width: 300px;">
 			<div class="input-group">
 				<span class="input-group-text bg-light border-0 rounded-start-3"><i class="bi bi-search text-muted"></i></span>
@@ -27,27 +27,26 @@
 
 		<div class="header-actions d-flex align-items-center gap-4 ms-auto">
 
-			<div class="position-relative mt-1">
-				<button class="btn btn-link text-secondary p-0 position-relative shadow-none border-0" onclick="toggleNotificaciones(event)" style="font-size: 1.4rem;">
-					<i class="bi bi-bell-fill" style="color: #1a2b4c;"></i>
-					<span id="notificationBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger border border-white" style="font-size: 0.65rem; padding: 0.25em 0.5em;">
-                    128 <!-- Este número se actualizará con tu JS -->
-                </span>
+			<!-- Único Botón de Notificaciones (Bootstrap Nativo) -->
+			<div class="dropdown mt-1">
+				<button class="btn btn-link p-0 position-relative shadow-none border-0" data-bs-toggle="dropdown" aria-expanded="false" style="font-size: 1.4rem; color: #1a2b4c;">
+					<i class="bi bi-bell-fill"></i>
+					<!-- El globo rojo: Usamos el ID original que busca tu JS -->
+					<span id="badgeNotificaciones" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger border border-white" style="font-size: 0.65rem; padding: 0.25em 0.5em;">
+                0
+            </span>
 				</button>
-				<div id="panelNotificaciones" class="panel-notificaciones-moderno shadow">
-					<div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
-						<span class="fw-bold mb-0" style="color: #1a2b4c;">Notificaciones</span>
-						<span class="badge bg-danger rounded-pill">Nuevas</span>
-					</div>
-					<div class="p-4 text-center text-muted small" style="max-height: 300px; overflow-y: auto;">
-						<i class="bi bi-bell-slash fs-3 d-block mb-2 opacity-50"></i>
-						No tienes notificaciones pendientes.
-					</div>
+
+				<!-- Menú Desplegable de Notificaciones -->
+				<div class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-3 p-2 mt-3" id="panelNotificaciones" style="width: 320px; max-height: 400px; overflow-y: auto; background: #fffdfb;">
+					<!-- Aquí tu app.js inyectará los productos con stock bajo -->
 				</div>
 			</div>
 
+			<!-- Divisor vertical -->
 			<div class="vr text-muted opacity-25 d-none d-sm-block" style="height: 30px;"></div>
 
+			<!-- Perfil de Usuario -->
 			<div class="dropdown">
 				<div class="d-flex align-items-center gap-3 user-select-none" data-bs-toggle="dropdown" aria-expanded="false" style="cursor: pointer;">
 					<img src="https://ui-avatars.com/api/?name=User&background=f6e0d3&color=8b3d2d&rounded=true&bold=true" alt="Avatar" class="rounded-circle shadow-sm" width="42" height="42" id="headerAvatar">
@@ -58,6 +57,7 @@
 					</div>
 				</div>
 
+				<!-- Menú Desplegable del Perfil -->
 				<ul class="dropdown-menu dropdown-menu-end shadow border-0 mt-3 rounded-3">
 					<li><a class="dropdown-item py-2 fw-medium text-secondary" href="#" onclick="cargar(event, '/perfil', this)"><i class="bi bi-person me-2"></i>Mi Perfil</a></li>
 					<li><hr class="dropdown-divider opacity-10"></li>

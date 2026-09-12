@@ -1,9 +1,12 @@
 package com.loloyta.controller;
 
+import com.loloyta.model.Cocina;
 import com.loloyta.model.MesaRestaurante;
+import com.loloyta.repository.CocinaRepository;
 import com.loloyta.repository.MesaRestauranteRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -16,6 +19,9 @@ public class MesaRestauranteController {
     @Autowired
     private MesaRestauranteRepository mesaRepository;
 
+    @Autowired
+    private CocinaRepository cocinaRepository;
+
     @GetMapping
     public List<MesaRestaurante> listarMesas() {
         return mesaRepository.findByActivoTrueOrderByNumeroAsc();
@@ -23,16 +29,15 @@ public class MesaRestauranteController {
 
     @PostMapping
     public MesaRestaurante crearMesa(@RequestBody MesaRestaurante mesa) {
-
         int maxNumero = mesaRepository.findByActivoTrueOrderByNumeroAsc().stream()
                 .mapToInt(MesaRestaurante::getNumero)
                 .max().orElse(0);
         mesa.setNumero(maxNumero + 1);
-        
+
         if (mesa.getNombre() == null || mesa.getNombre().isEmpty()) {
             mesa.setNombre("Mesa " + mesa.getNumero());
         }
-        
+
         mesa.setPosicionX(10);
         mesa.setPosicionY(10);
         mesa.setActivo(true);
@@ -51,7 +56,7 @@ public class MesaRestauranteController {
     @DeleteMapping("/{id}")
     public ResponseEntity<?> eliminarMesa(@PathVariable Long id) {
         MesaRestaurante mesa = mesaRepository.findById(id).orElseThrow();
-        mesa.setActivo(false); // Eliminado lógico
+        mesa.setActivo(false);
         mesaRepository.save(mesa);
         return ResponseEntity.ok().build();
     }
@@ -69,5 +74,28 @@ public class MesaRestauranteController {
             }
         }
         return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/migrar")
+    @Transactional
+    public ResponseEntity<?> migrarPedido(@RequestBody Map<String, Long> payload) {
+        Long origenId = payload.get("mesaOrigenId");
+        Long destinoId = payload.get("mesaDestinoId");
+
+        MesaRestaurante mesaOrigen = mesaRepository.findById(origenId)
+                .orElseThrow(() -> new RuntimeException("Mesa origen no encontrada"));
+
+        MesaRestaurante mesaDestino = mesaRepository.findById(destinoId)
+                .orElseThrow(() -> new RuntimeException("Mesa destino no encontrada"));
+
+        List<Cocina> pedidosActivos = cocinaRepository.findByNumeroMesa(mesaOrigen.getNumero());
+
+        for (Cocina pedido : pedidosActivos) {
+            pedido.setNumeroMesa(mesaDestino.getNumero());
+        }
+
+        cocinaRepository.saveAll(pedidosActivos);
+
+        return ResponseEntity.ok(Map.of("mensaje", "Migración exitosa"));
     }
 }

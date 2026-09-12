@@ -23,7 +23,7 @@ function conectarWebSocket(esCocina) {
         stompClient.subscribe('/topic/recibirPedido', function (mensaje) {
             const pedido = JSON.parse(mensaje.body);
             if (esCocina) {
-                agregarOActualizarPedidoCocina(pedido);
+                refrescarKds();
             } else {
                 if (pedido.numeroMesa === NUMERO_MESA) {
                     const filaTemporal = document.querySelector(`#tablaPedidos tr.pedido:not([data-id]) input[value='${pedido.nombre}']`)?.closest('tr');
@@ -33,16 +33,11 @@ function conectarWebSocket(esCocina) {
             }
         });
 
-        // Cambios de Estado (Recibido/Preparando)
+        // Cambios de Estado (Recibido/Preparando/Listo)
         stompClient.subscribe('/topic/estadoCambiado', function (mensaje) {
             const pedidoActualizado = JSON.parse(mensaje.body);
             if (esCocina) {
-                const fila = document.querySelector(`#tablaCocina tr[data-id="${pedidoActualizado.id}"]`);
-                if (fila) {
-                    const select = fila.querySelector('select[name="estado"]');
-                    if (select) select.value = pedidoActualizado.activo.toString();
-                    fila.dataset.activo = pedidoActualizado.activo.toString();
-                }
+                refrescarKds();
             } else {
                 const fila = document.querySelector(`#tablaPedidos tr[data-id='${pedidoActualizado.id}']`);
                 if (fila) {
@@ -66,8 +61,11 @@ function conectarWebSocket(esCocina) {
         // Pedidos Eliminados
         stompClient.subscribe('/topic/pedidoEliminado', function (mensaje) {
             const idEliminado = parseInt(mensaje.body);
-            const selector = esCocina ? `#tablaCocina tr[data-id="${idEliminado}"]` : `#tablaPedidos tr[data-id="${idEliminado}"]`;
-            const fila = document.querySelector(selector);
+            if (esCocina) {
+                refrescarKds();
+                return;
+            }
+            const fila = document.querySelector(`#tablaPedidos tr[data-id="${idEliminado}"]`);
             if (fila) fila.remove();
         });
 
@@ -269,64 +267,6 @@ function marcarParaEliminar(button) {
 
 
 // ==================== LÓGICA DE COCINA ====================
-function initCocina() {
-    conectarWebSocket(true);
-}
-
-function agregarOActualizarPedidoCocina(pedido) {
-    const tbody = document.getElementById('tablaCocina');
-    if(!tbody) return;
-    let filaExistente = document.querySelector(`#tablaCocina tr[data-id="${pedido.id}"]`);
-    if (filaExistente) {
-        filaExistente.querySelector('td:nth-child(2)').innerText = pedido.nombre;
-        filaExistente.querySelector('td:nth-child(3)').innerText = pedido.detalle;
-        filaExistente.querySelector('td:nth-child(4)').innerText = pedido.numeroMesa;
-        const select = filaExistente.querySelector('select[name="estado"]');
-        if (select) select.value = pedido.activo.toString();
-        filaExistente.dataset.activo = pedido.activo.toString();
-    } else {
-        const fila = document.createElement('tr');
-        fila.setAttribute('data-id', pedido.id);
-        fila.setAttribute('data-activo', pedido.activo);
-        fila.innerHTML = `
-            <td>${pedido.id}</td>
-            <td>${pedido.nombre}</td>
-            <td>${pedido.detalle}</td>
-            <td>${pedido.numeroMesa}</td>
-            <td>
-                <select class="form-select" name="estado">
-                    <option value="true" ${pedido.activo ? 'selected' : ''}>Recibido</option>
-                    <option value="false" ${!pedido.activo ? 'selected' : ''}>Preparando</option>
-                </select>
-            </td>
-        `;
-        tbody.appendChild(fila);
-    }
-}
-
-function guardarCambiosCocina() {
-    document.querySelectorAll("#tablaCocina tr").forEach(tr => {
-        const id = tr.getAttribute("data-id");
-        const selectEstado = tr.querySelector("select[name=estado]");
-        if(!selectEstado) return;
-        const estadoSeleccionado = selectEstado.value === "true";
-        const estadoActual = tr.dataset.activo === "true";
-
-        if (estadoSeleccionado !== estadoActual) {
-            fetch(`/cocina/${id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ activo: estadoSeleccionado })
-            }).then(response => {
-                if (response.ok) {
-                    tr.dataset.activo = estadoSeleccionado.toString();
-                }
-            });
-        }
-    });
-    alert("Cambios de estado de cocina actualizados en el sistema.");
-}
-
 
 async function abrirModalMigrarMesa() {
     // CORRECCIÓN 1: Tomamos el ID real de la mesa desde el HTML que ya tienes generado por Thymeleaf
@@ -412,18 +352,59 @@ async function procesarMigracion(mesaDestinoId, mesaDestinoNumero) {
 
 
 
+// ==================== KDS DE COCINA ====================
+
 // Variables globales para KDS
 let cocinaCurrentPage = 0;
 const cocinaPageSize = 8;
 let cocinaTotalPages = 1;
-let cocinaEstadoActivo = true; // true = Pendientes
+let cocinaFiltroEstado = 'RECIBIDO';   // RECIBIDO | PREPARANDO | LISTO
+let cocinaSoloUrgentes = false;        // filtro "Urgentes" (ignora el filtro de estado)
+let cocinaIntervaloTimers = null;
+let cocinaRefrescoPendiente = null;
+
+// Umbrales del contador de espera (deben coincidir con Cocina.MINUTOS_ALERTA / MINUTOS_CRITICO)
+const KDS_SEG_ALERTA = 15 * 60;
+const KDS_SEG_CRITICO = 30 * 60;
+
+const KDS_ESTADOS = {
+    RECIBIDO: {
+        label: 'Recibido',
+        siguiente: 'PREPARANDO',
+        accion: '<i class="bi bi-fire me-2"></i>Marcar Seleccionados como PREPARANDO',
+        claseBoton: 'btn btn-warning btn-lg fw-bold px-4 shadow-sm text-dark'
+    },
+    PREPARANDO: {
+        label: 'Preparando',
+        siguiente: 'LISTO',
+        accion: '<i class="bi bi-check2-all me-2"></i>Marcar Seleccionados como LISTOS',
+        claseBoton: 'btn btn-success btn-lg fw-bold px-4 shadow-sm'
+    },
+    LISTO: {
+        label: 'Listo',
+        siguiente: 'PREPARANDO',
+        accion: '<i class="bi bi-arrow-counterclockwise me-2"></i>Devolver a PREPARANDO',
+        claseBoton: 'btn btn-outline-dark btn-lg fw-bold px-4 shadow-sm'
+    }
+};
 
 // Función de arranque (Llamada por la imagen invisible del HTML)
 function initCocinaKDS() {
     cocinaCurrentPage = 0;
-    cocinaEstadoActivo = true;
+    cocinaFiltroEstado = 'RECIBIDO';
+    cocinaSoloUrgentes = false;
+    conectarWebSocket(true);
+    pintarFiltrosKds();
     cargarMesasEnSelect();
     cargarPaginaCocina();
+    iniciarContadoresKds();
+}
+
+// Recarga la vista cuando llega un cambio por WebSocket (con pequeño anti-rebote)
+function refrescarKds() {
+    if (!document.getElementById('tablaCocinaPaginada')) return;
+    clearTimeout(cocinaRefrescoPendiente);
+    cocinaRefrescoPendiente = setTimeout(cargarPaginaCocina, 400);
 }
 
 // 1. Cargar las mesas disponibles en el Dropdown
@@ -446,9 +427,16 @@ async function cargarMesasEnSelect() {
 
 // 2. Traer los pedidos paginados
 function cargarPaginaCocina() {
-    const numeroMesa = document.getElementById('filtroMesaSelect').value;
+    const selectMesa = document.getElementById('filtroMesaSelect');
+    if (!selectMesa) return;
+    const numeroMesa = selectMesa.value;
 
-    let url = `/api/cocina/paginados?page=${cocinaCurrentPage}&size=${cocinaPageSize}&activo=${cocinaEstadoActivo}`;
+    let url = `/api/cocina/paginados?page=${cocinaCurrentPage}&size=${cocinaPageSize}`;
+    if (cocinaSoloUrgentes) {
+        url += `&urgentes=true`;
+    } else {
+        url += `&estado=${cocinaFiltroEstado}`;
+    }
     if (numeroMesa !== "") {
         url += `&mesa=${numeroMesa}`;
     }
@@ -460,6 +448,8 @@ function cargarPaginaCocina() {
             actualizarPaginadorCocina(data);
         })
         .catch(err => console.error("Error obteniendo pedidos:", err));
+
+    actualizarBadgeUrgentes();
 }
 
 // 3. Pintar la tabla
@@ -471,16 +461,22 @@ function renderizarTablaCocina(pedidos) {
     document.getElementById('checkAll').checked = false;
 
     if (pedidos.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted fs-5 py-5"><i class="bi bi-inbox fs-2 d-block mb-2"></i>No hay pedidos en esta vista.</td></tr>`;
+        const mensaje = cocinaSoloUrgentes
+            ? 'No hay pedidos urgentes. ¡Cocina al día!'
+            : 'No hay pedidos en esta vista.';
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted fs-5 py-5"><i class="bi bi-inbox fs-2 d-block mb-2"></i>${mensaje}</td></tr>`;
         return;
     }
 
     pedidos.forEach(p => {
         const detalle = p.detalle ? p.detalle : '<span class="text-muted">Ninguno</span>';
         const colorDetalle = p.detalle ? 'text-danger fw-bold' : '';
+        const estado = p.estado || 'RECIBIDO';
+        const congelado = estado === 'LISTO';
+        const segundos = (p.segundosEspera === null || p.segundosEspera === undefined) ? null : p.segundosEspera;
 
         tbody.innerHTML += `
-            <tr onclick="toggleFila(this)" style="cursor: pointer; height: 60px;">
+            <tr onclick="toggleFila(this)" style="cursor: pointer; height: 60px;" class="${claseFilaKds(segundos, congelado)}">
                 <td class="text-center align-middle" onclick="event.stopPropagation()">
                     <input class="form-check-input kds-checkbox item-check" type="checkbox" value="${p.id}" onchange="verificarCheck(this)" style="width: 20px; height: 20px;">
                 </td>
@@ -488,33 +484,178 @@ function renderizarTablaCocina(pedidos) {
                 <td class="align-middle"><span class="badge bg-primary fs-6 px-3 py-2 rounded-3 shadow-sm">Mesa ${p.numeroMesa}</span></td>
                 <td class="fw-bold fs-5 align-middle">${p.nombre}</td>
                 <td class="${colorDetalle} align-middle">${detalle}</td>
+                <td class="align-middle" onclick="event.stopPropagation()">
+                    <select class="kds-estado-select kds-estado-${estado}" onchange="cambiarEstadoPedido(${p.id}, this.value)">
+                        ${['RECIBIDO', 'PREPARANDO', 'LISTO'].map(e =>
+                            `<option value="${e}" ${e === estado ? 'selected' : ''}>${KDS_ESTADOS[e].label}</option>`
+                        ).join('')}
+                    </select>
+                </td>
+                <td class="align-middle">
+                    <span class="kds-tiempo ${claseTiempoKds(segundos)} ${congelado ? 'kds-tiempo-congelado' : ''}"
+                          data-kds-timer="1"
+                          data-segundos="${segundos === null ? '' : segundos}"
+                          data-inicio-ms="${Date.now()}"
+                          data-congelado="${congelado}">
+                        ${congelado ? '<i class="bi bi-check2"></i>' : '<i class="bi bi-hourglass-split"></i>'}
+                        <span class="kds-tiempo-valor">${formatearEspera(segundos)}</span>
+                    </span>
+                </td>
             </tr>
         `;
     });
 }
 
-// 4. Cambiar Filtros y Páginas
-function aplicarFiltroEstado(esActivo) {
-    cocinaEstadoActivo = esActivo;
+// 3.1 Contador en tiempo real (verde < 15 min, amarillo 15-30 min, rojo > 30 min)
+function formatearEspera(segundos) {
+    if (segundos === null || segundos === undefined) return '--:--';
+    const total = Math.max(0, Math.floor(segundos));
+    const horas = Math.floor(total / 3600);
+    const minutos = Math.floor((total % 3600) / 60);
+    const segs = total % 60;
 
-    const btnPendientes = document.getElementById('btnPendientes');
-    const btnPreparados = document.getElementById('btnPreparados');
-    const btnAccion = document.getElementById('btnAccionMasiva');
+    if (horas > 0) return `${horas}h ${String(minutos).padStart(2, '0')}m`;
+    return `${String(minutos).padStart(2, '0')}:${String(segs).padStart(2, '0')}`;
+}
 
-    if (esActivo) {
-        btnPendientes.className = 'btn btn-dark px-4 fw-bold shadow-sm';
-        btnPreparados.className = 'btn btn-outline-secondary px-4 fw-bold';
-        btnAccion.className = 'btn btn-success btn-lg fw-bold px-4 shadow-sm';
-        btnAccion.innerHTML = '<i class="bi bi-check2-all me-2"></i>Marcar Seleccionados como LISTOS';
-    } else {
-        btnPreparados.className = 'btn btn-dark px-4 fw-bold shadow-sm';
-        btnPendientes.className = 'btn btn-outline-secondary px-4 fw-bold';
-        btnAccion.className = 'btn btn-warning btn-lg fw-bold px-4 shadow-sm text-dark';
-        btnAccion.innerHTML = '<i class="bi bi-arrow-counterclockwise me-2"></i>Devolver a PENDIENTES';
+function claseTiempoKds(segundos) {
+    if (segundos === null || segundos === undefined) return 'kds-tiempo-sin-dato';
+    if (segundos >= KDS_SEG_CRITICO) return 'kds-tiempo-rojo';
+    if (segundos >= KDS_SEG_ALERTA) return 'kds-tiempo-amarillo';
+    return 'kds-tiempo-verde';
+}
+
+function claseFilaKds(segundos, congelado) {
+    if (congelado || segundos === null || segundos === undefined) return '';
+    if (segundos >= KDS_SEG_CRITICO) return 'kds-fila-critica';
+    if (segundos >= KDS_SEG_ALERTA) return 'kds-fila-alerta';
+    return '';
+}
+
+let cocinaTicks = 0;
+
+function iniciarContadoresKds() {
+    clearInterval(cocinaIntervaloTimers);
+    cocinaTicks = 0;
+    cocinaIntervaloTimers = setInterval(actualizarContadoresKds, 1000);
+}
+
+function actualizarContadoresKds() {
+    const tbody = document.getElementById('tablaCocinaPaginada');
+    if (!tbody) {
+        // El cocinero navegó a otra vista: detenemos el contador
+        clearInterval(cocinaIntervaloTimers);
+        cocinaIntervaloTimers = null;
+        return;
     }
 
+    // Cada 30s refrescamos el conteo de urgentes (pedidos que acaban de cruzar el umbral)
+    if (++cocinaTicks % 30 === 0) actualizarBadgeUrgentes();
+
+    tbody.querySelectorAll('[data-kds-timer]').forEach(span => {
+        if (span.dataset.segundos === '' || span.dataset.congelado === 'true') return;
+
+        const base = parseInt(span.dataset.segundos, 10);
+        const transcurrido = Math.floor((Date.now() - parseInt(span.dataset.inicioMs, 10)) / 1000);
+        const segundos = base + transcurrido;
+
+        span.querySelector('.kds-tiempo-valor').textContent = formatearEspera(segundos);
+
+        const clase = claseTiempoKds(segundos);
+        if (!span.classList.contains(clase)) {
+            span.classList.remove('kds-tiempo-verde', 'kds-tiempo-amarillo', 'kds-tiempo-rojo', 'kds-tiempo-sin-dato');
+            span.classList.add(clase);
+
+            const fila = span.closest('tr');
+            fila.classList.remove('kds-fila-alerta', 'kds-fila-critica');
+            const claseFila = claseFilaKds(segundos, false);
+            if (claseFila) fila.classList.add(claseFila);
+        }
+    });
+}
+
+// 3.2 Cambio de estado de un solo platillo
+function cambiarEstadoPedido(id, estado) {
+    fetch(`/cocina/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ estado: estado })
+    }).then(res => {
+        if (!res.ok) throw new Error('Error al actualizar el estado');
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Pedido #${id}: ${KDS_ESTADOS[estado].label}`, showConfirmButton: false, timer: 1200 });
+        }
+        cargarPaginaCocina();
+    }).catch(err => {
+        console.error(err);
+        cargarPaginaCocina();
+    });
+}
+
+// 3.3 Contador de urgentes del filtro
+function actualizarBadgeUrgentes() {
+    fetch('/api/cocina/urgentes/count')
+        .then(res => res.json())
+        .then(data => {
+            const badge = document.getElementById('badgeUrgentes');
+            if (!badge) return;
+            if (data.total > 0) {
+                badge.textContent = data.total;
+                badge.style.display = 'inline-block';
+            } else {
+                badge.style.display = 'none';
+            }
+        })
+        .catch(() => {});
+}
+
+// 4. Cambiar Filtros y Páginas
+function aplicarFiltroEstado(estado) {
+    cocinaFiltroEstado = estado;
+    cocinaSoloUrgentes = false;
     cocinaCurrentPage = 0;
+    pintarFiltrosKds();
     cargarPaginaCocina();
+}
+
+function aplicarFiltroUrgentes() {
+    cocinaSoloUrgentes = !cocinaSoloUrgentes;
+    cocinaCurrentPage = 0;
+    pintarFiltrosKds();
+    cargarPaginaCocina();
+}
+
+// Resalta el filtro activo y ajusta el botón de acción masiva
+function pintarFiltrosKds() {
+    const botones = {
+        RECIBIDO: document.getElementById('btnRecibido'),
+        PREPARANDO: document.getElementById('btnPreparando'),
+        LISTO: document.getElementById('btnListo')
+    };
+    const btnUrgentes = document.getElementById('btnUrgentes');
+    const btnAccion = document.getElementById('btnAccionMasiva');
+    if (!btnAccion) return;
+
+    Object.keys(botones).forEach(estado => {
+        const activo = !cocinaSoloUrgentes && cocinaFiltroEstado === estado;
+        botones[estado].className = activo
+            ? 'btn btn-dark px-4 fw-bold shadow-sm'
+            : 'btn btn-outline-secondary px-4 fw-bold';
+    });
+
+    btnUrgentes.className = cocinaSoloUrgentes
+        ? 'btn btn-danger px-4 fw-bold shadow-sm'
+        : 'btn btn-outline-danger px-4 fw-bold';
+
+    if (cocinaSoloUrgentes) {
+        // En urgentes conviven RECIBIDO y PREPARANDO: la acción útil es cerrarlos
+        btnAccion.className = KDS_ESTADOS.PREPARANDO.claseBoton;
+        btnAccion.innerHTML = KDS_ESTADOS.PREPARANDO.accion;
+    } else {
+        const config = KDS_ESTADOS[cocinaFiltroEstado];
+        btnAccion.className = config.claseBoton;
+        btnAccion.innerHTML = config.accion;
+    }
 }
 
 function aplicarFiltroMesa() {
@@ -573,17 +714,19 @@ function procesarSeleccionados() {
         return;
     }
 
-    const nuevoEstado = !cocinaEstadoActivo;
+    const nuevoEstado = cocinaSoloUrgentes
+        ? 'LISTO'
+        : KDS_ESTADOS[cocinaFiltroEstado].siguiente;
 
     fetch('/api/cocina/estado-masivo', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: seleccionados, activo: nuevoEstado })
+        body: JSON.stringify({ ids: seleccionados, estado: nuevoEstado })
     })
         .then(res => {
             if (res.ok) {
                 if(typeof Swal !== 'undefined') {
-                    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Actualizado', showConfirmButton: false, timer: 1500 });
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Marcados como ${KDS_ESTADOS[nuevoEstado].label}`, showConfirmButton: false, timer: 1500 });
                 }
                 cargarPaginaCocina();
             }

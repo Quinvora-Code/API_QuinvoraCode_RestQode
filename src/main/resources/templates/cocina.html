@@ -1,16 +1,78 @@
+<style>
+  /* ===== Badges de estado del KDS ===== */
+  .kds-estado-select {
+    border: none;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 0.9rem;
+    padding: 6px 10px;
+    cursor: pointer;
+    min-width: 135px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.08);
+  }
+  .kds-estado-RECIBIDO   { background-color: #e0e7ff; color: #3730a3; }
+  .kds-estado-PREPARANDO { background-color: #fef3c7; color: #92400e; }
+  .kds-estado-LISTO      { background-color: #dcfce7; color: #166534; }
+
+  /* ===== Contador de espera ===== */
+  .kds-tiempo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    font-size: 1.1rem;
+    padding: 6px 12px;
+    border-radius: 10px;
+    min-width: 95px;
+    justify-content: center;
+  }
+  .kds-tiempo-verde    { background-color: #dcfce7; color: #15803d; }
+  .kds-tiempo-amarillo { background-color: #fef3c7; color: #b45309; }
+  .kds-tiempo-rojo     { background-color: #fee2e2; color: #b91c1c; animation: kdsPulso 1.4s ease-in-out infinite; }
+  .kds-tiempo-sin-dato { background-color: #f1f5f9; color: #94a3b8; }
+  /* Ya entregado: el contador queda congelado, sin parpadeo */
+  .kds-tiempo-congelado { animation: none; opacity: 0.85; }
+
+  @keyframes kdsPulso {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.55; }
+  }
+
+  /* Franja lateral segun urgencia */
+  tr.kds-fila-alerta  td:first-child { box-shadow: inset 4px 0 0 #f59e0b; }
+  tr.kds-fila-critica td:first-child { box-shadow: inset 4px 0 0 #dc2626; }
+
+  #btnUrgentes .badge { background-color: #dc2626; }
+</style>
+
 <div class="kds-container w-100 h-100 d-flex flex-column" style="min-height: 80vh;">
 
   <!-- BARRA SUPERIOR: Filtros -->
-  <div class="d-flex justify-content-between align-items-center mb-3 bg-white p-3 rounded-3 shadow-sm">
-    <div class="d-flex align-items-center gap-3">
+  <div class="d-flex justify-content-between align-items-center mb-3 bg-white p-3 rounded-3 shadow-sm flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
       <h4 class="mb-0 fw-bold" style="color: #1a2b4c;"><i class="bi bi-display me-2"></i>Cocina</h4>
       <div class="vr mx-2"></div>
-      <!-- Filtros de Estado -->
-      <button class="btn btn-dark px-4 fw-bold shadow-sm" onclick="aplicarFiltroEstado(true)" id="btnPendientes">Pendientes</button>
-      <button class="btn btn-outline-secondary px-4 fw-bold" onclick="aplicarFiltroEstado(false)" id="btnPreparados">Listos</button>
 
-      <!-- NUEVO: Filtro por Mesa con Select -->
-      <div class="input-group ms-3" style="width: 250px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+      <!-- Filtros de Estado -->
+      <button class="btn btn-dark px-4 fw-bold shadow-sm" onclick="aplicarFiltroEstado('RECIBIDO')" id="btnRecibido">
+        <i class="bi bi-inbox me-1"></i>Recibido
+      </button>
+      <button class="btn btn-outline-secondary px-4 fw-bold" onclick="aplicarFiltroEstado('PREPARANDO')" id="btnPreparando">
+        <i class="bi bi-fire me-1"></i>Preparando
+      </button>
+      <button class="btn btn-outline-secondary px-4 fw-bold" onclick="aplicarFiltroEstado('LISTO')" id="btnListo">
+        <i class="bi bi-check2-circle me-1"></i>Listo
+      </button>
+
+      <!-- Filtro de Urgentes -->
+      <button class="btn btn-outline-danger px-4 fw-bold" onclick="aplicarFiltroUrgentes()" id="btnUrgentes">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i>Urgentes
+        <span class="badge rounded-pill ms-1" id="badgeUrgentes" style="display:none;">0</span>
+      </button>
+
+      <!-- Filtro por Mesa con Select -->
+      <div class="input-group ms-2" style="width: 220px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
         <span class="input-group-text bg-light border-0 fw-bold text-muted"><i class="bi bi-funnel me-1"></i> Mesa</span>
         <select id="filtroMesaSelect" class="form-select border-0 bg-light fs-6 fw-bold cursor-pointer" onchange="aplicarFiltroMesa()">
           <option value="">Todas las mesas</option>
@@ -28,10 +90,12 @@
         <th style="width: 60px; text-align: center; padding: 15px;">
           <input class="form-check-input kds-checkbox" type="checkbox" id="checkAll" onchange="toggleAll(this)" style="width: 20px; height: 20px;">
         </th>
-        <th style="width: 100px; padding: 15px; color: white;">ID</th>
-        <th style="width: 150px; padding: 15px; color: white;">Mesa</th>
+        <th style="width: 90px; padding: 15px; color: white;">ID</th>
+        <th style="width: 130px; padding: 15px; color: white;">Mesa</th>
         <th style="padding: 15px; color: white;">Pedido</th>
         <th style="padding: 15px; color: white;">Detalles / Notas</th>
+        <th style="width: 170px; padding: 15px; color: white;">Estado</th>
+        <th style="width: 150px; padding: 15px; color: white;">Espera</th>
       </tr>
       </thead>
       <tbody id="tablaCocinaPaginada">
@@ -41,10 +105,15 @@
   </div>
 
   <div class="d-flex justify-content-between align-items-center mt-3 bg-white p-3 rounded-3 shadow-sm">
-    <div>
-      <button id="btnAccionMasiva" class="btn btn-success btn-lg fw-bold px-4 shadow-sm" onclick="procesarSeleccionados()">
-        <i class="bi bi-check2-all me-2"></i>Marcar Seleccionados como LISTOS
+    <div class="d-flex align-items-center gap-3">
+      <button id="btnAccionMasiva" class="btn btn-warning btn-lg fw-bold px-4 shadow-sm text-dark" onclick="procesarSeleccionados()">
+        <i class="bi bi-fire me-2"></i>Marcar Seleccionados como PREPARANDO
       </button>
+      <small class="text-muted fw-semibold">
+        <span class="kds-tiempo kds-tiempo-verde" style="font-size:.75rem;min-width:auto;padding:2px 8px;">&lt; 15 min</span>
+        <span class="kds-tiempo kds-tiempo-amarillo" style="font-size:.75rem;min-width:auto;padding:2px 8px;">15-30 min</span>
+        <span class="kds-tiempo kds-tiempo-rojo" style="font-size:.75rem;min-width:auto;padding:2px 8px;animation:none;">&gt; 30 min</span>
+      </small>
     </div>
 
     <div class="d-flex align-items-center gap-3">

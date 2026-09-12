@@ -8,6 +8,8 @@ import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
 
+import java.util.Objects;
+
 @Controller
 public class CocinaWebSocketController {
 
@@ -34,8 +36,15 @@ public class CocinaWebSocketController {
     public void actualizarPedidoWebSocket(Cocina cocina) {
         Cocina existingCocina = cocinaService.obtenerPedidoPorId(cocina.getId());
         if (existingCocina != null) {
+            // Si el mozo cambia el platillo por otro, el comensal vuelve a esperar desde cero
+            boolean cambioDePlatillo = !Objects.equals(existingCocina.getNombre(), cocina.getNombre());
+
             existingCocina.setNombre(cocina.getNombre());
             existingCocina.setDetalle(cocina.getDetalle());
+            if (cambioDePlatillo) {
+                existingCocina.reiniciarContador();
+            }
+
             Cocina updatedCocina = cocinaService.guardarPedido(existingCocina);
             template.convertAndSend("/topic/recibirPedido", updatedCocina);
         }

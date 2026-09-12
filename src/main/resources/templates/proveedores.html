@@ -124,3 +124,34 @@
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="modalProductosProveedor" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title mb-0">Productos que ofrece</h5>
+                    <small class="text-muted" id="proveedorProductosNombre"></small>
+                </div>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="ppId">
+                <div class="row g-2 align-items-end mb-3">
+                    <div class="col-md-4"><label class="form-label">Producto</label><select id="ppProducto" class="form-select"></select></div>
+                    <div class="col-md-2"><label class="form-label">Precio ref. (S/)</label><input id="ppPrecio" type="number" min="0" step="0.01" class="form-control"></div>
+                    <div class="col-md-2"><label class="form-label">Entrega (días)</label><input id="ppDias" type="number" min="0" class="form-control"></div>
+                    <div class="col-md-2"><label class="form-label">Código proveedor</label><input id="ppCodigo" class="form-control" maxlength="50"></div>
+                    <div class="col-md-1 form-check ms-2 mb-2"><input id="ppPreferido" type="checkbox" class="form-check-input"><label class="form-check-label small" for="ppPreferido">Preferido</label></div>
+                    <div class="col-md-1"><button class="btn btn-primary w-100" onclick="guardarProductoProveedor()"><i class="bi bi-check-lg"></i></button></div>
+                </div>
+                <div class="table-responsive" style="max-height: 360px;">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead><tr><th>Producto</th><th>Código</th><th class="text-end">Precio ref.</th><th class="text-end">Precio actual</th><th class="text-center">Entrega</th><th class="text-center" style="width:110px;"></th></tr></thead>
+                        <tbody id="tablaProductosProveedor"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

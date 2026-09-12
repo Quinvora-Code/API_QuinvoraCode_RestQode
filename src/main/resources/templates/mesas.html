@@ -1,7 +1,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
   <div>
     <h2 class="section-title">Selección de Mesa</h2>
-    <p class="section-subtitle">Haz clic en una mesa para tomar el pedido.</p>
+    <p class="section-subtitle">Verde: libre · Rojo: con cuenta abierta. Haz clic en una mesa para atenderla.</p>
   </div>
 </div>
 
@@ -12,31 +12,36 @@
 <img src="data:," onerror="cargarMesasMozo()" style="display:none;">
 
 <script>
-  function cargarMesasMozo() {
-    fetch('/api/mesas-restaurante')
-            .then(res => res.json())
-            .then(mesas => {
-              const plano = document.getElementById('planoMozo');
-              plano.innerHTML = '';
+  async function cargarMesasMozo() {
+    const plano = document.getElementById('planoMozo');
+    if (!plano) return;
 
-              mesas.forEach(mesa => {
-                const btn = document.createElement('button');
-                btn.className = 'btn btn-light shadow-sm text-center fw-bold d-flex justify-content-center align-items-center transition-hover';
-                btn.style.position = 'absolute';
-                btn.style.left = mesa.posicionX + 'px';
-                btn.style.top = mesa.posicionY + 'px';
-                btn.style.width = '100px';
-                btn.style.height = '100px';
-                btn.style.border = '2px solid #d97757';
-                btn.style.borderRadius = '15px';
-                btn.style.color = '#722F37';
-                btn.innerText = mesa.nombre;
+    const [mesas, estados] = await Promise.all([
+      fetch('/api/mesas-restaurante').then(r => r.json()),
+      fetch('/api/pedidos/mesas/estado').then(r => r.ok ? r.json() : []).catch(() => [])
+    ]);
+    const ocupadas = new Map(estados.map(e => [e.mesaId, e]));
 
-                btn.onclick = () => window.location.href = `/mesa-atencion/${mesa.id}`;
-
-                plano.appendChild(btn);
-              });
-            });
+    plano.innerHTML = '';
+    mesas.forEach(mesa => {
+      const cuenta = ocupadas.get(mesa.id);
+      const btn = document.createElement('button');
+      btn.className = 'btn shadow-sm text-center fw-bold d-flex flex-column justify-content-center align-items-center transition-hover';
+      btn.style.position = 'absolute';
+      btn.style.left = mesa.posicionX + 'px';
+      btn.style.top = mesa.posicionY + 'px';
+      btn.style.width = (mesa.ancho || 100) + 'px';
+      btn.style.height = (mesa.alto || 100) + 'px';
+      btn.style.borderRadius = '15px';
+      btn.style.border = cuenta ? '2px solid #b91c1c' : '2px solid #16a34a';
+      btn.style.background = cuenta ? '#fee2e2' : '#f0fdf4';
+      btn.style.color = '#722F37';
+      btn.innerHTML = `<span>${mesa.nombre}</span>` + (cuenta
+          ? `<small class="fw-semibold text-danger">S/ ${Number(cuenta.total).toFixed(2)} · ${cuenta.items} ítems</small>`
+          : '<small class="fw-semibold text-success">Libre</small>');
+      btn.onclick = () => window.location.href = `/mesa-atencion/${mesa.id}`;
+      plano.appendChild(btn);
+    });
   }
 
   cargarMesasMozo();

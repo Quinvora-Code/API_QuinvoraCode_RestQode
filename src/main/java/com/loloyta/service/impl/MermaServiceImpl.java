@@ -1,5 +1,9 @@
 package com.loloyta.service.impl;
 
+import com.loloyta.model.enums.TipoMovimiento;
+
+import com.loloyta.model.enums.EstadoDocumento;
+
 import com.loloyta.model.*;
 import com.loloyta.repository.ConsumoLoteRepository;
 import com.loloyta.repository.DetalleMermaRepository;
@@ -65,7 +69,7 @@ public class MermaServiceImpl implements MermaService {
         }
 
         merma.setUsuario(authService.obtenerUsuarioAutenticado());
-        merma.setEstado("PENDIENTE");
+        merma.setEstado(EstadoDocumento.PENDIENTE);
 
         if (merma.getFecha() == null) {
             merma.setFecha(LocalDateTime.now());
@@ -79,7 +83,7 @@ public class MermaServiceImpl implements MermaService {
         Merma merma = mermaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Merma no encontrada"));
 
-        if (!"PENDIENTE".equalsIgnoreCase(merma.getEstado())) {
+        if (merma.getEstado() != EstadoDocumento.PENDIENTE) {
             throw new RuntimeException("Solo se puede editar una merma en estado PENDIENTE");
         }
 
@@ -103,7 +107,7 @@ public class MermaServiceImpl implements MermaService {
         Merma merma = mermaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Merma no encontrada"));
 
-        if ("CONFIRMADA".equalsIgnoreCase(merma.getEstado())) {
+        if (merma.getEstado() == EstadoDocumento.CONFIRMADA) {
             return merma;
         }
 
@@ -149,14 +153,14 @@ public class MermaServiceImpl implements MermaService {
             stockLoteService.descontarFIFO(
             	    d.getProducto().getId(),
             	    merma.getAlmacen().getId(),
-            	    d.getCantidad().doubleValue(),
-            	    "MERMA",
+            	    d.getCantidad(),
+            	    TipoMovimiento.MERMA,
             	    merma.getId()
             	);
 
             Movimiento mov = new Movimiento();
             mov.setUsuario(authService.obtenerUsuarioAutenticado());
-            mov.setTipo("MERMA");
+            mov.setTipo(TipoMovimiento.MERMA);
             mov.setMerma(merma);
             mov.setCantidad(d.getCantidad());
             mov.setFecha(LocalDateTime.now());
@@ -166,7 +170,7 @@ public class MermaServiceImpl implements MermaService {
             movimientoRepository.save(mov);
         }
 
-        merma.setEstado("CONFIRMADA");
+        merma.setEstado(EstadoDocumento.CONFIRMADA);
         return mermaRepository.save(merma);
     }
     
@@ -179,15 +183,16 @@ public class MermaServiceImpl implements MermaService {
         BigDecimal costoTotalMerma = BigDecimal.ZERO;
 
         for (Merma merma : mermas) {
-            if ("CONFIRMADA".equalsIgnoreCase(merma.getEstado())) {
+            if (merma.getEstado() == EstadoDocumento.CONFIRMADA) {
                 totalMermasConfirmadas++;
 
                 List<DetalleMerma> detalles = detalleMermaRepository.findByMermaId(merma.getId());
 
                 for (DetalleMerma detalle : detalles) {
                     BigDecimal cantidad = detalle.getCantidad() != null ? detalle.getCantidad() : BigDecimal.ZERO;
-                    Double precio = detalle.getProducto() != null ? detalle.getProducto().getPrecioActual() : 0.0;
-                    BigDecimal precioDecimal = BigDecimal.valueOf(precio != null ? precio : 0.0);
+                    BigDecimal precioDecimal = (detalle.getProducto() != null && detalle.getProducto().getPrecioActual() != null)
+                            ? detalle.getProducto().getPrecioActual()
+                            : BigDecimal.ZERO;
 
                     costoTotalMerma = costoTotalMerma.add(cantidad.multiply(precioDecimal));
                 }
@@ -207,7 +212,7 @@ public class MermaServiceImpl implements MermaService {
         Merma merma = mermaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Merma no encontrada"));
 
-        if (!"PENDIENTE".equalsIgnoreCase(merma.getEstado())) {
+        if (merma.getEstado() != EstadoDocumento.PENDIENTE) {
             throw new RuntimeException("Solo se puede eliminar una merma en estado PENDIENTE");
         }
 

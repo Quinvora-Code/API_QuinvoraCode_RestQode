@@ -15,7 +15,7 @@ public class MovimientoDetalleDto {
     private Long ordenCompraId;
     private LocalDateTime ordenCompraFecha;
     private String ordenCompraMetodoPago;
-    private Double ordenCompraMontoTotal;
+    private BigDecimal ordenCompraMontoTotal;
     private String ordenCompraEstado;
 
     private Long salidaId;
@@ -107,11 +107,11 @@ public class MovimientoDetalleDto {
         this.ordenCompraMetodoPago = ordenCompraMetodoPago;
     }
 
-    public Double getOrdenCompraMontoTotal() {
+    public BigDecimal getOrdenCompraMontoTotal() {
         return ordenCompraMontoTotal;
     }
 
-    public void setOrdenCompraMontoTotal(Double ordenCompraMontoTotal) {
+    public void setOrdenCompraMontoTotal(BigDecimal ordenCompraMontoTotal) {
         this.ordenCompraMontoTotal = ordenCompraMontoTotal;
     }
 

@@ -4,7 +4,14 @@ import jakarta.persistence.*;
 
 @Entity
 @Table(name = "mesas_restaurante")
-public class MesaRestaurante {
+public class MesaRestaurante extends EntidadAuditable {
+
+    /** Sede a la que pertenece. Se asigna la sede principal si no se indica. */
+    @Column(name = "sede_id")
+    private Long sedeId;
+
+    public Long getSedeId() { return sedeId; }
+    public void setSedeId(Long sedeId) { this.sedeId = sedeId; }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

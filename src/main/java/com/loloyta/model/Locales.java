@@ -9,7 +9,14 @@ import jakarta.persistence.*;
 
 @Entity
 @Table(name = "locales")
-public class Locales {
+public class Locales extends EntidadAuditable {
+
+    /** Sede a la que pertenece. Se asigna la sede principal si no se indica. */
+    @Column(name = "sede_id")
+    private Long sedeId;
+
+    public Long getSedeId() { return sedeId; }
+    public void setSedeId(Long sedeId) { this.sedeId = sedeId; }
 	
 	@Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -27,9 +34,6 @@ public class Locales {
 
 	private Boolean tieneAreas = false;
 
-    @Column(name = "fecha_creacion")
-    private LocalDateTime fechaCreacion;
-
 	@OneToMany(mappedBy = "local", cascade = CascadeType.ALL, orphanRemoval = true)
 	@JsonManagedReference
 	private List<Area> areas = new ArrayList<>();
@@ -41,7 +45,7 @@ public class Locales {
         this.nombre = nombre;
         this.ubicacion = ubicacion;
         this.activo = activo;
-        this.fechaCreacion = fechaCreacion;
+        setFechaCreacion(fechaCreacion);
     }
 
     public Long getId() {
@@ -75,14 +79,6 @@ public class Locales {
 	public void setActivo(Boolean activo) {
 		this.activo = activo;
 	}
-
-    public LocalDateTime getFechaCreacion() {
-        return fechaCreacion;
-    }
-
-    public void setFechaCreacion(LocalDateTime fechaCreacion) {
-        this.fechaCreacion = fechaCreacion;
-    }
 
 	public Almacenes getAlmacen() {
 		return almacen;

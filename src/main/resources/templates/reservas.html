@@ -1,0 +1,72 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="section-title">Reservas</h2>
+        <p class="section-subtitle">Agenda de reservas de mesa y seguimiento hasta la llegada del cliente.</p>
+    </div>
+</div>
+
+<div class="toolbar">
+    <div>
+        <button onclick="abrirModalReserva()" class="btn btn-success btn-icon" data-permiso="RESERVAS_VER">
+            <i class="bi bi-calendar-plus me-2"></i><span>Nueva reserva</span>
+        </button>
+    </div>
+    <div class="toolbar-group" style="max-width:180px;"><label class="form-label mb-1">Desde</label><input type="date" id="reservaDesde" class="form-control"></div>
+    <div class="toolbar-group" style="max-width:180px;"><label class="form-label mb-1">Hasta</label><input type="date" id="reservaHasta" class="form-control"></div>
+    <div class="toolbar-group" style="max-width:200px;">
+        <label class="form-label mb-1">Estado</label>
+        <select id="reservaEstadoFiltro" class="form-select">
+            <option value="">Todos</option><option value="PENDIENTE">Pendiente</option><option value="CONFIRMADA">Confirmada</option>
+            <option value="SENTADA">Sentada</option><option value="CANCELADA">Cancelada</option><option value="NO_ASISTIO">No asistió</option>
+        </select>
+    </div>
+    <div class="toolbar-group">
+        <label class="form-label mb-1">Buscar</label>
+        <div class="search-box"><input type="text" id="reservaBuscador" class="form-control" placeholder="Nombre o teléfono..."></div>
+    </div>
+</div>
+
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table table-hover table-striped align-middle mb-0" id="tablaReservas">
+            <thead class="text-center">
+                <tr>
+                    <th style="width:160px;">Fecha y hora</th>
+                    <th>Contacto</th>
+                    <th style="width:130px;">Teléfono</th>
+                    <th style="width:100px;">Personas</th>
+                    <th style="width:100px;">Mesa</th>
+                    <th style="width:130px;">Estado</th>
+                    <th style="width:230px;">Acciones</th>
+                </tr>
+            </thead>
+            <tbody class="text-center"></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="modalReserva" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Reserva</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <input type="hidden" id="reservaId">
+                <div id="reservaAlerta" class="alert alert-warning py-2 d-none"></div>
+                <div class="row g-3">
+                    <div class="col-md-7"><label class="form-label">Nombre de contacto</label><input id="reservaNombre" class="form-control" maxlength="150"></div>
+                    <div class="col-md-5"><label class="form-label">Teléfono</label><input id="reservaTelefono" class="form-control" maxlength="30"></div>
+                    <div class="col-md-7"><label class="form-label">Fecha y hora</label><input id="reservaFechaHora" type="datetime-local" class="form-control"></div>
+                    <div class="col-md-5"><label class="form-label">Personas</label><input id="reservaPersonas" type="number" min="1" class="form-control" value="2"></div>
+                    <div class="col-md-12">
+                        <label class="form-label">Mesa (opcional)</label>
+                        <select id="reservaMesa" class="form-select"><option value="">Asignar al llegar</option></select>
+                    </div>
+                    <div class="col-md-12"><label class="form-label">Observación</label><input id="reservaObservacion" class="form-control" maxlength="250" placeholder="Cumpleaños, silla para bebé..."></div>
+                </div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" onclick="guardarReserva()">Guardar</button></div>
+        </div>
+    </div>
+</div>
+
+<img src="data:," onerror="initReservas()" style="display:none;">

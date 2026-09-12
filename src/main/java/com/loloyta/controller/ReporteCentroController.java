@@ -3,19 +3,25 @@ package com.loloyta.controller;
 import com.loloyta.dto.PaginaDto;
 import com.loloyta.repository.SpPaginacionRepository;
 import com.loloyta.service.AutorizacionService;
+import com.loloyta.service.RecetaService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
  * Centro de Reportes: un solo punto de entrada para todos los reportes
  * operativos del sistema. Cada tipo de reporte resuelve su pagina y sus
- * indicadores con procedimientos almacenados (db/procedures.sql).
+ * indicadores con procedimientos almacenados (R__procedimientos_almacenados.sql),
+ * salvo la rentabilidad, que se calcula con el costeo de recetas.
  */
 @RestController
 @RequestMapping("/api/reportes/centro")
@@ -26,6 +32,9 @@ public class ReporteCentroController {
 
     @Autowired
     private AutorizacionService autorizacionService;
+
+    @Autowired
+    private RecetaService recetaService;
 
     /** Catalogo de reportes disponibles: alimenta el selector de la vista. */
     @GetMapping("/catalogo")
@@ -55,7 +64,17 @@ public class ReporteCentroController {
                         "nombre", "Ventas del restaurante",
                         "descripcion", "Platillos vendidos por periodo, mesa y ticket promedio.",
                         "icono", "bi-receipt",
-                        "usaFechas", true));
+                        "usaFechas", true),
+                Map.of("id", "pagos",
+                        "nombre", "Cobros por metodo de pago",
+                        "descripcion", "Lo cobrado por dia en efectivo, tarjeta, Yape, Plin y otros.",
+                        "icono", "bi-credit-card",
+                        "usaFechas", true),
+                Map.of("id", "rentabilidad",
+                        "nombre", "Rentabilidad de platillos",
+                        "descripcion", "Costo por porcion segun receta, precio de venta y margen.",
+                        "icono", "bi-pie-chart",
+                        "usaFechas", false));
     }
 
     @GetMapping("/{tipo}/datos")
@@ -92,6 +111,11 @@ public class ReporteCentroController {
             case "ventas" -> spPaginacion.paginar("sp_ventas_paginado", page, size,
                     inicio, fin, texto, 0);
 
+            case "pagos" -> spPaginacion.paginar("sp_reporte_pagos_paginado", page, size,
+                    inicio, fin, texto);
+
+            case "rentabilidad" -> paginarRentabilidad(page, size, texto);
+
             default -> throw new IllegalStateException("Tipo de reporte no reconocido: " + tipo);
         };
     }
@@ -126,6 +150,10 @@ public class ReporteCentroController {
 
             case "ventas" -> spPaginacion.fila("sp_ventas_resumen", inicio, fin, texto, 0);
 
+            case "pagos" -> spPaginacion.fila("sp_reporte_pagos_resumen", inicio, fin);
+
+            case "rentabilidad" -> resumenRentabilidad(texto);
+
             default -> throw new IllegalStateException("Tipo de reporte no reconocido: " + tipo);
         };
     }
@@ -135,8 +163,55 @@ public class ReporteCentroController {
             case "ventas" -> "VENTAS_VER";
             case "mermas" -> "MERMAS_VER";
             case "movimientos" -> "MOVIMIENTOS_VER";
+            case "pagos" -> "CAJA_VER";
+            case "rentabilidad" -> "CARTA_VER";
             default -> "STOCK_VER";
         };
+    }
+
+    /** Fila plana por platillo (sin el detalle de ingredientes), filtrada por nombre. */
+    private List<Map<String, Object>> filasRentabilidad(String texto) {
+        String filtro = texto == null ? "" : texto.toLowerCase(Locale.ROOT);
+        return recetaService.rentabilidadCarta().stream()
+                .filter(f -> filtro.isEmpty()
+                        || String.valueOf(f.get("cartaNombre")).toLowerCase(Locale.ROOT).contains(filtro))
+                .map(f -> {
+                    Map<String, Object> fila = new LinkedHashMap<>();
+                    fila.put("cartaNombre", f.get("cartaNombre"));
+                    fila.put("tieneReceta", f.get("tieneReceta"));
+                    fila.put("precioVenta", f.get("precioVenta"));
+                    fila.put("costoPorcion", f.get("costoPorcion"));
+                    fila.put("margen", f.get("margen"));
+                    fila.put("margenPorcentaje", f.get("margenPorcentaje"));
+                    return fila;
+                })
+                .toList();
+    }
+
+    private PaginaDto<Map<String, Object>> paginarRentabilidad(int page, int size, String texto) {
+        List<Map<String, Object>> filas = filasRentabilidad(texto);
+        int tamano = Math.max(1, Math.min(size, 200));
+        int desde = Math.min(Math.max(0, page) * tamano, filas.size());
+        int hasta = Math.min(desde + tamano, filas.size());
+        return new PaginaDto<>(filas.subList(desde, hasta), Math.max(0, page), tamano, filas.size());
+    }
+
+    private Map<String, Object> resumenRentabilidad(String texto) {
+        List<Map<String, Object>> filas = filasRentabilidad(texto);
+        List<Map<String, Object>> conReceta = filas.stream()
+                .filter(f -> Boolean.TRUE.equals(f.get("tieneReceta"))).toList();
+
+        BigDecimal margenPromedio = conReceta.isEmpty() ? BigDecimal.ZERO
+                : conReceta.stream().map(f -> (BigDecimal) f.get("margenPorcentaje"))
+                        .reduce(BigDecimal.ZERO, BigDecimal::add)
+                        .divide(BigDecimal.valueOf(conReceta.size()), 1, RoundingMode.HALF_UP);
+
+        Map<String, Object> resumen = new LinkedHashMap<>();
+        resumen.put("platillos", filas.size());
+        resumen.put("conReceta", conReceta.size());
+        resumen.put("sinReceta", filas.size() - conReceta.size());
+        resumen.put("margenPromedio", margenPromedio);
+        return resumen;
     }
 
     private LocalDateTime inicioDelDia(String fecha) {

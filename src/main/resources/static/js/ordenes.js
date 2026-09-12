@@ -9,6 +9,7 @@ let modalLoadingOrdenInstance = null;
 let accionPendienteOrden = null;
 
 async function initOrdenes() {
+    cargarProveedoresOrden();
     await cargarAlmacenesOrden();
     configurarBuscador();
     renderizarEstadoOrden();
@@ -534,6 +535,7 @@ async function crearCabeceraOrden() {
         body: JSON.stringify({
             estado: "PENDIENTE",
             almacenes: { id: Number(almacenId) },
+            proveedor: proveedorSeleccionadoOrden(),
             
         })
     });
@@ -554,6 +556,7 @@ async function actualizarCabeceraOrden() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
             almacenes: { id: Number(almacenId) },
+            proveedor: proveedorSeleccionadoOrden(),
             
         })
     });
@@ -1108,4 +1111,39 @@ async function cargarUltimaOrdenConfirmada() {
         cerrarCargando();
         mostrarError("No se pudo cargar la última orden.");
     }
+}
+
+
+// ---------------- Proveedor de la orden ----------------
+
+async function cargarProveedoresOrden() {
+    const select = document.getElementById("proveedorOrdenSelect");
+    if (!select) return;
+
+    try {
+        const res = await fetch("/api/proveedores", { credentials: "include" });
+        const proveedores = res.ok ? await res.json() : [];
+
+        select.innerHTML = '<option value="">Sin proveedor</option>';
+        proveedores
+            .filter(p => p.activo !== false)
+            .forEach(p => {
+                const opcion = document.createElement("option");
+                opcion.value = p.id;
+                opcion.textContent = p.ruc ? `${p.nombre} (${p.ruc})` : p.nombre;
+                select.appendChild(opcion);
+            });
+
+        // Si la orden pendiente se guarda al cambiar de proveedor, se mantiene sincronizada
+        select.addEventListener("change", () => {
+            if (typeof ordenId !== "undefined" && ordenId) actualizarCabeceraOrden().catch(console.error);
+        });
+    } catch (error) {
+        console.error("No se pudieron cargar los proveedores:", error);
+    }
+}
+
+function proveedorSeleccionadoOrden() {
+    const valor = document.getElementById("proveedorOrdenSelect")?.value;
+    return valor ? { id: Number(valor) } : null;
 }

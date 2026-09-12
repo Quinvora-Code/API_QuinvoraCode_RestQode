@@ -30,6 +30,12 @@ public class AuthServiceImpl implements AuthService {
     @Autowired
     private HttpSession httpSession;
 
+    @Autowired
+    private jakarta.servlet.http.HttpServletRequest httpRequest;
+
+    @Autowired
+    private com.loloyta.service.SesionService sesionService;
+
     @Override
     public SesionUsuarioResponse login(LoginRequest request) {
         if (request.getUsername() == null || request.getUsername().isBlank()) {
@@ -51,14 +57,17 @@ public class AuthServiceImpl implements AuthService {
             throw new RuntimeException("El rol asignado al usuario no se encuentra disponible");
         }
 
+        sesionService.verificarBloqueo(usuario);
+
         if (!passwordEncoder.matches(request.getPassword(), usuario.getPassword())) {
-            throw new RuntimeException("Usuario o contraseña incorrectos");
+            throw new RuntimeException(sesionService.registrarIntentoFallido(usuario));
         }
 
         usuario.setUltimoAcceso(LocalDateTime.now());
         usuarioRepository.save(usuario);
 
         httpSession.setAttribute(SESSION_USER_ID, usuario.getId());
+        sesionService.registrarInicio(usuario, httpSession, httpRequest);
 
         return toSesionResponse(usuario);
     }

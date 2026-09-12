@@ -1,0 +1,325 @@
+package com.loloyta.integracion;
+
+import com.jayway.jsonpath.JsonPath;
+import com.loloyta.config.auditoria.UsuarioActual;
+import com.loloyta.model.*;
+import com.loloyta.repository.*;
+import com.loloyta.service.PedidoService;
+import com.loloyta.service.StockLoteService;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+
+/**
+ * Prueba de extremo a extremo del punto de venta contra MySQL real, sobre una base vacia
+ * (loloyta_test) que Flyway construye desde V1: valida tambien la instalacion desde cero.
+ *
+ * Solo corre si se pide explicitamente, porque necesita MySQL local:
+ *   ./mvnw test -Dtest=FlujoRestauranteIntegracionTest -Dintegracion.mysql=true
+ */
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:mysql://localhost:3306/loloyta_test?useSSL=false&serverTimezone=UTC",
+        "spring.datasource.username=root",
+        "spring.datasource.password="
+})
+@EnabledIfSystemProperty(named = "integracion.mysql", matches = "true")
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class FlujoRestauranteIntegracionTest {
+
+    private static final String CLAVE_CAJERO = "Cajero#2026";
+
+    @Autowired private WebApplicationContext contexto;
+    @Autowired private RolRepository rolRepository;
+    @Autowired private UsuarioRepository usuarioRepository;
+    @Autowired private CategoriaRepository categoriaRepository;
+    @Autowired private AlmacenesRepository almacenesRepository;
+    @Autowired private ProductoRepository productoRepository;
+    @Autowired private UnidadMedidaRepository unidadMedidaRepository;
+    @Autowired private StockRepository stockRepository;
+    @Autowired private CartaRepository cartaRepository;
+    @Autowired private MesaRestauranteRepository mesaRepository;
+    @Autowired private StockLoteService stockLoteService;
+    @Autowired private PedidoService pedidoService;
+    @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private JdbcTemplate jdbc;
+
+    private MockMvc mvc;
+    private MockHttpSession sesionAdmin;
+    private Long adminId;
+    private Almacenes almacen;
+    private Producto lomo;
+    private Carta lomoSaltado;
+    private Carta lomoGigante;
+    private MesaRestaurante mesa1;
+    private MesaRestaurante mesa2;
+    private MesaRestaurante mesa3;
+
+    @BeforeAll
+    void prepararDatos() {
+        mvc = MockMvcBuilders.webAppContextSetup(contexto).build();
+
+        Rol rolAdmin = new Rol();
+        rolAdmin.setNombre("ADMINISTRADOR");
+        rolAdmin.setDescripcion("Rol de prueba");
+        rolAdmin.setEsSistema(true);
+        rolAdmin.setActivo(true);
+        rolAdmin = rolRepository.save(rolAdmin);
+
+        adminId = crearUsuario("admin.test", rolAdmin).getId();
+        crearUsuario("cajero.test", rolAdmin);
+
+        sesionAdmin = new MockHttpSession();
+        sesionAdmin.setAttribute(UsuarioActual.SESSION_USER_ID, adminId);
+
+        Categorias carnes = new Categorias();
+        carnes.setNombre("CARNES");
+        carnes.setActivo(true);
+        carnes = categoriaRepository.save(carnes);
+
+        almacen = new Almacenes("Almacen Cocina", LocalDateTime.now(), true, "Local");
+        almacen.setSedeId(1L);
+        almacen = almacenesRepository.save(almacen);
+
+        lomo = new Producto();
+        lomo.setNombre("LOMO FINO");
+        lomo.setCategoria(carnes);
+        lomo.setUnidad(unidadMedidaRepository.findByCodigoIgnoreCase("KG").orElseThrow());
+        lomo.setUnidadMedida("KG");
+        lomo.setStockMinimo(new BigDecimal("1"));
+        lomo.setPrecioActual(new BigDecimal("30"));
+        lomo.setActivo(true);
+        lomo = productoRepository.save(lomo);
+
+        stockRepository.save(new Stock(almacen, lomo, null, new BigDecimal("10"), LocalDateTime.now()));
+        stockLoteService.crearLote(lomo.getId(), almacen.getId(), new BigDecimal("10"), new BigDecimal("30"));
+
+        lomoSaltado = crearCarta("Lomo Saltado", "35.00");
+        lomoGigante = crearCarta("Lomo Gigante", "90.00");
+
+        mesa1 = mesaRepository.save(new MesaRestaurante(1, "Mesa 1", 10, 10, true));
+        mesa2 = mesaRepository.save(new MesaRestaurante(2, "Mesa 2", 120, 10, true));
+        mesa3 = mesaRepository.save(new MesaRestaurante(3, "Mesa 3", 230, 10, true));
+    }
+
+    @Test
+    void cicloCompletoDeUnaCuenta() throws Exception {
+        // ---------- 1. Instalacion desde cero ----------
+        assertEquals(10, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM flyway_schema_history WHERE version IS NOT NULL AND success = 1", Integer.class),
+                "Deben aplicarse V1 a V10 sobre la base vacia");
+        assertTrue(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema = 'loloyta_test'",
+                Integer.class) >= 26, "Deben instalarse los procedimientos almacenados");
+
+        // ---------- 2. Configuracion: descontar insumos del almacen de cocina ----------
+        parametro("inventario.descontar_por_receta", "true");
+        parametro("inventario.almacen_restaurante_id", String.valueOf(almacen.getId()));
+
+        // ---------- 3. Receta: 200 G de lomo con 10% de merma por porcion ----------
+        Long gramos = unidadMedidaRepository.findByCodigoIgnoreCase("G").orElseThrow().getId();
+        String ficha = ok(put("/api/recetas/carta/" + lomoSaltado.getId()), """
+                {"rendimiento": 1, "activo": true,
+                 "ingredientes": [{"productoId": %d, "unidadMedidaId": %d, "cantidad": 200, "mermaPorcentaje": 10}]}
+                """.formatted(lomo.getId(), gramos));
+        // 200 g * 1.10 = 0.22 kg * S/ 30 = S/ 6.60 ; margen 35.00 - 6.60 = 28.40
+        assertEquals(0, new BigDecimal("6.60").compareTo(decimal(ficha, "$.costoPorcion")), "Costo por porcion");
+        assertEquals(0, new BigDecimal("28.40").compareTo(decimal(ficha, "$.margen")), "Margen por porcion");
+
+        // ---------- 4. El mozo envia dos platillos (canal WebSocket) ----------
+        UsuarioActual.ejecutarComo(adminId, () -> pedidoService.agregarItem(mesa1.getId(), lomoSaltado.getId(), null, null, "sin cebolla"));
+        UsuarioActual.ejecutarComo(adminId, () -> pedidoService.agregarItem(mesa1.getId(), lomoSaltado.getId(), null, new BigDecimal("0.01"), null));
+
+        String cuenta = ok(get("/api/pedidos/mesa/" + mesa1.getId()), null);
+        Integer pedidoId = JsonPath.read(cuenta, "$.pedido.id");
+        assertEquals(0, new BigDecimal("70.00").compareTo(decimal(cuenta, "$.pedido.total")),
+                "El precio debe salir de la carta, nunca del navegador");
+
+        // ---------- 5. Caja abierta con S/ 100 ----------
+        ok(post("/api/caja/abrir"), "{\"montoInicial\": 100}");
+
+        // ---------- 6. Validaciones de cobro ----------
+        String errorFactura = error(post("/api/pedidos/" + pedidoId + "/cobrar"), """
+                {"pagos": [{"metodo": "EFECTIVO", "monto": 70}], "comprobante": {"tipo": "FACTURA", "tipoDocumento": "DNI", "numeroDocumento": "12345678", "nombre": "X"}}
+                """);
+        assertTrue(errorFactura.contains("RUC"), "La factura exige RUC: " + errorFactura);
+
+        String errorMonto = error(post("/api/pedidos/" + pedidoId + "/cobrar"), """
+                {"pagos": [{"metodo": "EFECTIVO", "monto": 60}], "comprobante": {"tipo": "TICKET"}}
+                """);
+        assertTrue(errorMonto.contains("no coinciden"), "Los pagos deben cuadrar con el total: " + errorMonto);
+
+        // ---------- 7. Cobro mixto: S/ 50 en efectivo (entrega 60) + S/ 20 por Yape, con boleta ----------
+        String cobro = ok(post("/api/pedidos/" + pedidoId + "/cobrar"), """
+                {"pagos": [{"metodo": "EFECTIVO", "monto": 50, "montoRecibido": 60},
+                           {"metodo": "YAPE", "monto": 20, "referencia": "OP-555"}],
+                 "descuento": 0,
+                 "comprobante": {"tipo": "BOLETA", "tipoDocumento": "SIN_DOCUMENTO"}}
+                """);
+        assertEquals("B001-00000001", JsonPath.read(cobro, "$.comprobanteNumero"));
+        assertEquals(0, new BigDecimal("10").compareTo(decimal(cobro, "$.vuelto")), "Vuelto");
+        assertEquals("CERRADO", jdbc.queryForObject("SELECT estado FROM pedidos WHERE id = ?", String.class, pedidoId));
+
+        Map<String, Object> igv = jdbc.queryForMap("SELECT op_gravada, igv, total FROM comprobantes WHERE pedido_id = ?", pedidoId);
+        assertEquals(0, new BigDecimal("59.32").compareTo((BigDecimal) igv.get("op_gravada")), "Base imponible = 70 / 1.18");
+        assertEquals(0, new BigDecimal("10.68").compareTo((BigDecimal) igv.get("igv")), "IGV");
+
+        String cobroDoble = error(post("/api/pedidos/" + pedidoId + "/cobrar"), """
+                {"pagos": [{"metodo": "EFECTIVO", "monto": 70}], "comprobante": {"tipo": "TICKET"}}
+                """);
+        assertTrue(cobroDoble.contains("ya fue"), "Una cuenta no se cobra dos veces: " + cobroDoble);
+
+        // ---------- 8. Insumos descontados despues del cobro (0.22 kg x 2 = 0.44 kg) ----------
+        assertEquals(0, new BigDecimal("9.560").compareTo(
+                jdbc.queryForObject("SELECT cantidad FROM stock WHERE producto_id = ? AND almacen_id = ?", BigDecimal.class, lomo.getId(), almacen.getId())),
+                "Stock despues del consumo");
+        assertEquals(0, new BigDecimal("9.560").compareTo(
+                jdbc.queryForObject("SELECT SUM(cantidad_disponible) FROM stock_lote WHERE producto_id = ?", BigDecimal.class, lomo.getId())),
+                "Saldo en lotes (FIFO)");
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM movimientos WHERE tipo = 'CONSUMO' AND referencia_tipo = 'PEDIDO' AND referencia_id = ?", Integer.class, pedidoId),
+                "Movimiento de consumo con referencia generica al pedido");
+
+        // ---------- 9. Arqueo: 100 inicial + 50 efectivo = 150 esperado ----------
+        String caja = ok(get("/api/caja/actual"), null);
+        assertEquals(0, new BigDecimal("70").compareTo(decimal(caja, "$.totalCobrado")));
+        assertEquals(0, new BigDecimal("150").compareTo(decimal(caja, "$.efectivoEsperado")));
+        String cierre = ok(post("/api/caja/cerrar"), "{\"montoContado\": 150}");
+        assertEquals(0, BigDecimal.ZERO.compareTo(decimal(cierre, "$.diferencia")), "Caja cuadrada");
+
+        // ---------- 10. Venta con stock insuficiente: se cobra igual y deja aviso ----------
+        String fichaGigante = ok(put("/api/recetas/carta/" + lomoGigante.getId()), """
+                {"rendimiento": 1, "activo": true, "ingredientes": [{"productoId": %d, "unidadMedidaId": %d, "cantidad": 50000, "mermaPorcentaje": 0}]}
+                """.formatted(lomo.getId(), gramos));
+        assertNotNull(fichaGigante);
+        UsuarioActual.ejecutarComo(adminId, () -> pedidoService.agregarItem(mesa2.getId(), lomoGigante.getId(), null, null, null));
+        Integer pedidoGigante = JsonPath.read(ok(get("/api/pedidos/mesa/" + mesa2.getId()), null), "$.pedido.id");
+        ok(post("/api/pedidos/" + pedidoGigante + "/cobrar"), """
+                {"pagos": [{"metodo": "TARJETA", "monto": 90, "referencia": "VISA-1"}], "comprobante": {"tipo": "TICKET"}}
+                """);
+        assertEquals("CERRADO", jdbc.queryForObject("SELECT estado FROM pedidos WHERE id = ?", String.class, pedidoGigante),
+                "La falta de insumos nunca bloquea la venta");
+        assertEquals(0, new BigDecimal("9.560").compareTo(
+                jdbc.queryForObject("SELECT cantidad FROM stock WHERE producto_id = ?", BigDecimal.class, lomo.getId())),
+                "Sin stock suficiente no se descuenta parcialmente ni queda negativo");
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notificaciones WHERE tipo = 'STOCK_RECETA_INSUFICIENTE' AND referencia_id = ?", Integer.class, pedidoGigante));
+
+        // ---------- 11. Almacen independiente: con el descuento apagado no se toca el stock ----------
+        parametro("inventario.descontar_por_receta", "false");
+        UsuarioActual.ejecutarComo(adminId, () -> pedidoService.agregarItem(mesa3.getId(), lomoSaltado.getId(), null, null, null));
+        Integer pedidoSinDescuento = JsonPath.read(ok(get("/api/pedidos/mesa/" + mesa3.getId()), null), "$.pedido.id");
+        ok(post("/api/pedidos/" + pedidoSinDescuento + "/cobrar"), """
+                {"pagos": [{"metodo": "EFECTIVO", "monto": 35}], "comprobante": {"tipo": "TICKET"}}
+                """);
+        assertEquals(0, new BigDecimal("9.560").compareTo(
+                jdbc.queryForObject("SELECT cantidad FROM stock WHERE producto_id = ?", BigDecimal.class, lomo.getId())));
+        assertEquals("T001-00000002", jdbc.queryForObject(
+                "SELECT numero FROM comprobantes WHERE pedido_id = ?", String.class, pedidoSinDescuento), "Correlativo de tickets");
+
+        // ---------- 12. Auditoria con autor ----------
+        assertTrue(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM auditoria_log WHERE tabla IN ('pedidos','pagos','comprobantes') AND usuario_id = ?", Integer.class, adminId) >= 3,
+                "Cobros y comprobantes quedan auditados con el usuario");
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM auditoria_log WHERE datos_nuevos LIKE '%password%'", Integer.class),
+                "La auditoria nunca guarda contraseñas");
+
+        // ---------- 13. Bloqueo por intentos fallidos ----------
+        String ultimoIntento = "";
+        for (int i = 0; i < 5; i++) {
+            ultimoIntento = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"username\": \"cajero.test\", \"password\": \"incorrecta\"}"))
+                    .andReturn().getResponse().getContentAsString();
+        }
+        assertTrue(ultimoIntento.contains("bloqueada"), "Al quinto intento se bloquea: " + ultimoIntento);
+        String conClaveCorrecta = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\": \"cajero.test\", \"password\": \"" + CLAVE_CAJERO + "\"}"))
+                .andReturn().getResponse().getContentAsString();
+        assertTrue(conClaveCorrecta.contains("bloqueada"), "Bloqueada aun con la clave correcta: " + conClaveCorrecta);
+
+        // ---------- 14. Centro de reportes: cobros por metodo y rentabilidad ----------
+        BigDecimal cobradoEnBase = jdbc.queryForObject("SELECT SUM(monto) FROM pagos", BigDecimal.class);
+        String resumenPagos = ok(get("/api/reportes/centro/pagos/resumen"), null);
+        Number totalCobrado = JsonPath.read(resumenPagos, "$.totalCobrado");
+        Number efectivo = JsonPath.read(resumenPagos, "$.efectivo");
+        Number digital = JsonPath.read(resumenPagos, "$.digital");
+        assertEquals(0, cobradoEnBase.compareTo(new BigDecimal(totalCobrado.toString())), resumenPagos);
+        assertEquals(totalCobrado.doubleValue(), efectivo.doubleValue() + digital.doubleValue(), 0.001, resumenPagos);
+        Integer filasPagos = JsonPath.read(ok(get("/api/reportes/centro/pagos/datos?page=0&size=10"), null), "$.totalElements");
+        assertTrue(filasPagos >= 3, "Un grupo por dia y metodo (EFECTIVO, YAPE, TARJETA...)");
+
+        String rentabilidad = ok(get("/api/reportes/centro/rentabilidad/datos?page=0&size=10"), null);
+        Integer platillos = JsonPath.read(rentabilidad, "$.totalElements");
+        assertEquals(jdbc.queryForObject("SELECT COUNT(*) FROM carta", Integer.class), platillos);
+        assertEquals("Lomo Saltado", JsonPath.read(rentabilidad, "$.content[0].cartaNombre"), "Ordenado por margen: " + rentabilidad);
+        assertTrue(((Number) JsonPath.read(rentabilidad, "$.content[" + (platillos - 1) + "].margen")).doubleValue() < 0,
+                "Lomo Gigante cuesta mas de lo que se vende");
+        String resumenRentabilidad = ok(get("/api/reportes/centro/rentabilidad/resumen?busqueda=saltado"), null);
+        assertEquals(1, (Integer) JsonPath.read(resumenRentabilidad, "$.platillos"), resumenRentabilidad);
+    }
+
+    // ---------------- apoyo ----------------
+
+    private Usuario crearUsuario(String username, Rol rol) {
+        Usuario u = new Usuario();
+        u.setNombre("Prueba");
+        u.setApellido(username);
+        u.setUsername(username);
+        u.setPassword(passwordEncoder.encode(CLAVE_CAJERO));
+        u.setRol(rol);
+        u.setActivo(true);
+        return usuarioRepository.save(u);
+    }
+
+    private Carta crearCarta(String nombre, String precio) {
+        Carta carta = new Carta();
+        carta.setNombre(nombre);
+        carta.setTipo(Carta.TipoItem.PLATILLO);
+        carta.setPrecio(new BigDecimal(precio));
+        carta.setDisponible(true);
+        return cartaRepository.save(carta);
+    }
+
+    private void parametro(String clave, String valor) throws Exception {
+        ok(put("/api/configuracion/parametros/" + clave), "{\"valor\": \"" + valor + "\"}");
+    }
+
+    private String ok(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder peticion, String cuerpo) throws Exception {
+        MvcResult r = ejecutar(peticion, cuerpo);
+        assertEquals(200, r.getResponse().getStatus(), "Respuesta: " + r.getResponse().getContentAsString());
+        return r.getResponse().getContentAsString();
+    }
+
+    private String error(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder peticion, String cuerpo) throws Exception {
+        MvcResult r = ejecutar(peticion, cuerpo);
+        assertEquals(400, r.getResponse().getStatus(), "Se esperaba un error de negocio");
+        return r.getResponse().getContentAsString();
+    }
+
+    private MvcResult ejecutar(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder peticion, String cuerpo) throws Exception {
+        peticion.session(sesionAdmin).characterEncoding("UTF-8");
+        if (cuerpo != null) peticion.contentType(MediaType.APPLICATION_JSON).content(cuerpo);
+        return mvc.perform(peticion).andReturn();
+    }
+
+    private static BigDecimal decimal(String json, String ruta) {
+        Object valor = JsonPath.read(json, ruta);
+        return new BigDecimal(String.valueOf(valor));
+    }
+}

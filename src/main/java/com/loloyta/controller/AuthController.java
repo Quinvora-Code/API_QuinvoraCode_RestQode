@@ -17,6 +17,9 @@ public class AuthController {
     @Autowired
     private AuthService authService;
 
+    @Autowired
+    private com.loloyta.service.SesionService sesionService;
+
     @PostMapping("/login")
     public SesionUsuarioResponse login(@RequestBody LoginRequest request) {
         return authService.login(request);
@@ -29,6 +32,7 @@ public class AuthController {
 
     @PostMapping("/logout")
     public void logout(HttpSession session) {
+        sesionService.registrarLogout(session.getId());
         session.invalidate();
     }
 }

@@ -1,12 +1,14 @@
 package com.loloyta.model;
 
+import com.loloyta.model.enums.MetodoPago;
+
 import java.math.BigDecimal;
 
 import jakarta.persistence.*;
 
 @Entity
 @Table(name = "detalle_orden_compra")
-public class DetalleOrdenCompra {
+public class DetalleOrdenCompra extends EntidadAuditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -28,14 +30,17 @@ public class DetalleOrdenCompra {
     @Column(name = "importe_total")
     private BigDecimal importeTotal;
     
+    @Enumerated(EnumType.STRING)
+    
     @Column(name = "metodo_pago")
-    private String metodoPago;
+    
+    private MetodoPago metodoPago;
 
     public DetalleOrdenCompra() {
     }
 
 	public DetalleOrdenCompra(OrdenCompra ordenCompra, Producto producto, BigDecimal cantidad,
-			BigDecimal precioUnitario, BigDecimal importeTotal, String metodoPago) {
+			BigDecimal precioUnitario, BigDecimal importeTotal, MetodoPago metodoPago) {
 		this.ordenCompra = ordenCompra;
 		this.producto = producto;
 		this.cantidad = cantidad;
@@ -92,11 +97,11 @@ public class DetalleOrdenCompra {
 		this.importeTotal = importeTotal;
 	}
 
-	public String getMetodoPago() {
+	public MetodoPago getMetodoPago() {
 		return metodoPago;
 	}
 
-	public void setMetodoPago(String metodoPago) {
+	public void setMetodoPago(MetodoPago metodoPago) {
 		this.metodoPago = metodoPago;
 	}
     

@@ -8,11 +8,11 @@ public class ProductoGastoDto {
     private String productoNombre;
     private Long almacenId;
     private String almacenNombre;
-    private Double precioActual;
+    private BigDecimal precioActual;
     private BigDecimal totalGasto;
     private BigDecimal totalCantidad;
 
-    public ProductoGastoDto(Long productoId, String productoNombre, Long almacenId, String almacenNombre, Double precioActual, BigDecimal totalGasto, BigDecimal totalCantidad) {
+    public ProductoGastoDto(Long productoId, String productoNombre, Long almacenId, String almacenNombre, BigDecimal precioActual, BigDecimal totalGasto, BigDecimal totalCantidad) {
         this.productoId = productoId;
         this.productoNombre = productoNombre;
         this.almacenId = almacenId;
@@ -22,7 +22,7 @@ public class ProductoGastoDto {
         this.totalCantidad = totalCantidad;
     }
 
-    public ProductoGastoDto(Long productoId, String productoNombre, Long almacenId, String almacenNombre, Double precioActual, Number totalGasto, Number totalCantidad) {
+    public ProductoGastoDto(Long productoId, String productoNombre, Long almacenId, String almacenNombre, BigDecimal precioActual, Number totalGasto, Number totalCantidad) {
         this.productoId = productoId;
         this.productoNombre = productoNombre;
         this.almacenId = almacenId;
@@ -48,7 +48,7 @@ public class ProductoGastoDto {
         return almacenNombre;
     }
 
-    public Double getPrecioActual() {
+    public BigDecimal getPrecioActual() {
         return precioActual;
     }
 

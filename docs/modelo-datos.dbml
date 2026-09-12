@@ -3,9 +3,8 @@
 //  ---------------------------------------------------------------------
 //  Pegar este contenido en https://dbdiagram.io  (New Diagram > Editor)
 //
-//  27 tablas agrupadas en 9 modulos de negocio.
-//  Cada tabla y cada campo clave lleva una nota explicativa que
-//  dbdiagram muestra al pasar el cursor encima.
+//  Generado desde el esquema real de la base (Flyway V1 a V10).
+//  48 tablas en 13 modulos. Las notas aparecen al pasar el cursor.
 // =====================================================================
 
 Project sistema_loloyta {
@@ -13,411 +12,1068 @@ Project sistema_loloyta {
   Note: '''
   Sistema de gestion integral para el restaurante Loloyta.
 
-  Cubre dos operaciones que se conectan entre si:
+  1) ALMACEN: compras, stock por almacen y por lote, salidas, mermas y la
+     trazabilidad de cada movimiento. Funciona por si solo.
 
-  1) ALMACEN: compra de insumos, control de stock por almacen y por lote,
-     salidas hacia locales, mermas y la trazabilidad de todo movimiento.
+  2) RESTAURANTE: carta con recetas, mesas, comandas de cocina en tiempo
+     real, cobro con varios medios de pago, comprobantes y caja.
 
-  2) RESTAURANTE: carta, mesas, comandas de cocina en tiempo real y
-     registro de ventas.
-
-  El punto de union es el producto: lo que entra por compras se consume
-  en la operacion diaria y queda registrado en movimientos.
+  La relacion entre ambos va en un solo sentido: las recetas del restaurante
+  consumen productos del almacen, pero el almacen no depende de ninguna
+  tabla del restaurante (los consumos se registran con una referencia
+  generica en movimientos).
   '''
 }
 
 // =====================================================================
-//  ENUMERACIONES
+//  ENUMERACIONES (valores permitidos por la base)
 // =====================================================================
 
-Enum estado_cocina {
-  RECIBIDO   [note: 'El mozo envio el platillo, cocina aun no lo toma']
-  PREPARANDO [note: 'Cocina esta preparando el platillo']
-  LISTO      [note: 'Listo para servir: detiene el contador de espera']
+Enum auditoria_log_accion {
+  CREAR
+  ACTUALIZAR
+  ELIMINAR
 }
 
-Enum tipo_carta {
-  PLATILLO
+Enum caja_movimientos_tipo {
+  INGRESO
+  EGRESO
+}
+
+Enum caja_turnos_estado {
+  ABIERTA
+  CERRADA
+}
+
+Enum carta_tipo {
   BEBIDA
+  PLATILLO
   POSTRE
 }
+
+Enum clientes_tipo_documento {
+  SIN_DOCUMENTO
+  DNI
+  RUC
+  CE
+  PASAPORTE
+}
+
+Enum comprobantes_estado {
+  EMITIDO
+  ANULADO
+}
+
+Enum comprobantes_estado_sunat {
+  NO_APLICA
+  PENDIENTE
+  ACEPTADO
+  RECHAZADO
+}
+
+Enum comprobantes_tipo {
+  TICKET
+  BOLETA
+  FACTURA
+}
+
+Enum configuracion_tipo {
+  TEXTO
+  NUMERO
+  BOOLEANO
+}
+
+Enum consumo_lote_tipo_movimiento {
+  INGRESO
+  SALIDA
+  TRASPASO
+  MERMA
+  CONSUMO
+  AJUSTE
+}
+
+Enum detalle_orden_compra_metodo_pago {
+  EFECTIVO
+  TARJETA
+  TRANSFERENCIA
+  YAPE
+  PLIN
+  CREDITO
+}
+
+Enum mermas_estado {
+  PENDIENTE
+  CONFIRMADA
+  ANULADA
+}
+
+Enum movimientos_tipo {
+  INGRESO
+  SALIDA
+  TRASPASO
+  MERMA
+  CONSUMO
+  AJUSTE
+}
+
+Enum notificaciones_nivel {
+  INFO
+  ADVERTENCIA
+  CRITICO
+}
+
+Enum notificaciones_tipo {
+  STOCK_BAJO
+  LOTE_POR_VENCER
+  PEDIDO_URGENTE
+  STOCK_RECETA_INSUFICIENTE
+  SISTEMA
+}
+
+Enum ordenes_compra_estado {
+  PENDIENTE
+  CONFIRMADA
+  ANULADA
+}
+
+Enum ordenes_compra_metodo_pago {
+  EFECTIVO
+  TARJETA
+  TRANSFERENCIA
+  YAPE
+  PLIN
+  CREDITO
+}
+
+Enum pagos_metodo {
+  EFECTIVO
+  TARJETA
+  TRANSFERENCIA
+  YAPE
+  PLIN
+  CREDITO
+}
+
+Enum pedido_detalle_estado_cocina {
+  RECIBIDO
+  PREPARANDO
+  LISTO
+}
+
+Enum pedidos_estado {
+  ABIERTO
+  CERRADO
+  ANULADO
+}
+
+Enum pedidos_tipo {
+  MESA
+  PARA_LLEVAR
+  DELIVERY
+}
+
+Enum producto_precio_historial_origen {
+  MANUAL
+  ORDEN_COMPRA
+  CARGA_INICIAL
+}
+
+Enum reservas_estado {
+  PENDIENTE
+  CONFIRMADA
+  SENTADA
+  CANCELADA
+  NO_ASISTIO
+}
+
+Enum salidas_estado {
+  PENDIENTE
+  CONFIRMADA
+  ANULADA
+}
+
+Enum salidas_tipo_destino {
+  LOCAL
+  ALMACEN
+}
+
+Enum series_comprobante_tipo {
+  TICKET
+  BOLETA
+  FACTURA
+}
+
+Enum sesiones_usuario_motivo_cierre {
+  LOGOUT
+  EXPIRADA
+  FORZADA
+}
+
+Enum turnos_trabajo_estado {
+  PROGRAMADO
+  EN_CURSO
+  FINALIZADO
+  AUSENTE
+}
+
+Enum turnos_trabajo_tipo {
+  MANANA
+  TARDE
+  NOCHE
+  PERSONALIZADO
+}
+
+Enum unidades_medida_tipo {
+  MASA
+  VOLUMEN
+  UNIDAD
+  LONGITUD
+  OTRO
+}
+
 
 // =====================================================================
 //  1. SEGURIDAD Y ACCESOS
 // =====================================================================
 
 Table usuarios [headercolor: #7a1c1c, note: 'Personas que usan el sistema: administradores, almaceneros, mozos y cocineros.'] {
-  id            bigint       [pk, increment]
-  nombre        varchar(80)  [not null]
-  apellido      varchar(80)  [not null]
-  username      varchar(50)  [not null, unique, note: 'Usuario de acceso']
-  password      varchar(255) [not null, note: 'Guardada cifrada, nunca en texto plano']
-  correo        varchar(120) [unique]
-  dni           varchar(20)  [unique]
-  telefono      varchar(20)
-  activo        boolean      [not null, note: 'Un usuario inactivo no puede iniciar sesion']
+  id bigint [pk, increment]
+  activo boolean [not null, note: 'Un usuario inactivo no puede iniciar sesion']
+  apellido varchar(80) [not null]
+  correo varchar(120) [unique]
+  dni varchar(20) [unique]
+  fecha_creacion datetime [not null, note: 'Auditoria: cuando se creo']
+  nombre varchar(80) [not null]
+  password varchar(255) [not null, note: 'Guardada cifrada, nunca en texto plano']
   puede_salida_entre_almacenes boolean [not null, note: 'Permite mover mercaderia hacia otro almacen']
-  fecha_creacion datetime    [not null]
-  ultimo_acceso  datetime    [note: 'Ultima vez que inicio sesion']
-  rol_id        bigint       [not null]
+  telefono varchar(20)
+  ultimo_acceso datetime [note: 'Ultima vez que inicio sesion']
+  username varchar(50) [not null, unique, note: 'Usuario de acceso']
+  rol_id bigint [not null]
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+  intentos_fallidos int [not null]
+  bloqueado_hasta datetime [note: 'Bloqueo temporal por intentos fallidos']
 }
 
 Table roles [headercolor: #7a1c1c, note: 'Perfiles de trabajo. El rol define que puede ver y hacer cada usuario.'] {
-  id            bigint      [pk, increment]
-  nombre        varchar(50) [not null, unique, note: 'Ej.: Administrador, Almacenero, Cocinero, Mozo']
-  descripcion   varchar(150)
-  es_sistema    boolean     [not null, note: 'Roles base que no se pueden eliminar']
-  activo        boolean     [not null]
-  fecha_creacion datetime   [not null]
+  id bigint [pk, increment]
+  activo boolean [not null]
+  descripcion varchar(150)
+  es_sistema boolean [not null, note: 'Roles base que no se pueden eliminar']
+  fecha_creacion datetime [not null, note: 'Auditoria: cuando se creo']
+  nombre varchar(50) [not null, unique, note: 'Ej.: Administrador, Almacenero, Cocinero, Mozo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
 Table permisos [headercolor: #7a1c1c, note: 'Catalogo de acciones controlables del sistema.'] {
-  id          bigint      [pk, increment]
-  codigo      varchar(80) [not null, unique, note: 'Ej.: PRODUCTOS_VER, COCINA_VER, VENTAS_VER']
-  modulo      varchar(50) [not null, note: 'Seccion del sistema a la que pertenece']
-  accion      varchar(50) [not null, note: 'Tipo de accion: VER, EDITAR, etc.']
+  id bigint [pk, increment]
+  accion varchar(50) [not null, note: 'Tipo de accion: VER, EDITAR, etc.']
+  activo boolean [not null]
+  codigo varchar(80) [not null, unique, note: 'Ej.: PRODUCTOS_VER, COCINA_VER, VENTAS_VER']
   descripcion varchar(150)
-  activo      boolean     [not null]
+  modulo varchar(50) [not null, note: 'Seccion del sistema a la que pertenece']
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
 Table rol_permiso [headercolor: #7a1c1c, note: 'Que permisos tiene cada rol. Un rol puede tener muchos permisos y un permiso puede repetirse en varios roles.'] {
-  rol_id     bigint [not null]
+  rol_id bigint [not null]
   permiso_id bigint [not null]
-
-  indexes {
-    (rol_id, permiso_id) [pk]
-  }
 }
 
 Table usuario_almacen [headercolor: #7a1c1c, note: 'Almacenes que cada usuario tiene autorizado gestionar.'] {
   usuario_id bigint [not null]
   almacen_id bigint [not null]
-
-  indexes {
-    (usuario_id, almacen_id) [pk]
-  }
 }
 
+Table sesiones_usuario [headercolor: #7a1c1c, note: 'Sesiones iniciadas: IP, navegador, ultima actividad y motivo de cierre.'] {
+  id bigint [pk, increment]
+  usuario_id bigint [not null]
+  session_id varchar(100) [not null]
+  ip varchar(45)
+  user_agent varchar(255)
+  fecha_inicio datetime [not null]
+  ultima_actividad datetime [not null]
+  fecha_fin datetime
+  activa boolean [not null]
+  motivo_cierre sesiones_usuario_motivo_cierre
+}
+
+
 // =====================================================================
-//  2. CATALOGO MAESTRO
+//  2. EMPRESA Y CONFIGURACION
+// =====================================================================
+
+Table empresa [headercolor: #475569, note: 'Datos legales del negocio que aparecen en los comprobantes. Un solo registro.'] {
+  id bigint [pk, increment]
+  razon_social varchar(150) [not null]
+  nombre_comercial varchar(150)
+  ruc varchar(11)
+  direccion varchar(200)
+  telefono varchar(30)
+  correo varchar(120)
+  moneda char(3) [not null]
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+Table sedes [headercolor: #475569, note: 'Sucursales. Almacenes, locales, mesas, pedidos y cajas pertenecen a una sede.'] {
+  id bigint [pk, increment]
+  empresa_id bigint [not null]
+  nombre varchar(100) [not null]
+  direccion varchar(200)
+  telefono varchar(30)
+  activo boolean [not null]
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+Table configuracion [headercolor: #475569, note: 'Parametros del sistema en formato clave-valor (IGV, minutos del KDS, bloqueo de login...).'] {
+  clave varchar(80) [pk, note: 'Ej.: general.igv_porcentaje, kds.minutos_alerta']
+  valor varchar(500)
+  tipo configuracion_tipo [not null]
+  grupo varchar(40) [not null]
+  descripcion varchar(250)
+  editable boolean [not null]
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+
+// =====================================================================
+//  3. CATALOGO MAESTRO
 // =====================================================================
 
 Table categorias [headercolor: #1d4ed8, note: 'Clasificacion de los productos: abarrotes, carnes, lacteos, etc.'] {
-  id          bigint       [pk, increment]
-  nombre      varchar(255)
+  id bigint [pk, increment]
+  activo boolean
   descripcion varchar(255)
-  activo      boolean
+  nombre varchar(255)
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
-Table productos [headercolor: #1d4ed8, note: 'Insumos que se compran, almacenan y consumen. Es la tabla central del inventario.'] {
-  id             bigint      [pk, increment]
-  nombre         varchar(80) [not null]
-  descripcion    varchar(180)
-  unidad_medida  varchar(20) [not null, note: 'Kg, Litro, Unidad, Caja...']
-  precio_actual  double      [not null, note: 'Precio de referencia para valorizar el inventario']
-  stock_minimo   double      [not null, note: 'Debajo de este nivel el sistema alerta stock critico']
-  activo         boolean     [not null]
-  fecha_creacion datetime
-  categoria_id   bigint      [not null]
+Table productos [headercolor: #1d4ed8, note: 'Insumos que se compran, almacenan y consumen. La unidad es llave foranea al catalogo de unidades.'] {
+  id bigint [pk, increment]
+  activo boolean [not null]
+  descripcion varchar(180)
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  nombre varchar(80) [not null]
+  precio_actual decimal(14,4) [not null, note: 'Precio de referencia para valorizar el inventario']
+  stock_minimo decimal(14,3) [not null, note: 'Debajo de este nivel el sistema alerta stock critico']
+  unidad_medida varchar(20) [not null, note: 'Codigo de la unidad copiado para listados y reportes']
+  unidad_medida_id bigint [note: 'Fuente de verdad de la unidad']
+  categoria_id bigint [not null]
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+Table unidades_medida [headercolor: #1d4ed8, note: 'Catalogo cerrado de unidades (KG, G, LTS, UND, CAJA...).'] {
+  id bigint [pk, increment]
+  codigo varchar(20) [not null, unique]
+  nombre varchar(60) [not null]
+  tipo unidades_medida_tipo [not null]
+  activo boolean [not null]
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+Table conversiones_unidad [headercolor: #1d4ed8, note: 'Factores de conversion entre unidades. Con producto: presentacion propia (1 CAJA = 12 UND).'] {
+  id bigint [pk, increment]
+  unidad_origen_id bigint [not null]
+  unidad_destino_id bigint [not null]
+  factor decimal(18,6) [not null]
+  producto_id bigint
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+Table producto_precio_historial [headercolor: #1d4ed8, note: 'Cada cambio de precio de un producto, con su origen (manual u orden de compra).'] {
+  id bigint [pk, increment]
+  producto_id bigint [not null]
+  precio_anterior decimal(14,4)
+  precio_nuevo decimal(14,4) [not null]
+  origen producto_precio_historial_origen [not null]
+  referencia_id bigint
+  fecha datetime [not null]
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
 Table proveedores [headercolor: #1d4ed8, note: 'Empresas a las que se compran los insumos. Los datos se pueden traer de SUNAT por RUC.'] {
-  id              bigint       [pk, increment]
-  nombre          varchar(255) [note: 'Razon social']
-  ruc             varchar(255)
-  telefono        varchar(255)
-  correo          varchar(255)
-  direccion       varchar(255)
-  estado_sunat    varchar(255) [note: 'Dato consultado en SUNAT']
+  id bigint [pk, increment]
+  activo boolean
+  correo varchar(255)
+  direccion varchar(255)
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  nombre varchar(255) [note: 'Razon social']
+  ruc varchar(255)
+  telefono varchar(255)
   condicion_sunat varchar(255) [note: 'Dato consultado en SUNAT']
-  activo          boolean
-  fecha_creacion  datetime
+  estado_sunat varchar(255) [note: 'Dato consultado en SUNAT']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
+Table proveedor_producto [headercolor: #1d4ed8, note: 'Que productos ofrece cada proveedor, a que precio referencial y con que tiempo de entrega.'] {
+  id bigint [pk, increment]
+  proveedor_id bigint [not null]
+  producto_id bigint [not null]
+  precio_referencial decimal(14,4)
+  tiempo_entrega_dias int
+  codigo_proveedor varchar(50)
+  preferido boolean [not null]
+  activo boolean [not null]
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+
 // =====================================================================
-//  3. INFRAESTRUCTURA FISICA
+//  4. INFRAESTRUCTURA
 // =====================================================================
 
 Table almacenes [headercolor: #0f766e, note: 'Lugares donde se guarda la mercaderia. Todo el stock vive dentro de un almacen.'] {
-  id             bigint       [pk, increment]
-  nombre         varchar(255)
-  ubicacion      varchar(255)
-  activo         boolean
-  fecha_creacion datetime
+  id bigint [pk, increment]
+  activo boolean
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  nombre varchar(255)
+  ubicacion varchar(255)
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+  sede_id bigint
 }
 
 Table locales [headercolor: #0f766e, note: 'Puntos de venta o sedes que reciben mercaderia desde los almacenes.'] {
-  id             bigint       [pk, increment]
-  nombre         varchar(255)
-  ubicacion      varchar(255)
-  tiene_areas    boolean      [note: 'Indica si el local se divide en areas internas']
-  activo         boolean
-  fecha_creacion datetime
-  almacen_id     bigint       [note: 'Almacen propio del local']
+  id bigint [pk, increment]
+  activo boolean
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  nombre varchar(255)
+  ubicacion varchar(255)
+  almacen_id bigint [note: 'Almacen propio del local']
+  tiene_areas boolean [note: 'Indica si el local se divide en areas internas']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+  sede_id bigint
 }
 
 Table areas [headercolor: #0f766e, note: 'Divisiones internas de un local: cocina, barra, terraza.'] {
-  id       bigint       [pk, increment]
-  nombre   varchar(255)
+  id bigint [pk, increment]
+  nombre varchar(255)
   local_id bigint
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
+
 // =====================================================================
-//  4. INVENTARIO
+//  5. INVENTARIO
 // =====================================================================
 
 Table stock [headercolor: #b45309, note: 'Existencia actual de un producto en un almacen. Responde a: cuanto tengo y donde.'] {
-  id                   bigint        [pk, increment]
-  cantidad             decimal(38,2) [note: 'Saldo disponible hoy']
+  id bigint [pk, increment]
+  cantidad decimal(14,3) [note: 'Saldo disponible hoy']
   ultima_actualizacion datetime
-  almacen_id           bigint        [not null]
-  producto_id          bigint        [not null]
-  proveedor_id         bigint        [note: 'Proveedor habitual de ese producto en ese almacen']
+  almacen_id bigint [not null]
+  producto_id bigint [not null]
+  proveedor_id bigint [note: 'Proveedor habitual de ese producto en ese almacen']
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
 Table stock_lote [headercolor: #b45309, note: 'Cada ingreso genera un lote con su costo y vencimiento propios. Permite costear las salidas y controlar caducidad.'] {
-  lote_id             bigint       [pk, increment]
-  codigo_lote         varchar(255)
-  cantidad_inicial    double       [note: 'Cantidad con la que entro el lote']
-  cantidad_disponible double       [note: 'Cantidad que queda sin consumir']
-  costo_unitario      double       [note: 'Costo real de compra de ese lote']
-  fecha_ingreso       datetime
-  fecha_vencimiento   datetime
-  activo              boolean
-  almacen_id          bigint
-  producto_id         bigint
+  lote_id bigint [pk, increment]
+  activo boolean
+  cantidad_disponible decimal(14,3) [note: 'Cantidad que queda sin consumir']
+  cantidad_inicial decimal(14,3) [note: 'Cantidad con la que entro el lote']
+  costo_unitario decimal(14,4) [note: 'Costo real de compra de ese lote']
+  fecha_ingreso datetime
+  fecha_vencimiento datetime
+  almacen_id bigint
+  producto_id bigint
+  codigo_lote varchar(255)
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
 Table consumo_lote [headercolor: #b45309, note: 'Registro de que lote se consumio en cada operacion. Es la trazabilidad del costo.'] {
-  id               bigint       [pk, increment]
-  cantidad         double
-  costo_unitario   double       [note: 'Costo del lote al momento de consumirlo']
-  fecha            datetime
-  tipo_movimiento  varchar(255) [note: 'Operacion que consumio el lote: SALIDA, MERMA...']
-  referencia_id    bigint       [note: 'Id del documento que origino el consumo']
-  almacen_id       bigint
-  producto_id      bigint
-  lote_id          bigint
+  id bigint [pk, increment]
+  cantidad decimal(14,3)
+  costo_unitario decimal(14,4) [note: 'Costo del lote al momento de consumirlo']
+  fecha datetime
+  referencia_id bigint [note: 'Id del documento que origino el consumo']
+  tipo_movimiento consumo_lote_tipo_movimiento [not null, note: 'Operacion que consumio el lote: SALIDA, MERMA...']
+  almacen_id bigint
+  lote_id bigint
+  producto_id bigint
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
+
 // =====================================================================
-//  5. COMPRAS (INGRESOS)
+//  6. COMPRAS (INGRESOS)
 // =====================================================================
 
 Table ordenes_compra [headercolor: #4338ca, note: 'Compra de insumos que ingresa mercaderia al almacen.'] {
-  id           bigint       [pk, increment]
-  fecha        datetime
-  estado       varchar(255) [note: 'Situacion de la orden']
-  metodo_pago  varchar(255)
-  monto_total  double
-  almacen_id   bigint       [note: 'Almacen que recibe la compra']
-  creado_por   bigint       [note: 'Usuario que registro la orden']
+  id bigint [pk, increment]
+  estado ordenes_compra_estado [not null, note: 'Situacion de la orden']
+  fecha datetime
+  metodo_pago ordenes_compra_metodo_pago
+  monto_total decimal(14,2)
+  almacen_id bigint [note: 'Almacen que recibe la compra']
+  creado_por bigint [note: 'Usuario que registro la orden']
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+  proveedor_id bigint
 }
 
 Table detalle_orden_compra [headercolor: #4338ca, note: 'Productos y cantidades de cada orden de compra.'] {
-  id               bigint        [pk, increment]
-  cantidad         decimal(38,2)
-  precio_unitario  decimal(38,2)
-  importe_total    decimal(38,2)
-  metodo_pago      varchar(255)
-  orden_compra_id  bigint
-  producto_id      bigint
+  id bigint [pk, increment]
+  cantidad decimal(14,3)
+  importe_total decimal(14,2)
+  metodo_pago detalle_orden_compra_metodo_pago
+  precio_unitario decimal(14,4)
+  orden_compra_id bigint
+  producto_id bigint
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
+
 // =====================================================================
-//  6. SALIDAS Y TRASPASOS
+//  7. SALIDAS Y TRASPASOS
 // =====================================================================
 
 Table salidas [headercolor: #0369a1, note: 'Despacho de mercaderia desde un almacen hacia un local o hacia otro almacen.'] {
-  id                 bigint       [pk, increment]
-  fecha              datetime
-  estado             varchar(255)
-  tipo_destino       varchar(255) [note: 'Indica si va a un local o a otro almacen']
-  areas_destino      varchar(255) [note: 'Area interna del local que recibe']
-  almacen_id         bigint       [note: 'Almacen de origen']
-  almacen_destino_id bigint       [note: 'Almacen de destino en un traspaso']
-  local_id           bigint       [note: 'Local de destino']
-  usuario_id         bigint       [note: 'Usuario que despacho']
+  id bigint [pk, increment]
+  estado salidas_estado [not null]
+  fecha datetime
+  tipo_destino salidas_tipo_destino [note: 'Indica si va a un local o a otro almacen']
+  almacen_destino_id bigint [note: 'Almacen de destino en un traspaso']
+  almacen_id bigint [note: 'Almacen de origen']
+  local_id bigint [note: 'Local de destino']
+  usuario_id bigint [note: 'Usuario que despacho']
+  areas_destino varchar(255) [note: 'Area interna del local que recibe']
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
 Table detalle_salida [headercolor: #0369a1, note: 'Productos de cada salida. Guarda lo pedido y lo realmente despachado.'] {
-  id                 bigint        [pk, increment]
-  cantidad_pedido    decimal(38,2) [note: 'Lo que se solicito']
-  cantidad_despacho  decimal(38,2) [note: 'Lo que finalmente salio']
-  precio_unitario    double
-  producto_id        bigint
-  salida_id          bigint
-  lote_id            bigint        [note: 'Lote del que se tomo la mercaderia']
+  id bigint [pk, increment]
+  cantidad_despacho decimal(14,3) [note: 'Lo que finalmente salio']
+  cantidad_pedido decimal(14,3) [note: 'Lo que se solicito']
+  producto_id bigint
+  salida_id bigint
+  lote_id bigint [note: 'Lote del que se tomo la mercaderia']
+  precio_unitario decimal(14,4)
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
+
 // =====================================================================
-//  7. MERMAS
+//  8. MERMAS
 // =====================================================================
 
 Table motivos_merma [headercolor: #b91c1c, note: 'Razones por las que se pierde mercaderia: vencimiento, rotura, deterioro.'] {
-  id          bigint       [pk, increment]
-  nombre      varchar(255)
+  id bigint [pk, increment]
   descripcion varchar(255)
+  nombre varchar(255)
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
 Table mermas [headercolor: #b91c1c, note: 'Registro de perdida de mercaderia. Descuenta del stock y queda para analisis.'] {
-  id              bigint       [pk, increment]
-  fecha           datetime
-  estado          varchar(255) [note: 'Situacion de la merma: registrada, confirmada...']
-  observacion     varchar(255)
-  almacen_id      bigint
+  id bigint [pk, increment]
+  estado mermas_estado [not null, note: 'Situacion de la merma: registrada, confirmada...']
+  fecha datetime
+  observacion varchar(255)
+  almacen_id bigint
   motivo_merma_id bigint
-  usuario_id      bigint       [note: 'Usuario que reporto la perdida']
+  usuario_id bigint [note: 'Usuario que reporto la perdida']
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
 Table detalle_merma [headercolor: #b91c1c, note: 'Productos y cantidades perdidas en cada merma.'] {
-  id              bigint        [pk, increment]
-  cantidad        decimal(38,2)
-  precio_unitario double        [note: 'Permite valorizar economicamente la perdida']
-  merma_id        bigint
-  producto_id     bigint
+  id bigint [pk, increment]
+  cantidad decimal(14,3)
+  merma_id bigint
+  producto_id bigint
   motivo_merma_id bigint
+  precio_unitario decimal(14,4) [note: 'Permite valorizar economicamente la perdida']
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
+
 // =====================================================================
-//  8. TRAZABILIDAD (HISTORIAL GENERAL)
+//  9. TRAZABILIDAD
 // =====================================================================
 
-Table movimientos [headercolor: #334155, note: 'Bitacora unica de todo lo que entra, sale o se pierde. Alimenta los reportes y el historial general.'] {
-  id                 bigint        [pk, increment]
-  fecha              datetime
-  tipo               varchar(255)  [note: 'INGRESO, SALIDA o MERMA']
-  cantidad           decimal(38,2)
-  areas_destino      varchar(255)
-  almacen_id         bigint        [note: 'Almacen de origen']
-  almacen_destino_id bigint        [note: 'Almacen de destino en traspasos']
-  producto_id        bigint
-  usuario_id         bigint        [note: 'Responsable del movimiento']
-  orden_compra_id    bigint        [note: 'Documento origen si fue un ingreso']
-  salida_id          bigint        [note: 'Documento origen si fue una salida']
-  merma_id           bigint        [note: 'Documento origen si fue una merma']
+Table movimientos [headercolor: #334155, note: 'Bitacora unica de todo lo que entra, sale, se pierde o se consume. Alimenta reportes e historial.'] {
+  id bigint [pk, increment]
+  cantidad decimal(14,3)
+  fecha datetime
+  tipo movimientos_tipo [not null, note: 'INGRESO, SALIDA, TRASPASO, MERMA, CONSUMO o AJUSTE']
+  referencia_tipo varchar(30) [note: 'Documento externo (ej. PEDIDO). Sin llave foranea: el almacen no depende de otros modulos']
+  referencia_id bigint
+  almacen_id bigint [note: 'Almacen de origen']
+  almacen_destino_id bigint [note: 'Almacen de destino en traspasos']
+  merma_id bigint [note: 'Documento origen si fue una merma']
+  orden_compra_id bigint [note: 'Documento origen si fue un ingreso']
+  producto_id bigint
+  salida_id bigint [note: 'Documento origen si fue una salida']
+  usuario_id bigint [note: 'Responsable del movimiento']
+  areas_destino varchar(255)
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
 Table detalle_movimiento [headercolor: #334155, note: 'Foto del stock antes y despues de cada movimiento. Sirve para auditar diferencias.'] {
-  id                     bigint        [pk, increment]
-  cantidad               decimal(12,2) [not null]
-  stock_antes_origen     decimal(12,2)
-  stock_despues_origen   decimal(12,2)
-  stock_antes_destino    decimal(12,2)
-  stock_despues_destino  decimal(12,2)
-  movimiento_id          bigint        [not null]
-  producto_id            bigint        [not null]
+  id bigint [pk, increment]
+  cantidad decimal(14,3) [not null]
+  stock_antes_destino decimal(14,3)
+  stock_antes_origen decimal(14,3)
+  stock_despues_destino decimal(14,3)
+  stock_despues_origen decimal(14,3)
+  movimiento_id bigint [not null]
+  producto_id bigint [not null]
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
+
 // =====================================================================
-//  9. RESTAURANTE
+//  10. RESTAURANTE
 // =====================================================================
 
-Table mesas_restaurante [headercolor: #9d174d, note: 'Mesas del salon con su posicion y tamano en el plano editable.'] {
-  id         bigint       [pk, increment]
-  numero     int          [not null, unique, note: 'Numero visible de la mesa']
-  nombre     varchar(100) [not null]
-  posicion_x int          [note: 'Ubicacion en el plano del salon']
+Table mesas_restaurante [headercolor: #9d174d, note: 'Mesas del salon con su posicion en el plano y su sede.'] {
+  id bigint [pk, increment]
+  activo boolean [not null]
+  nombre varchar(100) [not null]
+  numero int [not null, unique, note: 'Numero visible de la mesa']
+  posicion_x int [note: 'Ubicacion en el plano del salon']
   posicion_y int
-  ancho      int
-  alto       int
-  activo     boolean      [not null]
+  alto int
+  ancho int
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+  sede_id bigint
 }
 
 Table carta [headercolor: #9d174d, note: 'Menu que el mozo puede enviar a cocina: platillos, bebidas y postres.'] {
-  carta_id   bigint       [pk, increment]
-  nombre     varchar(255)
-  tipo       tipo_carta
-  precio     double       [not null]
-  disponible boolean      [not null, note: 'Solo los disponibles aparecen en la vista de mesa']
+  carta_id bigint [pk, increment]
+  disponible boolean [not null, note: 'Solo los disponibles aparecen en la vista de mesa']
+  nombre varchar(255)
+  precio decimal(12,2) [not null]
+  tipo carta_tipo
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
-Table cocina [headercolor: #9d174d, note: 'Comanda: cada platillo pedido en una mesa y su avance en cocina. Es la pantalla KDS en tiempo real.'] {
-  cocina_id    int           [pk, increment]
-  nombre       varchar(255)  [note: 'Platillo pedido']
-  detalle      varchar(255)  [note: 'Nota del comensal: sin aji, sin cebolla...']
-  numero_mesa  int           [note: 'Mesa que hizo el pedido']
-  precio       decimal(38,2) [not null]
-  estado       estado_cocina [note: 'RECIBIDO, PREPARANDO o LISTO']
-  fecha_envio  datetime      [note: 'Inicio del contador de espera del comensal']
-  fecha_listo  datetime      [note: 'Momento de entrega: congela el contador']
-  activo       boolean       [not null, note: 'Verdadero mientras el mozo todavia puede editar el pedido']
+Table recetas [headercolor: #9d174d, note: 'Receta de un item de la carta: une el restaurante con los insumos del almacen.'] {
+  id bigint [pk, increment]
+  carta_id bigint [not null, unique]
+  rendimiento decimal(10,2) [not null, note: 'Porciones que produce la receta']
+  preparacion text
+  activo boolean [not null]
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
 }
 
-Table venta [headercolor: #9d174d, note: 'Consumo cobrado. Se genera al confirmar el pago de la mesa y alimenta el reporte de ventas.'] {
-  venta_id    bigint        [pk, increment]
-  nombre      varchar(255)  [note: 'Platillo vendido']
-  detalle     varchar(255)
-  precio      decimal(38,2)
-  numero_mesa int
-  fecha       datetime
-  cocina_id   int           [note: 'Comanda que origino la venta']
+Table receta_detalle [headercolor: #9d174d, note: 'Insumos de una receta con cantidad, unidad y merma de preparacion.'] {
+  id bigint [pk, increment]
+  receta_id bigint [not null]
+  producto_id bigint [not null]
+  unidad_medida_id bigint [not null, note: 'Puede diferir de la unidad del producto (G vs KG)']
+  cantidad decimal(14,3) [not null]
+  merma_porcentaje decimal(5,2) [not null]
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+Table reservas [headercolor: #9d174d, note: 'Reservas de mesa por fecha, hora y cantidad de personas.'] {
+  id bigint [pk, increment]
+  sede_id bigint [not null]
+  cliente_id bigint
+  mesa_id bigint
+  nombre_contacto varchar(150) [not null]
+  telefono varchar(30)
+  fecha_hora datetime [not null]
+  personas int [not null]
+  estado reservas_estado [not null]
+  observacion varchar(250)
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+
+// =====================================================================
+//  11. PUNTO DE VENTA
+// =====================================================================
+
+Table pedidos [headercolor: #15803d, note: 'Cuenta de una mesa o pedido para llevar. Nunca se borra: es el historial de ventas.'] {
+  id bigint [pk, increment]
+  sede_id bigint [not null]
+  mesa_id bigint
+  mozo_id bigint
+  cliente_id bigint
+  tipo pedidos_tipo [not null]
+  estado pedidos_estado [not null]
+  fecha_apertura datetime [not null]
+  fecha_cierre datetime
+  subtotal decimal(12,2) [not null]
+  descuento decimal(12,2) [not null]
+  total decimal(12,2) [not null]
+  observacion varchar(250)
+  motivo_anulacion varchar(250)
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+Table pedido_detalle [headercolor: #15803d, note: 'Cada platillo de la cuenta. Es tambien la comanda del panel de cocina (estado y tiempo de espera).'] {
+  id bigint [pk, increment]
+  pedido_id bigint [not null]
+  carta_id bigint
+  nombre varchar(150) [not null]
+  nota varchar(250)
+  cantidad decimal(10,2) [not null]
+  precio_unitario decimal(12,2) [not null, note: 'Copia del precio de la carta al momento del pedido']
+  subtotal decimal(12,2) [not null]
+  estado_cocina pedido_detalle_estado_cocina [not null]
+  fecha_envio datetime [note: 'Inicio del contador de espera del comensal']
+  fecha_listo datetime [note: 'Entrega: congela el contador']
+  anulado boolean [not null]
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+Table pagos [headercolor: #15803d, note: 'Pagos de una cuenta. Una cuenta puede pagarse con varios metodos a la vez.'] {
+  id bigint [pk, increment]
+  pedido_id bigint [not null]
+  metodo pagos_metodo [not null]
+  monto decimal(12,2) [not null]
+  monto_recibido decimal(12,2) [note: 'Solo efectivo: lo que entrego el cliente']
+  vuelto decimal(12,2)
+  referencia varchar(100)
+  caja_turno_id bigint
+  usuario_id bigint
+  fecha datetime [not null]
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+Table comprobantes [headercolor: #15803d, note: 'Ticket, boleta o factura emitida al cobrar, con copia de cliente, base imponible e IGV.'] {
+  id bigint [pk, increment]
+  pedido_id bigint [not null]
+  serie_id bigint [not null]
+  tipo comprobantes_tipo [not null]
+  serie varchar(4) [not null]
+  correlativo int [not null]
+  numero varchar(20) [not null, unique]
+  cliente_id bigint
+  cliente_tipo_documento varchar(20)
+  cliente_documento varchar(15)
+  cliente_nombre varchar(150)
+  cliente_direccion varchar(200)
+  igv_porcentaje decimal(5,2) [not null]
+  op_gravada decimal(12,2) [not null, note: 'Base imponible (total / 1.18)']
+  igv decimal(12,2) [not null]
+  total decimal(12,2) [not null]
+  estado comprobantes_estado [not null]
+  estado_sunat comprobantes_estado_sunat [not null]
+  fecha_emision datetime [not null]
+  motivo_anulacion varchar(250)
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+Table series_comprobante [headercolor: #15803d, note: 'Series de numeracion (T001, B001, F001) y su ultimo correlativo.'] {
+  id bigint [pk, increment]
+  sede_id bigint [not null]
+  tipo series_comprobante_tipo [not null]
+  serie varchar(4) [not null, unique]
+  ultimo_correlativo int [not null]
+  activo boolean [not null]
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+Table clientes [headercolor: #15803d, note: 'Clientes para boletas y facturas, con tipo y numero de documento.'] {
+  id bigint [pk, increment]
+  tipo_documento clientes_tipo_documento [not null]
+  numero_documento varchar(15)
+  nombre varchar(150) [not null]
+  direccion varchar(200)
+  telefono varchar(30)
+  correo varchar(120)
+  activo boolean [not null]
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+
+// =====================================================================
+//  12. CAJA Y PERSONAL
+// =====================================================================
+
+Table caja_turnos [headercolor: #a16207, note: 'Turno de caja: fondo inicial, cobros, arqueo de cierre y diferencia.'] {
+  id bigint [pk, increment]
+  sede_id bigint [not null]
+  usuario_apertura_id bigint [not null]
+  usuario_cierre_id bigint
+  fecha_apertura datetime [not null]
+  fecha_cierre datetime
+  monto_inicial decimal(12,2) [not null]
+  efectivo_esperado decimal(12,2) [note: 'Fondo inicial + cobros en efectivo + ingresos - egresos']
+  monto_contado decimal(12,2)
+  diferencia decimal(12,2) [note: 'Efectivo contado - esperado']
+  estado caja_turnos_estado [not null]
+  observacion varchar(250)
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+Table caja_movimientos [headercolor: #a16207, note: 'Ingresos y egresos manuales de efectivo durante un turno.'] {
+  id bigint [pk, increment]
+  caja_turno_id bigint [not null]
+  tipo caja_movimientos_tipo [not null]
+  concepto varchar(150) [not null]
+  monto decimal(12,2) [not null]
+  usuario_id bigint
+  fecha datetime [not null]
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+Table turnos_trabajo [headercolor: #a16207, note: 'Turnos programados del personal y su asistencia real.'] {
+  id bigint [pk, increment]
+  sede_id bigint [not null]
+  usuario_id bigint [not null]
+  tipo turnos_trabajo_tipo [not null]
+  inicio_programado datetime [not null]
+  fin_programado datetime [not null]
+  entrada_real datetime
+  salida_real datetime
+  estado turnos_trabajo_estado [not null]
+  observacion varchar(250)
+  fecha_creacion datetime [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+
+// =====================================================================
+//  13. SISTEMA
+// =====================================================================
+
+Table auditoria_log [headercolor: #57534e, note: 'Quien creo, modifico o elimino cada registro, con valores anteriores y nuevos.'] {
+  id bigint [pk, increment]
+  tabla varchar(60) [not null]
+  entidad varchar(60) [not null]
+  registro_id varchar(40)
+  accion auditoria_log_accion [not null]
+  usuario_id bigint
+  campos_modificados varchar(500)
+  datos_anteriores json
+  datos_nuevos json
+  ip varchar(45)
+  fecha datetime [not null]
+}
+
+Table notificaciones [headercolor: #57534e, note: 'Alertas persistentes (stock bajo, lotes por vencer, pedidos demorados). Se resuelven solas.'] {
+  id bigint [pk, increment]
+  tipo notificaciones_tipo [not null]
+  nivel notificaciones_nivel [not null]
+  titulo varchar(150) [not null]
+  mensaje varchar(500) [not null]
+  permiso_requerido varchar(80) [note: 'Permiso necesario para verla']
+  referencia_tipo varchar(30)
+  referencia_id bigint
+  resuelta boolean [not null]
+  fecha datetime [not null]
+  fecha_resolucion datetime
+}
+
+Table notificacion_lectura [headercolor: #57534e, note: 'Que usuario leyo cada notificacion.'] {
+  notificacion_id bigint
+  usuario_id bigint
+  fecha_lectura datetime [not null]
+
+  indexes {
+    (notificacion_id, usuario_id) [pk]
+  }
 }
 
 // =====================================================================
 //  RELACIONES
 // =====================================================================
 
-// --- Seguridad ---
-Ref: usuarios.rol_id > roles.id
-Ref: rol_permiso.rol_id > roles.id
-Ref: rol_permiso.permiso_id > permisos.id
-Ref: usuario_almacen.usuario_id > usuarios.id
-Ref: usuario_almacen.almacen_id > almacenes.id
-
-// --- Catalogo ---
-Ref: productos.categoria_id > categorias.id
-
-// --- Infraestructura ---
-Ref: locales.almacen_id > almacenes.id
+Ref: almacenes.sede_id > sedes.id
 Ref: areas.local_id > locales.id
-
-// --- Inventario ---
+Ref: caja_movimientos.caja_turno_id > caja_turnos.id
+Ref: caja_movimientos.usuario_id > usuarios.id
+Ref: caja_turnos.sede_id > sedes.id
+Ref: caja_turnos.usuario_apertura_id > usuarios.id
+Ref: caja_turnos.usuario_cierre_id > usuarios.id
+Ref: comprobantes.cliente_id > clientes.id
+Ref: comprobantes.pedido_id > pedidos.id
+Ref: comprobantes.serie_id > series_comprobante.id
+Ref: consumo_lote.almacen_id > almacenes.id
+Ref: consumo_lote.lote_id > stock_lote.lote_id
+Ref: consumo_lote.producto_id > productos.id
+Ref: conversiones_unidad.producto_id > productos.id
+Ref: conversiones_unidad.unidad_destino_id > unidades_medida.id
+Ref: conversiones_unidad.unidad_origen_id > unidades_medida.id
+Ref: detalle_merma.merma_id > mermas.id
+Ref: detalle_merma.motivo_merma_id > motivos_merma.id
+Ref: detalle_merma.producto_id > productos.id
+Ref: detalle_movimiento.movimiento_id > movimientos.id
+Ref: detalle_movimiento.producto_id > productos.id
+Ref: detalle_orden_compra.orden_compra_id > ordenes_compra.id
+Ref: detalle_orden_compra.producto_id > productos.id
+Ref: detalle_salida.lote_id > stock_lote.lote_id
+Ref: detalle_salida.producto_id > productos.id
+Ref: detalle_salida.salida_id > salidas.id
+Ref: locales.almacen_id > almacenes.id
+Ref: locales.sede_id > sedes.id
+Ref: mermas.almacen_id > almacenes.id
+Ref: mermas.motivo_merma_id > motivos_merma.id
+Ref: mermas.usuario_id > usuarios.id
+Ref: mesas_restaurante.sede_id > sedes.id
+Ref: movimientos.almacen_destino_id > almacenes.id
+Ref: movimientos.almacen_id > almacenes.id
+Ref: movimientos.merma_id > mermas.id
+Ref: movimientos.orden_compra_id > ordenes_compra.id
+Ref: movimientos.producto_id > productos.id
+Ref: movimientos.salida_id > salidas.id
+Ref: movimientos.usuario_id > usuarios.id
+Ref: notificacion_lectura.notificacion_id > notificaciones.id
+Ref: notificacion_lectura.usuario_id > usuarios.id
+Ref: ordenes_compra.almacen_id > almacenes.id
+Ref: ordenes_compra.creado_por > usuarios.id
+Ref: ordenes_compra.proveedor_id > proveedores.id
+Ref: pagos.caja_turno_id > caja_turnos.id
+Ref: pagos.pedido_id > pedidos.id
+Ref: pagos.usuario_id > usuarios.id
+Ref: pedido_detalle.carta_id > carta.carta_id
+Ref: pedido_detalle.pedido_id > pedidos.id
+Ref: pedidos.cliente_id > clientes.id
+Ref: pedidos.mesa_id > mesas_restaurante.id
+Ref: pedidos.mozo_id > usuarios.id
+Ref: pedidos.sede_id > sedes.id
+Ref: producto_precio_historial.producto_id > productos.id
+Ref: productos.categoria_id > categorias.id
+Ref: productos.unidad_medida_id > unidades_medida.id
+Ref: proveedor_producto.producto_id > productos.id
+Ref: proveedor_producto.proveedor_id > proveedores.id
+Ref: receta_detalle.producto_id > productos.id
+Ref: receta_detalle.receta_id > recetas.id
+Ref: receta_detalle.unidad_medida_id > unidades_medida.id
+Ref: recetas.carta_id > carta.carta_id
+Ref: reservas.cliente_id > clientes.id
+Ref: reservas.mesa_id > mesas_restaurante.id
+Ref: reservas.sede_id > sedes.id
+Ref: rol_permiso.permiso_id > permisos.id
+Ref: rol_permiso.rol_id > roles.id
+Ref: salidas.almacen_destino_id > almacenes.id
+Ref: salidas.almacen_id > almacenes.id
+Ref: salidas.local_id > locales.id
+Ref: salidas.usuario_id > usuarios.id
+Ref: sedes.empresa_id > empresa.id
+Ref: series_comprobante.sede_id > sedes.id
+Ref: sesiones_usuario.usuario_id > usuarios.id
 Ref: stock.almacen_id > almacenes.id
 Ref: stock.producto_id > productos.id
 Ref: stock.proveedor_id > proveedores.id
 Ref: stock_lote.almacen_id > almacenes.id
 Ref: stock_lote.producto_id > productos.id
-Ref: consumo_lote.almacen_id > almacenes.id
-Ref: consumo_lote.producto_id > productos.id
-Ref: consumo_lote.lote_id > stock_lote.lote_id
-
-// --- Compras ---
-Ref: ordenes_compra.almacen_id > almacenes.id
-Ref: ordenes_compra.creado_por > usuarios.id
-Ref: detalle_orden_compra.orden_compra_id > ordenes_compra.id
-Ref: detalle_orden_compra.producto_id > productos.id
-
-// --- Salidas ---
-Ref: salidas.almacen_id > almacenes.id
-Ref: salidas.almacen_destino_id > almacenes.id
-Ref: salidas.local_id > locales.id
-Ref: salidas.usuario_id > usuarios.id
-Ref: detalle_salida.salida_id > salidas.id
-Ref: detalle_salida.producto_id > productos.id
-Ref: detalle_salida.lote_id > stock_lote.lote_id
-
-// --- Mermas ---
-Ref: mermas.almacen_id > almacenes.id
-Ref: mermas.motivo_merma_id > motivos_merma.id
-Ref: mermas.usuario_id > usuarios.id
-Ref: detalle_merma.merma_id > mermas.id
-Ref: detalle_merma.producto_id > productos.id
-Ref: detalle_merma.motivo_merma_id > motivos_merma.id
-
-// --- Trazabilidad ---
-Ref: movimientos.almacen_id > almacenes.id
-Ref: movimientos.almacen_destino_id > almacenes.id
-Ref: movimientos.producto_id > productos.id
-Ref: movimientos.usuario_id > usuarios.id
-Ref: movimientos.orden_compra_id > ordenes_compra.id
-Ref: movimientos.salida_id > salidas.id
-Ref: movimientos.merma_id > mermas.id
-Ref: detalle_movimiento.movimiento_id > movimientos.id
-Ref: detalle_movimiento.producto_id > productos.id
-
-// --- Restaurante ---
-Ref: venta.cocina_id > cocina.cocina_id
+Ref: turnos_trabajo.sede_id > sedes.id
+Ref: turnos_trabajo.usuario_id > usuarios.id
+Ref: usuario_almacen.almacen_id > almacenes.id
+Ref: usuario_almacen.usuario_id > usuarios.id
+Ref: usuarios.rol_id > roles.id
 
 // =====================================================================
 //  AGRUPACION VISUAL POR MODULO
@@ -429,50 +1085,84 @@ TableGroup "1. Seguridad y accesos" {
   permisos
   rol_permiso
   usuario_almacen
+  sesiones_usuario
 }
 
-TableGroup "2. Catalogo maestro" {
+TableGroup "2. Empresa y configuracion" {
+  empresa
+  sedes
+  configuracion
+}
+
+TableGroup "3. Catalogo maestro" {
   categorias
   productos
+  unidades_medida
+  conversiones_unidad
+  producto_precio_historial
   proveedores
+  proveedor_producto
 }
 
-TableGroup "3. Infraestructura" {
+TableGroup "4. Infraestructura" {
   almacenes
   locales
   areas
 }
 
-TableGroup "4. Inventario" {
+TableGroup "5. Inventario" {
   stock
   stock_lote
   consumo_lote
 }
 
-TableGroup "5. Compras (ingresos)" {
+TableGroup "6. Compras (ingresos)" {
   ordenes_compra
   detalle_orden_compra
 }
 
-TableGroup "6. Salidas y traspasos" {
+TableGroup "7. Salidas y traspasos" {
   salidas
   detalle_salida
 }
 
-TableGroup "7. Mermas" {
+TableGroup "8. Mermas" {
   motivos_merma
   mermas
   detalle_merma
 }
 
-TableGroup "8. Trazabilidad" {
+TableGroup "9. Trazabilidad" {
   movimientos
   detalle_movimiento
 }
 
-TableGroup "9. Restaurante" {
+TableGroup "10. Restaurante" {
   mesas_restaurante
   carta
-  cocina
-  venta
+  recetas
+  receta_detalle
+  reservas
 }
+
+TableGroup "11. Punto de venta" {
+  pedidos
+  pedido_detalle
+  pagos
+  comprobantes
+  series_comprobante
+  clientes
+}
+
+TableGroup "12. Caja y personal" {
+  caja_turnos
+  caja_movimientos
+  turnos_trabajo
+}
+
+TableGroup "13. Sistema" {
+  auditoria_log
+  notificaciones
+  notificacion_lectura
+}
+

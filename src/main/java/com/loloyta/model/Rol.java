@@ -7,7 +7,7 @@ import jakarta.persistence.*;
 
 @Entity
 @Table(name = "roles")
-public class Rol {
+public class Rol extends EntidadAuditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -25,9 +25,6 @@ public class Rol {
     @Column(nullable = false)
     private Boolean esSistema = false;
 
-    @Column(nullable = false)
-    private LocalDateTime fechaCreacion;
-
     @OneToMany(mappedBy = "rol")
     private List<Usuario> usuarios;
 
@@ -41,8 +38,8 @@ public class Rol {
 
     @PrePersist
     public void prePersist() {
-        if (fechaCreacion == null) {
-            fechaCreacion = LocalDateTime.now();
+        if (getFechaCreacion() == null) {
+            setFechaCreacion(LocalDateTime.now());
         }
         if (activo == null) {
             activo = true;
@@ -66,9 +63,6 @@ public class Rol {
 
     public Boolean getEsSistema() { return esSistema; }
     public void setEsSistema(Boolean esSistema) { this.esSistema = esSistema; }
-
-    public LocalDateTime getFechaCreacion() { return fechaCreacion; }
-    public void setFechaCreacion(LocalDateTime fechaCreacion) { this.fechaCreacion = fechaCreacion; }
 
     public List<Usuario> getUsuarios() { return usuarios; }
     public void setUsuarios(List<Usuario> usuarios) { this.usuarios = usuarios; }

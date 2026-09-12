@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 
 @Entity
 @Table(name = "detalle_salida")
-public class DetalleSalida {
+public class DetalleSalida extends EntidadAuditable {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -25,7 +25,7 @@ public class DetalleSalida {
 
 	private BigDecimal cantidadDespacho;
 
-	private Double precioUnitario;
+	private BigDecimal precioUnitario;
 
 	public Long getId() { return id; }
 	public void setId(Long id) { this.id = id; }
@@ -42,6 +42,6 @@ public class DetalleSalida {
 	public BigDecimal getCantidadDespacho() { return cantidadDespacho; }
 	public void setCantidadDespacho(BigDecimal cantidadDespacho) { this.cantidadDespacho = cantidadDespacho; }
 
-	public Double getPrecioUnitario() { return precioUnitario; }
-	public void setPrecioUnitario(Double precioUnitario) { this.precioUnitario = precioUnitario; }
+	public BigDecimal getPrecioUnitario() { return precioUnitario; }
+	public void setPrecioUnitario(BigDecimal precioUnitario) { this.precioUnitario = precioUnitario; }
 }

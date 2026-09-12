@@ -154,15 +154,10 @@
 
                         <div class="col-md-4">
                             <label class="form-label">Unidad Medida</label>
-                            <input
-                                type="text"
-                                id="unidad"
-                                class="form-control"
-                                maxlength="20"
-                                required
-                                autocomplete="off"
-                            >
-                            <div class="form-text">Ej.: Kg, Unidad, Caja, Litro.</div>
+                            <select id="unidad" class="form-select" required>
+                                <option value="">Seleccione unidad</option>
+                            </select>
+                            <div class="form-text">Catálogo en Unidades de medida.</div>
                             <div class="invalid-feedback"></div>
                         </div>
 						
@@ -213,6 +208,29 @@
                 </button>
             </div>
 
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalHistorialPrecios" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title mb-0">Historial de precios</h5>
+                    <small class="text-muted" id="historialPreciosProducto"></small>
+                </div>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div style="height: 200px;" class="mb-3"><canvas id="chartHistorialPrecios"></canvas></div>
+                <div class="table-responsive" style="max-height: 260px;">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead><tr><th>Fecha</th><th>Origen</th><th class="text-end">Anterior</th><th class="text-end">Nuevo</th><th class="text-end">Variación</th></tr></thead>
+                        <tbody id="tablaHistorialPrecios"></tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     </div>
 </div>

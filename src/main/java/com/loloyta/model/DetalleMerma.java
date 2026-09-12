@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 
 @Entity
 @Table(name = "detalle_merma")
-public class DetalleMerma {
+public class DetalleMerma extends EntidadAuditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -25,7 +25,7 @@ public class DetalleMerma {
 
     private BigDecimal cantidad;
 
-    private Double precioUnitario;
+    private BigDecimal precioUnitario;
 
     public DetalleMerma() { }
 
@@ -50,6 +50,6 @@ public class DetalleMerma {
     public MotivoMerma getMotivo() { return motivo; }
     public void setMotivo(MotivoMerma motivo) { this.motivo = motivo; }
 
-    public Double getPrecioUnitario() { return precioUnitario; }
-    public void setPrecioUnitario(Double precioUnitario) { this.precioUnitario = precioUnitario; }
+    public BigDecimal getPrecioUnitario() { return precioUnitario; }
+    public void setPrecioUnitario(BigDecimal precioUnitario) { this.precioUnitario = precioUnitario; }
 }

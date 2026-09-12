@@ -17,6 +17,9 @@ import com.loloyta.service.AuthService;
 @Service
 public class AlmacenesServiceImpl implements AlmacenesService {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.loloyta.service.ConfiguracionService configuracionService;
+
     @Autowired
     private AlmacenesRepository almacenesRepository;
     
@@ -40,6 +43,9 @@ public class AlmacenesServiceImpl implements AlmacenesService {
 
     @Override
     public Almacenes guardarAlmacen(Almacenes almacen) {
+        if (almacen.getSedeId() == null) {
+            almacen.setSedeId(configuracionService.sedePrincipalId());
+        }
         if (almacen.getFechaCreacion() == null) {
             almacen.setFechaCreacion(LocalDateTime.now());
         }

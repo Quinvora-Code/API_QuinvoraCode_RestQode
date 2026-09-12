@@ -16,7 +16,15 @@ const permisosPorRuta = {
     "/gastos-productos": "GASTOSPRODUCTOS_VER",
     "/reportes": "STOCK_VER",
     "/ventas-restaurante": "VENTAS_VER",
-    "/admin/carta/carta": "CARTA_VER"
+    "/admin/carta/carta": "CARTA_VER",
+    "/caja": "CAJA_VER",
+    "/clientes": "CLIENTES_VER",
+    "/unidades": "UNIDADES_VER",
+    "/configuracion": "CONFIGURACION_VER",
+    "/reservas": "RESERVAS_VER",
+    "/turnos": "TURNOS_VER",
+    "/auditoria": "AUDITORIA_VER",
+    "/sesiones": "SESIONES_VER"
 };
 
 async function mostrarNotificacionesStock() {
@@ -921,73 +929,90 @@ function aplicarDatosUsuarioEnUI() {
     }
 }
 
+/**
+ * Campana del encabezado: alertas persistentes (stock bajo, lotes por vencer, pedidos
+ * urgentes, insumos insuficientes). Cada usuario ve solo las de los modulos a los que
+ * tiene acceso y marca como leidas las suyas.
+ */
+const DESTINO_NOTIFICACION = {
+    STOCK_BAJO: '/ordenes',
+    LOTE_POR_VENCER: '/stock',
+    STOCK_RECETA_INSUFICIENTE: '/stock',
+    PEDIDO_URGENTE: '/cocina'
+};
+
+const ICONO_NOTIFICACION = {
+    CRITICO: 'bi-exclamation-octagon-fill text-danger',
+    ADVERTENCIA: 'bi-exclamation-triangle-fill text-warning',
+    INFO: 'bi-info-circle-fill text-primary'
+};
+
 async function cargarNotificacionesPanel() {
     try {
-        const response = await fetch('/api/stock/stock-bajo');
+        const response = await fetch('/api/notificaciones');
         if (!response.ok) throw new Error('Error');
 
-        const stocks = await response.json();
+        const data = await response.json();
         const panel = document.getElementById("panelNotificaciones");
         const badge = document.getElementById("badgeNotificaciones");
+        const noLeidas = data.noLeidas || 0;
 
         if (badge) {
-            badge.innerText = stocks ? stocks.length : 0;
-            if (!stocks || stocks.length === 0) {
-                badge.style.display = 'none';
-            } else {
-                badge.style.display = 'inline-block';
-            }
+            badge.innerText = noLeidas > 99 ? '99+' : noLeidas;
+            badge.style.display = noLeidas === 0 ? 'none' : 'inline-block';
         }
+        if (!panel) return;
 
-        if (!stocks || stocks.length === 0) {
+        const items = data.items || [];
+        if (items.length === 0) {
             panel.innerHTML = `
                 <div class="p-4 text-center text-muted small">
                     <i class="bi bi-bell-slash fs-3 d-block mb-2 opacity-50"></i>
-                    No tienes alertas de stock bajo.
-                </div>
-            `;
+                    No tienes alertas pendientes.
+                </div>`;
             return;
         }
 
-        let html = "";
-        stocks.forEach(stock => {
-            const producto = stock.producto || {};
-            const almacen = stock.almacenes || {};
-            const cantidad = stock.cantidad || 0;
-            const min = producto.stockMinimo || 0;
-            const id = producto.id || '';
-
-            html += `
-                <div class="dropdown-item py-2 border-bottom notif-item"
-                     data-id="${id}"
-                     style="cursor: pointer; white-space: normal;">
-                    <div class="fw-bold text-dark" style="font-size: 0.85rem; line-height: 1.2;">
-                        ${escapeHtml(producto.nombre)}
-                    </div>
-                    <div class="text-muted mt-1" style="font-size: 0.75rem;">
-                        ${escapeHtml(almacen.nombre)}
-                    </div>
-                    <div class="text-danger fw-semibold mt-1" style="font-size: 0.8rem;">
-                        Stock: ${cantidad} / Min: ${min}
+        panel.innerHTML = `
+            <div class="d-flex justify-content-between align-items-center px-2 pb-2 border-bottom">
+                <span class="fw-bold small">Alertas</span>
+                ${noLeidas > 0 ? '<button class="btn btn-link btn-sm p-0 text-decoration-none" onclick="marcarTodasNotificaciones(event)">Marcar todas como leídas</button>' : ''}
+            </div>
+        ` + items.map(n => `
+            <div class="dropdown-item py-2 border-bottom notif-item ${n.leida ? 'opacity-50' : ''}"
+                 data-id="${n.id}" data-tipo="${n.tipo}" data-referencia="${n.referenciaId ?? ''}"
+                 style="cursor: pointer; white-space: normal;">
+                <div class="d-flex gap-2">
+                    <i class="bi ${ICONO_NOTIFICACION[n.nivel] || ICONO_NOTIFICACION.INFO} mt-1"></i>
+                    <div>
+                        <div class="fw-bold text-dark" style="font-size: 0.85rem; line-height: 1.2;">${escapeHtml(n.titulo)}</div>
+                        <div class="text-muted mt-1" style="font-size: 0.78rem;">${escapeHtml(n.mensaje)}</div>
+                        <div class="text-muted mt-1" style="font-size: 0.7rem;">${new Date(n.fecha).toLocaleString('es-PE')}</div>
                     </div>
                 </div>
-            `;
-        });
+            </div>`).join('');
 
-        panel.innerHTML = html;
-
-        // 3. Tu lógica original para redirigir a Órdenes se mantiene intacta
-        document.querySelectorAll(".notif-item").forEach(item => {
-            item.addEventListener("click", () => {
-                const id = item.getAttribute("data-id");
-                sessionStorage.setItem("productoParaIngreso", id);
-                cargar({ preventDefault() {} }, "/ordenes");
+        panel.querySelectorAll(".notif-item").forEach(item => {
+            item.addEventListener("click", async () => {
+                await fetch(`/api/notificaciones/${item.dataset.id}/leida`, { method: 'POST' }).catch(() => {});
+                if (item.dataset.tipo === 'STOCK_BAJO' && item.dataset.referencia) {
+                    sessionStorage.setItem("productoParaIngreso", item.dataset.referencia);
+                }
+                const destino = DESTINO_NOTIFICACION[item.dataset.tipo];
+                if (destino) cargar({ preventDefault() {} }, destino);
+                cargarNotificacionesPanel();
             });
         });
 
     } catch (error) {
         console.error("Error cargando notificaciones:", error);
     }
+}
+
+async function marcarTodasNotificaciones(event) {
+    event?.stopPropagation();
+    await fetch('/api/notificaciones/leer-todas', { method: 'POST' }).catch(() => {});
+    cargarNotificacionesPanel();
 }
 
 function closeAllPanels(exceptId = null) {

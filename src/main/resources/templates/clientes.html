@@ -1,0 +1,103 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="section-title">Clientes</h2>
+        <p class="section-subtitle">Clientes para boletas y facturas, con su historial de compras.</p>
+    </div>
+</div>
+
+<div class="toolbar">
+    <div>
+        <button onclick="abrirModalCliente()" class="btn btn-success btn-icon" data-permiso="CLIENTES_VER">
+            <i class="bi bi-plus-circle me-2"></i><span>Nuevo Cliente</span>
+        </button>
+    </div>
+    <div class="toolbar-group">
+        <label class="form-label mb-1">Buscar cliente</label>
+        <div class="search-box">
+            <input type="text" id="buscadorCliente" class="form-control search-input-pro" placeholder="Nombre, documento, teléfono o correo..." autocomplete="off">
+        </div>
+    </div>
+</div>
+
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table table-hover table-striped align-middle mb-0" id="tablaClientes">
+            <thead class="text-center">
+                <tr>
+                    <th style="width:160px;">Documento</th>
+                    <th>Nombre / Razón social</th>
+                    <th style="width:130px;">Teléfono</th>
+                    <th style="width:200px;">Correo</th>
+                    <th style="width:100px;">Compras</th>
+                    <th style="width:140px;">Total comprado</th>
+                    <th style="width:110px;">Estado</th>
+                    <th style="width:90px;">Acciones</th>
+                </tr>
+            </thead>
+            <tbody class="text-center"></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="modalCliente" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title mb-0">Cliente</h5>
+                    <small class="text-muted">El RUC se puede completar desde SUNAT.</small>
+                </div>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="clienteId">
+                <div id="clienteAlerta" class="alert alert-warning d-none py-2"></div>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Tipo de documento</label>
+                        <select id="clienteTipoDocumento" class="form-select">
+                            <option value="DNI">DNI</option>
+                            <option value="RUC">RUC</option>
+                            <option value="CE">Carné de extranjería</option>
+                            <option value="PASAPORTE">Pasaporte</option>
+                            <option value="SIN_DOCUMENTO">Sin documento</option>
+                        </select>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label">Número</label>
+                        <div class="input-group">
+                            <input type="text" id="clienteNumero" class="form-control" maxlength="15">
+                            <button class="btn btn-outline-primary" type="button" onclick="consultarSunatCliente()"><i class="bi bi-search me-1"></i>SUNAT</button>
+                        </div>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label">Nombre o razón social</label>
+                        <input type="text" id="clienteNombre" class="form-control" maxlength="150">
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label">Dirección</label>
+                        <input type="text" id="clienteDireccion" class="form-control" maxlength="200">
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label">Teléfono</label>
+                        <input type="text" id="clienteTelefono" class="form-control" maxlength="30">
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label">Correo</label>
+                        <input type="email" id="clienteCorreo" class="form-control" maxlength="120">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Activo</label>
+                        <select id="clienteActivo" class="form-select"><option value="true">Sí</option><option value="false">No</option></select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button class="btn btn-primary" onclick="guardarCliente()">Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<img src="data:," onerror="initClientes()" style="display:none;">

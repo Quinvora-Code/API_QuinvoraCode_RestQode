@@ -1,11 +1,15 @@
 package com.loloyta.model;
 
+import com.loloyta.model.enums.TipoMovimiento;
+
+import java.math.BigDecimal;
+
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "consumo_lote")
-public class ConsumoLote {
+public class ConsumoLote extends EntidadAuditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -23,11 +27,15 @@ public class ConsumoLote {
     @JoinColumn(name = "almacen_id")
     private Almacenes almacen;
 
-    private String tipoMovimiento;
+    @Enumerated(EnumType.STRING)
+
+    @Column(name = "tipo_movimiento", nullable = false)
+
+    private TipoMovimiento tipoMovimiento;
     private Long referenciaId;
 
-    private Double cantidad;
-    private Double costoUnitario;
+    private BigDecimal cantidad;
+    private BigDecimal costoUnitario;
 
     private LocalDateTime fecha;
 
@@ -66,11 +74,11 @@ public class ConsumoLote {
         this.almacen = almacen;
     }
 
-    public String getTipoMovimiento() {
+    public TipoMovimiento getTipoMovimiento() {
         return tipoMovimiento;
     }
 
-    public void setTipoMovimiento(String tipoMovimiento) {
+    public void setTipoMovimiento(TipoMovimiento tipoMovimiento) {
         this.tipoMovimiento = tipoMovimiento;
     }
 
@@ -82,19 +90,19 @@ public class ConsumoLote {
         this.referenciaId = referenciaId;
     }
 
-    public Double getCantidad() {
+    public BigDecimal getCantidad() {
         return cantidad;
     }
 
-    public void setCantidad(Double cantidad) {
+    public void setCantidad(BigDecimal cantidad) {
         this.cantidad = cantidad;
     }
 
-    public Double getCostoUnitario() {
+    public BigDecimal getCostoUnitario() {
         return costoUnitario;
     }
 
-    public void setCostoUnitario(Double costoUnitario) {
+    public void setCostoUnitario(BigDecimal costoUnitario) {
         this.costoUnitario = costoUnitario;
     }
 

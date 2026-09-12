@@ -16,6 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class LocalesServiceImpl implements LocalesService {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.loloyta.service.ConfiguracionService configuracionService;
+
     @Autowired
     private LocalesRepository localesRepository;
 
@@ -31,6 +34,9 @@ public class LocalesServiceImpl implements LocalesService {
 
     @Override
     public Locales guardarLocal(Locales local) {
+        if (local.getSedeId() == null) {
+            local.setSedeId(configuracionService.sedePrincipalId());
+        }
         if (local.getFechaCreacion() == null) {
             local.setFechaCreacion(LocalDateTime.now());
         }

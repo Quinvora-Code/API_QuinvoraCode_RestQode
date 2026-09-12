@@ -1,5 +1,7 @@
 package com.loloyta.service.impl;
 
+import com.loloyta.model.enums.TipoMovimiento;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -100,7 +102,7 @@ public class MovimientoServiceImpl implements MovimientoService {
 
             for (MovimientoFlatDto m : lista) {
                 BigDecimal cantidad = m.getCantidad() != null ? m.getCantidad() : BigDecimal.ZERO;
-                BigDecimal precio = m.getPrecioActual() != null ? BigDecimal.valueOf(m.getPrecioActual()) : BigDecimal.ZERO;
+                BigDecimal precio = m.getPrecioActual() != null ? m.getPrecioActual() : BigDecimal.ZERO;
                 importeTotal = importeTotal.add(cantidad.multiply(precio));
             }
 
@@ -137,13 +139,13 @@ public class MovimientoServiceImpl implements MovimientoService {
                                                             Pageable pageable) {
         String tipoNormalizado = normalizarTipo(tipo);
 
-        List<Long> ids = repository.findIdsByFilters(tipoNormalizado, fechaDesde, fechaHasta, pageable);
+        List<Long> ids = repository.findIdsByFilters(tipoEnum(tipoNormalizado), fechaDesde, fechaHasta, pageable);
         if (ids.isEmpty()) {
             return Page.empty(pageable);
         }
 
         List<MovimientoResumenDto> resumen = construirResumen(ids);
-        long total = repository.countByFilters(tipoNormalizado, fechaDesde, fechaHasta);
+        long total = repository.countByFilters(tipoEnum(tipoNormalizado), fechaDesde, fechaHasta);
 
         return new PageImpl<>(resumen, pageable, total);
     }
@@ -190,7 +192,7 @@ public class MovimientoServiceImpl implements MovimientoService {
             BigDecimal importeTotal = BigDecimal.ZERO;
             for (MovimientoFlatDto m : lista) {
                 BigDecimal cantidad = m.getCantidad() != null ? m.getCantidad() : BigDecimal.ZERO;
-                BigDecimal precio = m.getPrecioActual() != null ? BigDecimal.valueOf(m.getPrecioActual()) : BigDecimal.ZERO;
+                BigDecimal precio = m.getPrecioActual() != null ? m.getPrecioActual() : BigDecimal.ZERO;
                 importeTotal = importeTotal.add(cantidad.multiply(precio));
             }
 
@@ -224,7 +226,7 @@ public class MovimientoServiceImpl implements MovimientoService {
 
         Movimiento m = new Movimiento();
 
-        m.setTipo("INGRESO");
+        m.setTipo(TipoMovimiento.INGRESO);
         m.setCantidad(cantidad);
         m.setFecha(LocalDateTime.now());
 
@@ -241,7 +243,7 @@ public class MovimientoServiceImpl implements MovimientoService {
 
         Movimiento m = new Movimiento();
 
-        m.setTipo("SALIDA");
+        m.setTipo(TipoMovimiento.SALIDA);
         m.setCantidad(cantidad);
         m.setFecha(LocalDateTime.now());
 
@@ -304,7 +306,7 @@ public class MovimientoServiceImpl implements MovimientoService {
 
         MovimientoDetalleDto dto = new MovimientoDetalleDto();
         dto.setReferencia(referencia);
-        dto.setTipo(primero.getTipo());
+        dto.setTipo(nombreEnum(primero.getTipo()));
         dto.setFecha(primero.getFecha());
         dto.setAlmacenNombre(primero.getAlmacen() != null ? primero.getAlmacen().getNombre() : null);
         dto.setAlmacenDestinoNombre(
@@ -332,9 +334,9 @@ public class MovimientoServiceImpl implements MovimientoService {
 
             dto.setOrdenCompraId(oc.getId());
             dto.setOrdenCompraFecha(oc.getFecha());
-            dto.setOrdenCompraMetodoPago(oc.getMetodoPago());
+            dto.setOrdenCompraMetodoPago(nombreEnum(oc.getMetodoPago()));
             dto.setOrdenCompraMontoTotal(oc.getMontoTotal());
-            dto.setOrdenCompraEstado(oc.getEstado());
+            dto.setOrdenCompraEstado(nombreEnum(oc.getEstado()));
 
             List<DetalleOrdenCompra> detalles = detalleOrdenCompraRepository.findByOrdenCompraId(oc.getId());
 
@@ -353,22 +355,22 @@ public class MovimientoServiceImpl implements MovimientoService {
                 item.setUnidadMedida(p.getUnidadMedida());
                 item.setStockMinimo(p.getStockMinimo());
                 item.setActivo(p.getActivo());
-                item.setPrecioActual(precio.doubleValue());
+                item.setPrecioActual(precio);
                 item.setCantidad(cantidad);
                 item.setImporte(importe);
-                item.setMetodoPago(d.getMetodoPago());
+                item.setMetodoPago(nombreEnum(d.getMetodoPago()));
 
                 items.add(item);
                 total = total.add(importe);
             }
         }
 
-        else if (primero.getSalida() != null && !"TRASPASO".equalsIgnoreCase(primero.getTipo())) {
+        else if (primero.getSalida() != null && primero.getTipo() != TipoMovimiento.TRASPASO) {
             Salida salida = primero.getSalida();
 
             dto.setSalidaId(salida.getId());
             dto.setSalidaFecha(salida.getFecha());
-            dto.setSalidaEstado(salida.getEstado());
+            dto.setSalidaEstado(nombreEnum(salida.getEstado()));
             dto.setLocalDestinoNombre(
                     salida.getLocales() != null ? salida.getLocales().getNombre() : null
             );
@@ -382,7 +384,7 @@ public class MovimientoServiceImpl implements MovimientoService {
 
                 BigDecimal cantidad = d.getCantidadDespacho() != null ? d.getCantidadDespacho() : BigDecimal.ZERO;
                 BigDecimal precio = p.getPrecioActual() != null
-                        ? BigDecimal.valueOf(p.getPrecioActual())
+                        ? p.getPrecioActual()
                         : BigDecimal.ZERO;
                 BigDecimal importe = cantidad.multiply(precio);
 
@@ -404,7 +406,7 @@ public class MovimientoServiceImpl implements MovimientoService {
         }
         
         
-        else if ("TRASPASO".equalsIgnoreCase(primero.getTipo())) {
+        else if (primero.getTipo() == TipoMovimiento.TRASPASO) {
 
          List<MovimientoDetalleItemDto> itemsTraspaso = new ArrayList<>();
 
@@ -431,7 +433,7 @@ public class MovimientoServiceImpl implements MovimientoService {
             item.setStockDespuesDestino(d.getStockDespuesDestino());
 
             BigDecimal precio = p.getPrecioActual() != null
-                    ? BigDecimal.valueOf(p.getPrecioActual())
+                    ? p.getPrecioActual()
                     : BigDecimal.ZERO;
 
             BigDecimal importe = d.getCantidad() != null
@@ -458,7 +460,7 @@ public class MovimientoServiceImpl implements MovimientoService {
 
             dto.setMermaId(merma.getId());
             dto.setMermaFecha(merma.getFecha());
-            dto.setMermaEstado(merma.getEstado());
+            dto.setMermaEstado(nombreEnum(merma.getEstado()));
             dto.setMermaObservacion(merma.getObservacion());
 
             if (merma.getMotivo() != null) {
@@ -473,7 +475,7 @@ public class MovimientoServiceImpl implements MovimientoService {
 
                 BigDecimal cantidad = d.getCantidad() != null ? d.getCantidad() : BigDecimal.ZERO;
                 BigDecimal precio = p.getPrecioActual() != null
-                        ? BigDecimal.valueOf(p.getPrecioActual())
+                        ? p.getPrecioActual()
                         : BigDecimal.ZERO;
                 BigDecimal importe = cantidad.multiply(precio);
 
@@ -504,5 +506,20 @@ public class MovimientoServiceImpl implements MovimientoService {
         dto.setImporteTotalCalculado(total);
 
         return dto;
+    }
+
+    /** Los DTOs exponen estados y tipos como texto para el front. */
+    private static String nombreEnum(Enum<?> valor) {
+        return valor == null ? null : valor.name();
+    }
+
+    /** El filtro llega como texto desde el front; vacio o desconocido significa "todos". */
+    private static TipoMovimiento tipoEnum(String tipo) {
+        if (tipo == null || tipo.isBlank()) return null;
+        try {
+            return TipoMovimiento.valueOf(tipo.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }

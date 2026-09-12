@@ -1,5 +1,7 @@
 package com.loloyta.dto;
 
+import java.math.BigDecimal;
+
 import java.time.LocalDateTime;
 
 public class OrdenCompraInfoDto {
@@ -7,7 +9,7 @@ public class OrdenCompraInfoDto {
     private Long id;
     private LocalDateTime fecha;
     private String metodoPago;
-    private Double montoTotal;
+    private BigDecimal montoTotal;
     private String estado;
 
     public OrdenCompraInfoDto() {
@@ -37,11 +39,11 @@ public class OrdenCompraInfoDto {
         this.metodoPago = metodoPago;
     }
 
-    public Double getMontoTotal() {
+    public BigDecimal getMontoTotal() {
         return montoTotal;
     }
 
-    public void setMontoTotal(Double montoTotal) {
+    public void setMontoTotal(BigDecimal montoTotal) {
         this.montoTotal = montoTotal;
     }
 

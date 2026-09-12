@@ -285,6 +285,7 @@
         <th>Pedido</th>
         <th>Detalle</th>
         <th>Precio</th>
+        <th>Cocina</th>
         <th class="text-center">Acciones</th>
       </tr>
       </thead>
@@ -302,8 +303,8 @@
   <button class="btn btn-success" onclick="enviarPedidos()">
     <i class="bi bi-check-circle me-1"></i> Enviar a Cocina
   </button>
-  <button class="btn btn-primary" onclick="confirmarPago()">
-    <i class="bi bi-cash-coin me-1"></i> Confirmar Pago
+  <button class="btn btn-primary" onclick="abrirCobro()">
+    <i class="bi bi-cash-coin me-1"></i> Cobrar
   </button>
   <button class="btn btn-light text-dark border" onclick="abrirModalMigrarMesa()">
     <i class="bi bi-arrow-left-right me-1"></i> Migrar pedido
@@ -320,6 +321,84 @@
       <div class="modal-body p-4">
         <div id="gridMesasMigrar" class="mesas-migrar-container">
         </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Cobro de la cuenta -->
+<div class="modal fade" id="modalCobro" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg" style="border-radius: 20px;">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold" style="color: #1a2b4c;">Cobrar cuenta</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body p-4">
+        <div id="cobroAvisoCaja" class="alert alert-warning py-2 d-none">
+          No hay una caja abierta: el cobro se registrará sin turno de caja.
+        </div>
+        <div id="cobroAlerta" class="alert alert-danger py-2 d-none"></div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Subtotal</label>
+            <div class="form-control bg-light">S/ <span id="cobroSubtotal">0.00</span></div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Descuento (S/)</label>
+            <input type="number" id="cobroDescuento" class="form-control" min="0" step="0.01" value="0" oninput="actualizarResumenCobro()">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Total a cobrar</label>
+            <div class="form-control bg-light fw-bold fs-5">S/ <span id="cobroTotal">0.00</span></div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="mb-0 fw-bold">Pagos</h6>
+          <button type="button" class="btn btn-sm btn-outline-primary" onclick="agregarFilaPago('TARJETA')">+ Agregar otro medio de pago</button>
+        </div>
+        <div id="cobroPagos"></div>
+        <div class="d-flex justify-content-between small mt-1 mb-3">
+          <span>Pagado: S/ <b id="cobroPagado">0.00</b> · Vuelto: S/ <b id="cobroVuelto">0.00</b></span>
+          <span id="cobroDiferencia"></span>
+        </div>
+
+        <h6 class="fw-bold">Comprobante</h6>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <select id="cobroTipoComprobante" class="form-select" onchange="actualizarCamposCliente()">
+              <option value="TICKET">Ticket</option>
+              <option value="BOLETA">Boleta</option>
+              <option value="FACTURA">Factura</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <select id="cobroTipoDocumento" class="form-select" onchange="actualizarCamposCliente()">
+              <option value="SIN_DOCUMENTO">Sin documento</option>
+              <option value="DNI">DNI</option>
+              <option value="RUC">RUC</option>
+              <option value="CE">Carné extranjería</option>
+            </select>
+          </div>
+          <div class="col-md-5">
+            <div id="cobroBloqueCliente" class="input-group d-none">
+              <input type="text" id="cobroNumeroDocumento" class="form-control" placeholder="Número de documento">
+              <button type="button" class="btn btn-outline-secondary" onclick="buscarClienteCobro()">Buscar</button>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <input type="text" id="cobroNombreCliente" class="form-control" placeholder="Nombre o razón social">
+          </div>
+          <div class="col-md-6">
+            <input type="text" id="cobroDireccionCliente" class="form-control" placeholder="Dirección (opcional)">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-0">
+        <button class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+        <button id="btnConfirmarCobro" class="btn btn-success fw-bold px-4" onclick="confirmarCobro()">Confirmar cobro</button>
       </div>
     </div>
   </div>

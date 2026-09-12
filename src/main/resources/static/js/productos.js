@@ -11,6 +11,7 @@ function initProductos() {
     modalProducto = new bootstrap.Modal(modalElement);
 
     cargarCategorias();
+    cargarUnidadesProducto();
     initTablaProductos();
     initEventosProducto();
 	actualizarBotonLimpiarBuscadorProducto();
@@ -163,6 +164,10 @@ function filaProducto(p) {
             <td class="td-acciones">
                 <div class="d-flex justify-content-center gap-2">
                     <button class="btn btn-sm btn-warning" onclick='editarProducto(${JSON.stringify(producto)})'>✏️</button>
+                    <button class="btn btn-sm btn-outline-secondary" title="Historial de precios"
+                            onclick='verHistorialPrecios(${p.id}, ${JSON.stringify(p.nombre || "")})'>
+                        <i class="bi bi-graph-up"></i>
+                    </button>
                     <button
                         class="btn btn-sm ${p.activo ? "btn-danger" : "btn-success"}"
                         onclick='toggleActivo(${p.id}, ${!!p.activo})'>
@@ -738,4 +743,65 @@ function resaltarPrimeraFilaProducto() {
     setTimeout(() => {
         fila.classList.remove("table-success");
     }, 2200);
+}
+
+// ---------------- Unidades de medida ----------------
+
+async function cargarUnidadesProducto() {
+    const select = document.getElementById("unidad");
+    if (!select) return;
+    try {
+        const unidades = await (await fetch("/api/unidades?soloActivas=true")).json();
+        select.innerHTML = '<option value="">Seleccione unidad</option>' +
+            unidades.map(u => `<option value="${escapeHtml(u.codigo)}">${escapeHtml(u.codigo)} - ${escapeHtml(u.nombre)}</option>`).join("");
+    } catch (error) {
+        console.error("No se pudieron cargar las unidades de medida:", error);
+    }
+}
+
+// ---------------- Historial de precios ----------------
+
+let chartHistorialPrecios = null;
+
+async function verHistorialPrecios(productoId, nombre) {
+    document.getElementById("historialPreciosProducto").textContent = nombre;
+    const tbody = document.getElementById("tablaHistorialPrecios");
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Cargando...</td></tr>';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("modalHistorialPrecios")).show();
+
+    try {
+        const historial = await (await fetch(`/api/productos/${productoId}/historial-precios`)).json();
+        const origen = { MANUAL: "Edición manual", ORDEN_COMPRA: "Orden de compra", CARGA_INICIAL: "Precio inicial" };
+
+        tbody.innerHTML = historial.length ? historial.map(h => {
+            const anterior = h.precioAnterior == null ? null : Number(h.precioAnterior);
+            const nuevo = Number(h.precioNuevo);
+            const variacion = anterior ? ((nuevo - anterior) / anterior) * 100 : null;
+            const color = variacion == null ? "" : (variacion > 0 ? "text-danger" : "text-success");
+            return `<tr>
+                <td>${new Date(h.fecha).toLocaleString("es-PE")}</td>
+                <td>${origen[h.origen] || h.origen}${h.referenciaId ? ` #${h.referenciaId}` : ""}</td>
+                <td class="text-end">${anterior == null ? "-" : formatearMoneda(anterior)}</td>
+                <td class="text-end fw-semibold">${formatearMoneda(nuevo)}</td>
+                <td class="text-end ${color}">${variacion == null ? "-" : (variacion > 0 ? "+" : "") + variacion.toFixed(1) + "%"}</td>
+            </tr>`;
+        }).join("") : '<tr><td colspan="5" class="text-center text-muted">Sin cambios registrados.</td></tr>';
+
+        const lienzo = document.getElementById("chartHistorialPrecios");
+        if (lienzo && typeof Chart !== "undefined") {
+            const cronologico = [...historial].reverse();
+            chartHistorialPrecios?.destroy();
+            chartHistorialPrecios = new Chart(lienzo, {
+                type: "line",
+                data: {
+                    labels: cronologico.map(h => new Date(h.fecha).toLocaleDateString("es-PE")),
+                    datasets: [{ data: cronologico.map(h => Number(h.precioNuevo)), borderColor: "#7a1c1c",
+                                 backgroundColor: "rgba(122,28,28,.1)", fill: true, tension: .3, stepped: true }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+        }
+    } catch (error) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger">No se pudo cargar el historial.</td></tr>`;
+    }
 }

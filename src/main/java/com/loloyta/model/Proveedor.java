@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "proveedores")
-public class Proveedor {
+public class Proveedor extends EntidadAuditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -25,9 +25,6 @@ public class Proveedor {
 
     private Boolean activo;
 
-    @Column(name = "fecha_creacion")
-    private LocalDateTime fechaCreacion;
-
     public Proveedor() {
     }
 
@@ -42,7 +39,7 @@ public class Proveedor {
         this.estadoSunat = estadoSunat;
         this.condicionSunat = condicionSunat;
         this.activo = activo;
-        this.fechaCreacion = fechaCreacion;
+        setFechaCreacion(fechaCreacion);
     }
 
     public Long getId() { return id; }
@@ -70,7 +67,4 @@ public class Proveedor {
 
     public Boolean getActivo() { return activo; }
     public void setActivo(Boolean activo) { this.activo = activo; }
-
-    public LocalDateTime getFechaCreacion() { return fechaCreacion; }
-    public void setFechaCreacion(LocalDateTime fechaCreacion) { this.fechaCreacion = fechaCreacion; }
 }

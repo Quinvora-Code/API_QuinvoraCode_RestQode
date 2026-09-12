@@ -1,0 +1,63 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="section-title">Auditoría de cambios</h2>
+        <p class="section-subtitle">Quién creó, modificó o eliminó cada registro, cuándo y qué valores cambió.</p>
+    </div>
+</div>
+
+<div class="toolbar">
+    <div class="toolbar-group" style="max-width:180px;"><label class="form-label mb-1">Desde</label><input type="date" id="auditoriaDesde" class="form-control"></div>
+    <div class="toolbar-group" style="max-width:180px;"><label class="form-label mb-1">Hasta</label><input type="date" id="auditoriaHasta" class="form-control"></div>
+    <div class="toolbar-group" style="max-width:200px;">
+        <label class="form-label mb-1">Acción</label>
+        <select id="auditoriaAccion" class="form-select">
+            <option value="">Todas</option><option value="CREAR">Creación</option><option value="ACTUALIZAR">Modificación</option><option value="ELIMINAR">Eliminación</option>
+        </select>
+    </div>
+    <div class="toolbar-group">
+        <label class="form-label mb-1">Buscar</label>
+        <div class="search-box"><input type="text" id="auditoriaBuscador" class="form-control" placeholder="Tabla, usuario, id de registro o campo..."></div>
+    </div>
+</div>
+
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table table-hover table-striped align-middle mb-0" id="tablaAuditoria">
+            <thead class="text-center">
+                <tr>
+                    <th style="width:160px;">Fecha</th>
+                    <th style="width:180px;">Usuario</th>
+                    <th style="width:130px;">Acción</th>
+                    <th style="width:180px;">Registro</th>
+                    <th>Campos modificados</th>
+                    <th style="width:70px;">Ver</th>
+                </tr>
+            </thead>
+            <tbody class="text-center"></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="modalAuditoriaDetalle" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title mb-0" id="auditoriaDetalleTitulo">Detalle del cambio</h5>
+                    <small class="text-muted" id="auditoriaDetalleSubtitulo"></small>
+                </div>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive" style="max-height: 460px;">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead><tr><th style="width:220px;">Campo</th><th>Valor anterior</th><th>Valor nuevo</th></tr></thead>
+                        <tbody id="auditoriaDetalleCuerpo"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<img src="data:," onerror="initAuditoria()" style="display:none;">

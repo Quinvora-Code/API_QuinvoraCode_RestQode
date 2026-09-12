@@ -24,6 +24,15 @@
     <a href="#" class="sidebar-link" data-permiso="COCINA_VER" onclick="cargar(event, '/cocina', this)">
       <i class="bi bi-fire"></i> <span>Panel de Cocina</span>
     </a>
+    <a href="#" class="sidebar-link" data-permiso="CAJA_VER" onclick="cargar(event, '/caja', this)">
+      <i class="bi bi-safe"></i> <span>Caja</span>
+    </a>
+    <a href="#" class="sidebar-link" data-permiso="CLIENTES_VER" onclick="cargar(event, '/clientes', this)">
+      <i class="bi bi-person-vcard"></i> <span>Clientes</span>
+    </a>
+    <a href="#" class="sidebar-link" data-permiso="RESERVAS_VER" onclick="cargar(event, '/reservas', this)">
+      <i class="bi bi-calendar-event"></i> <span>Reservas</span>
+    </a>
 
     <!-- INVENTARIO -->
     <div class="sidebar-subtitle">Inventario y Logística</div>
@@ -37,6 +46,7 @@
         <a href="#" data-permiso="CARTA_VER" onclick="cargar(event, '/admin/carta/carta', this)">Menú y Carta</a>
         <a href="#" data-permiso="STOCK_VER" onclick="cargar(event, '/stock', this)">Inventario Actual</a>
         <a href="#" data-permiso="STOCK_VER" onclick="cargar(event, '/stock-auditoria', this)">Auditoría de Stock</a>
+        <a href="#" data-permiso="UNIDADES_VER" onclick="cargar(event, '/unidades', this)">Unidades de Medida</a>
       </div>
     </div>
 
@@ -90,7 +100,20 @@
       <div class="collapse sidebar-submenu" id="menuUsers">
         <a href="#" data-permiso="USUARIOS_VER" onclick="cargar(event, '/usuarios', this)">Usuarios</a>
         <a href="#" data-permiso="ROLES_VER" onclick="cargar(event, '/roles', this)">Roles y Permisos</a>
+        <a href="#" data-permiso="TURNOS_VER" onclick="cargar(event, '/turnos', this)">Turnos del Personal</a>
       </div>
     </div>
+
+    <!-- SISTEMA -->
+    <div class="sidebar-subtitle">Sistema</div>
+    <a href="#" class="sidebar-link" data-permiso="CONFIGURACION_VER" onclick="cargar(event, '/configuracion', this)">
+      <i class="bi bi-gear"></i> <span>Configuración</span>
+    </a>
+    <a href="#" class="sidebar-link" data-permiso="AUDITORIA_VER" onclick="cargar(event, '/auditoria', this)">
+      <i class="bi bi-clipboard-data"></i> <span>Auditoría de Cambios</span>
+    </a>
+    <a href="#" class="sidebar-link" data-permiso="SESIONES_VER" onclick="cargar(event, '/sesiones', this)">
+      <i class="bi bi-person-lock"></i> <span>Sesiones y Bloqueos</span>
+    </a>
   </div>
 </aside>

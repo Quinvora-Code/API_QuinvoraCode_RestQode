@@ -7,7 +7,14 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "almacenes")
-public class Almacenes {
+public class Almacenes extends EntidadAuditable {
+
+    /** Sede a la que pertenece. Se asigna la sede principal si no se indica. */
+    @Column(name = "sede_id")
+    private Long sedeId;
+
+    public Long getSedeId() { return sedeId; }
+    public void setSedeId(Long sedeId) { this.sedeId = sedeId; }
 	@Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -19,9 +26,6 @@ public class Almacenes {
 
     private Boolean activo;
 
-    @Column(name = "fecha_creacion")
-    private LocalDateTime fechaCreacion;
-
     @Transient
     private BigDecimal valorTotal;
 
@@ -31,7 +35,7 @@ public class Almacenes {
 
     public Almacenes(String nombre, LocalDateTime fechaCreacion, Boolean activo, String ubicacion) {
         this.nombre = nombre;
-        this.fechaCreacion = fechaCreacion;
+        setFechaCreacion(fechaCreacion);
         this.activo = activo;
         this.ubicacion = ubicacion;
     }
@@ -58,14 +62,6 @@ public class Almacenes {
 
     public void setUbicacion(String ubicacion) {
         this.ubicacion = ubicacion;
-    }
-
-    public LocalDateTime getFechaCreacion() {
-        return fechaCreacion;
-    }
-
-    public void setFechaCreacion(LocalDateTime fechaCreacion) {
-        this.fechaCreacion = fechaCreacion;
     }
 
     public BigDecimal getValorTotal() {

@@ -240,7 +240,7 @@ public class StockServiceImpl implements StockService {
                 && Boolean.TRUE.equals(s.getProducto().getActivo())
                 && s.getCantidad() != null 
                 && s.getProducto().getStockMinimo() != null
-                && s.getCantidad().doubleValue() <= s.getProducto().getStockMinimo())
+                && s.getCantidad().compareTo(s.getProducto().getStockMinimo()) <= 0)
             .toList();
     }
 
@@ -252,7 +252,7 @@ public class StockServiceImpl implements StockService {
                 && Boolean.TRUE.equals(s.getProducto().getActivo())
                 && s.getCantidad() != null 
                 && s.getProducto().getStockMinimo() != null
-                && s.getCantidad().doubleValue() <= s.getProducto().getStockMinimo())
+                && s.getCantidad().compareTo(s.getProducto().getStockMinimo()) <= 0)
             .toList();
     }
 }

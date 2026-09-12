@@ -1,5 +1,7 @@
 package com.loloyta.controller;
 
+import java.math.BigDecimal;
+
 import com.loloyta.dto.PaginaDto;
 import com.loloyta.model.Carta;
 import com.loloyta.repository.CartaRepository;
@@ -58,7 +60,8 @@ public class CartaController {
 
         List<Carta> items = cartaRepository.findAll();
         long disponibles = items.stream().filter(Carta::isDisponible).count();
-        double precioPromedio = items.stream().mapToDouble(Carta::getPrecio).average().orElse(0);
+        double precioPromedio = items.stream().map(Carta::getPrecio).filter(java.util.Objects::nonNull)
+                .mapToDouble(BigDecimal::doubleValue).average().orElse(0);
 
         return Map.of(
                 "total", items.size(),
@@ -108,7 +111,7 @@ public class CartaController {
         if (item.getTipo() == null) {
             throw new IllegalStateException("Selecciona el tipo del item.");
         }
-        if (item.getPrecio() <= 0) {
+        if (item.getPrecio() == null || item.getPrecio().compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalStateException("El precio debe ser mayor a 0.");
         }
     }

@@ -1,106 +1,79 @@
 package com.loloyta.controller;
 
-import com.loloyta.model.Cocina;
 import com.loloyta.model.EstadoCocina;
-import com.loloyta.service.CocinaService;
 import com.loloyta.service.AutorizacionService;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
+import com.loloyta.service.PedidoService;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
-import java.util.Map;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
+/** Panel de cocina (KDS): lee las comandas de las cuentas abiertas. */
 @Controller
 public class CocinaController {
 
-    @Autowired
-    private CocinaService cocinaService;
+    private final PedidoService pedidoService;
+    private final AutorizacionService autorizacionService;
+    private final SimpMessagingTemplate template;
 
-    @Autowired
-    private AutorizacionService autorizacionService;
-
-    @Autowired
-    private SimpMessagingTemplate template;
+    public CocinaController(PedidoService pedidoService, AutorizacionService autorizacionService, SimpMessagingTemplate template) {
+        this.pedidoService = pedidoService;
+        this.autorizacionService = autorizacionService;
+        this.template = template;
+    }
 
     @GetMapping("/cocina")
-    public String mostrarCocina(Model model) {
+    public String mostrarCocina() {
         autorizacionService.validarPermiso("COCINA_VER");
-        List<Cocina> pedidos = cocinaService.listarCocina();
-        model.addAttribute("cocina", pedidos);
         return "cocina";
-    }
-
-    @GetMapping("/mesa/{num}/pedidos")
-    @ResponseBody
-    public List<Cocina> listarPorMesa(@PathVariable("num") int num) {
-        return cocinaService.listarPorMesa(num);
-    }
-
-    /**
-     * Cambia el estado de un pedido. Acepta {"estado":"PREPARANDO"} y, por compatibilidad
-     * con el formato anterior, también {"activo":true|false}.
-     */
-    @PutMapping("/cocina/{id}")
-    @ResponseBody
-    public Cocina actualizar(@PathVariable int id, @RequestBody Map<String, Object> payload) {
-        Cocina updatedCocina = cocinaService.cambiarEstado(id, estadoDesdePayload(payload));
-        if (updatedCocina != null) {
-            template.convertAndSend("/topic/estadoCambiado", updatedCocina);
-        }
-        return updatedCocina;
-    }
-
-    private EstadoCocina estadoDesdePayload(Map<String, Object> payload) {
-        Object estado = payload.get("estado");
-        if (estado != null) {
-            return EstadoCocina.valueOf(estado.toString().toUpperCase());
-        }
-        // Compatibilidad con el formato anterior basado en el flag "activo"
-        return Boolean.TRUE.equals(payload.get("activo")) ? EstadoCocina.RECIBIDO : EstadoCocina.LISTO;
-    }
-
-    @PostMapping("/mesa/vaciarPedidos")
-    @ResponseBody
-    public String vaciarPedidosDeMesa(@RequestBody int numeroMesa) {
-        cocinaService.eliminarPedidosPorMesa(numeroMesa);
-        return "Mesa " + numeroMesa + " vaciada correctamente";
     }
 
     @GetMapping("/api/cocina/paginados")
     @ResponseBody
-    public Page<Cocina> listarPaginado(
+    public Page<Map<String, Object>> listarPaginado(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "8") int size,
             @RequestParam(required = false) EstadoCocina estado,
             @RequestParam(required = false) Integer mesa,
             @RequestParam(defaultValue = "false") boolean urgentes) {
-
-        return cocinaService.listarKds(estado, mesa, urgentes, page, size);
+        return pedidoService.listarCocina(estado, mesa, urgentes, page, size);
     }
 
-    /** Contador de pedidos urgentes, para el badge del filtro. */
     @GetMapping("/api/cocina/urgentes/count")
     @ResponseBody
     public Map<String, Long> contarUrgentes() {
-        return Map.of("total", cocinaService.contarUrgentes());
+        return Map.of("total", pedidoService.contarUrgentes());
+    }
+
+    @PutMapping("/cocina/{id}")
+    @ResponseBody
+    public Map<String, Object> actualizar(@PathVariable Long id, @RequestBody Map<String, Object> payload) {
+        List<Map<String, Object>> actualizados = pedidoService.cambiarEstadoCocina(List.of(id), estadoDe(payload));
+        actualizados.forEach(c -> template.convertAndSend("/topic/estadoCambiado", (Object) c));
+        return actualizados.isEmpty() ? Map.of() : actualizados.get(0);
     }
 
     @PostMapping("/api/cocina/estado-masivo")
     @ResponseBody
     public ResponseEntity<?> actualizarMasivo(@RequestBody Map<String, Object> payload) {
         @SuppressWarnings("unchecked")
-        List<Integer> ids = (List<Integer>) payload.get("ids");
+        List<Number> ids = (List<Number>) payload.get("ids");
+        List<Long> idsLong = ids == null ? List.of() : ids.stream().map(Number::longValue).toList();
 
-        List<Cocina> actualizados = cocinaService.cambiarEstadoMasivo(ids, estadoDesdePayload(payload));
-        actualizados.forEach(pedido -> template.convertAndSend("/topic/estadoCambiado", pedido));
-
+        pedidoService.cambiarEstadoCocina(idsLong, estadoDe(payload))
+                .forEach(c -> template.convertAndSend("/topic/estadoCambiado", (Object) c));
         return ResponseEntity.ok(Map.of("mensaje", "Actualizados correctamente"));
     }
 
-
+    private EstadoCocina estadoDe(Map<String, Object> payload) {
+        Object estado = payload.get("estado");
+        if (estado == null) {
+            throw new IllegalStateException("Indica el estado.");
+        }
+        return EstadoCocina.valueOf(estado.toString().toUpperCase());
+    }
 }

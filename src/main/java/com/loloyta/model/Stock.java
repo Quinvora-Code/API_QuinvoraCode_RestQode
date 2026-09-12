@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
         @UniqueConstraint(columnNames = {"almacen_id", "producto_id"})
     }
 )
-public class Stock {
+public class Stock extends EntidadAuditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

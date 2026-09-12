@@ -1,5 +1,7 @@
 package com.loloyta.model;
 
+import java.math.BigDecimal;
+
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
@@ -10,7 +12,26 @@ import jakarta.validation.constraints.NotNull;
 
 @Entity
 @Table(name = "productos")
-public class Producto {
+public class Producto extends EntidadAuditable {
+
+    /**
+     * Fuente de verdad de la unidad. La columna unidad_medida (texto) se conserva como
+     * codigo desnormalizado para listados y reportes, y se sincroniza sola al guardar.
+     */
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "unidad_medida_id")
+    private UnidadMedida unidad;
+
+    public UnidadMedida getUnidad() { return unidad; }
+    public void setUnidad(UnidadMedida unidad) { this.unidad = unidad; }
+
+    @PrePersist
+    @PreUpdate
+    protected void sincronizarCodigoUnidad() {
+        if (unidad != null && unidad.getCodigo() != null) {
+            unidadMedida = unidad.getCodigo();
+        }
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -36,30 +57,27 @@ public class Producto {
     @NotNull(message = "El stock mínimo es obligatorio")
     @DecimalMin(value = "0.0", inclusive = true, message = "El stock mínimo no puede ser negativo")
     @Column(name = "stock_minimo")
-    private Double stockMinimo;
+    private BigDecimal stockMinimo;
 
     @NotNull(message = "El estado activo es obligatorio")
     private Boolean activo;
-
-    @Column(name = "fecha_creacion")
-    private LocalDateTime fechaCreacion;
     
     @NotNull(message = "El precio es obligatorio")
     @DecimalMin(value = "0.0", inclusive = true, message = "El precio no puede ser negativo")
     @Column(name = "precio_actual")
-    private Double precioActual;
+    private BigDecimal precioActual;
 
     public Producto() {
     }
 
-    public Producto(String nombre, String descripcion, Categorias categoria, String unidadMedida, Double stockMinimo, Boolean activo, LocalDateTime fechaCreacion, Double precioActual) {
+    public Producto(String nombre, String descripcion, Categorias categoria, String unidadMedida, BigDecimal stockMinimo, Boolean activo, LocalDateTime fechaCreacion, BigDecimal precioActual) {
         this.nombre = nombre;
         this.descripcion = descripcion;
         this.categoria = categoria;
         this.unidadMedida = unidadMedida;
         this.stockMinimo = stockMinimo;
         this.activo = activo;
-        this.fechaCreacion = fechaCreacion;
+        setFechaCreacion(fechaCreacion);
         this.precioActual = precioActual;
     }
 
@@ -103,11 +121,11 @@ public class Producto {
         this.categoria = categoria;
     }
 
-    public Double getStockMinimo() {
+    public BigDecimal getStockMinimo() {
         return stockMinimo;
     }
 
-    public void setStockMinimo(Double stockMinimo) {
+    public void setStockMinimo(BigDecimal stockMinimo) {
         this.stockMinimo = stockMinimo;
     }
 
@@ -119,19 +137,11 @@ public class Producto {
         this.activo = activo;
     }
 
-    public LocalDateTime getFechaCreacion() {
-        return fechaCreacion;
-    }
-
-    public void setFechaCreacion(LocalDateTime fechaCreacion) {
-        this.fechaCreacion = fechaCreacion;
-    }
-
-	public Double getPrecioActual() {
+	public BigDecimal getPrecioActual() {
 		return precioActual;
 	}
 
-	public void setPrecioActual(Double precioActual) {
+	public void setPrecioActual(BigDecimal precioActual) {
 		this.precioActual = precioActual;
 	}
     

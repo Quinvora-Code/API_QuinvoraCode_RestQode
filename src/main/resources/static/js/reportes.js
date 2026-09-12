@@ -119,10 +119,46 @@ const DEFINICION_REPORTES = {
         kpis: (r) => [
             { icono: 'bi-cash-stack', color: 'verde', valor: soles(r.totalVendido), etiqueta: 'Total vendido' },
             { icono: 'bi-receipt', color: 'azul', valor: numero(r.totalItems), etiqueta: 'Platillos vendidos' },
-            { icono: 'bi-graph-up-arrow', color: 'ambar', valor: soles(r.ticketPromedio), etiqueta: 'Precio promedio' },
+            { icono: 'bi-graph-up-arrow', color: 'ambar', valor: soles(r.ticketPromedio), etiqueta: 'Ticket promedio' },
             { icono: 'bi-table', color: 'vino', valor: numero(r.mesasAtendidas), etiqueta: 'Mesas atendidas' }
         ],
         grafico: { etiqueta: 'nombre', valor: 'precio', tipo: 'bar', prefijo: 'S/ ' }
+    },
+
+    pagos: {
+        tituloGrafico: 'Cobrado por día y método',
+        columnas: [
+            { titulo: 'Día',         campo: 'dia', ancho: '160px', formato: fechaDia },
+            { titulo: 'Método',      campo: 'metodo', ancho: '', formato: badgeMetodoPago },
+            { titulo: 'Operaciones', campo: 'operaciones', ancho: '150px', formato: numero },
+            { titulo: 'Monto',       campo: 'monto', ancho: '170px', formato: soles, destacado: true }
+        ],
+        kpis: (r) => [
+            { icono: 'bi-cash-stack', color: 'verde', valor: soles(r.totalCobrado), etiqueta: 'Total cobrado' },
+            { icono: 'bi-receipt', color: 'azul', valor: numero(r.cuentas), etiqueta: 'Cuentas cobradas' },
+            { icono: 'bi-wallet2', color: 'ambar', valor: soles(r.efectivo), etiqueta: 'En efectivo' },
+            { icono: 'bi-credit-card', color: 'vino', valor: soles(r.digital), etiqueta: 'Tarjeta y digital' }
+        ],
+        grafico: { etiqueta: 'metodo', valor: 'monto', tipo: 'bar', prefijo: 'S/ ' }
+    },
+
+    rentabilidad: {
+        tituloGrafico: 'Margen por platillo',
+        columnas: [
+            { titulo: 'Platillo',       campo: 'cartaNombre', ancho: '', alineacion: 'text-start', principal: true },
+            { titulo: 'Receta',         campo: 'tieneReceta', ancho: '120px', formato: badgeReceta },
+            { titulo: 'Precio venta',   campo: 'precioVenta', ancho: '140px', formato: soles },
+            { titulo: 'Costo porción',  campo: 'costoPorcion', ancho: '140px', formato: soles },
+            { titulo: 'Margen',         campo: 'margen', ancho: '140px', formato: soles, destacado: true },
+            { titulo: 'Margen %',       campo: 'margenPorcentaje', ancho: '120px', formato: (v) => `${numero(v)} %` }
+        ],
+        kpis: (r) => [
+            { icono: 'bi-journal-text', color: 'azul', valor: numero(r.platillos), etiqueta: 'Platillos en carta' },
+            { icono: 'bi-check2-circle', color: 'verde', valor: numero(r.conReceta), etiqueta: 'Con receta' },
+            { icono: 'bi-exclamation-triangle', color: 'ambar', valor: numero(r.sinReceta), etiqueta: 'Sin receta (sin costo)' },
+            { icono: 'bi-percent', color: 'vino', valor: `${numero(r.margenPromedio)} %`, etiqueta: 'Margen promedio' }
+        ],
+        grafico: { etiqueta: 'cartaNombre', valor: 'margen', tipo: 'bar', prefijo: 'S/ ' }
     }
 };
 
@@ -248,7 +284,7 @@ function filaReporte(item) {
             c.alineacion || '',
             c.destacado ? 'fw-bold' : '',
             c.principal ? 'fw-semibold' : '',
-            c.formato === badgeSituacion || c.formato === badgeTipoMovimiento ? 'td-ancho-auto' : ''
+            [badgeSituacion, badgeTipoMovimiento, badgeMetodoPago, badgeReceta].includes(c.formato) ? 'td-ancho-auto' : ''
         ].filter(Boolean).join(' ');
 
         const titulo = (typeof bruto === 'string') ? ` title="${escaparReporte(bruto)}"` : '';
@@ -481,6 +517,27 @@ function badgeTipoMovimiento(valor) {
         MERMA: 'badge-soft-danger'
     };
     return `<span class="badge ${mapa[valor] || 'badge-tipo-postre'}">${valor || '-'}</span>`;
+}
+
+function badgeMetodoPago(valor) {
+    const mapa = {
+        EFECTIVO: 'badge-soft-success',
+        TARJETA: 'badge-tipo-bebida',
+        CREDITO: 'badge-soft-danger'
+    };
+    return `<span class="badge ${mapa[valor] || 'badge-tipo-postre'}">${valor || '-'}</span>`;
+}
+
+function badgeReceta(tiene) {
+    return tiene
+        ? '<span class="badge badge-soft-success">Sí</span>'
+        : '<span class="badge badge-tipo-platillo">Sin receta</span>';
+}
+
+function fechaDia(valor) {
+    if (!valor) return '-';
+    const [anio, mes, dia] = String(valor).slice(0, 10).split('-');
+    return dia ? `${dia}/${mes}/${anio}` : String(valor);
 }
 
 function fechaHora(valor) {

@@ -11,6 +11,12 @@ import java.util.Map;
 @Service
 public class ProductoServiceImpl implements ProductoService {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.loloyta.service.UnidadMedidaService unidadMedidaService;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.loloyta.service.PrecioHistorialService precioHistorialService;
+
     private final ProductoRepository productoRepository;
 
     public ProductoServiceImpl(ProductoRepository productoRepository) {
@@ -31,6 +37,7 @@ public class ProductoServiceImpl implements ProductoService {
         }
 
         producto.setNombre(nombre);
+        producto.setUnidad(resolverUnidad(producto));
 
         if (producto.getDescripcion() != null) {
             producto.setDescripcion(producto.getDescripcion().trim());
@@ -40,7 +47,18 @@ public class ProductoServiceImpl implements ProductoService {
             producto.setUnidadMedida(producto.getUnidadMedida().trim());
         }
 
-        return productoRepository.save(producto);
+        Producto guardado = productoRepository.save(producto);
+        precioHistorialService.registrar(guardado.getId(), null, guardado.getPrecioActual(),
+                com.loloyta.model.enums.OrigenPrecio.MANUAL, null);
+        return guardado;
+    }
+
+    /** La unidad llega como codigo (KG, LTS...) desde el formulario o como objeto con id. */
+    private com.loloyta.model.UnidadMedida resolverUnidad(Producto datos) {
+        if (datos.getUnidad() != null && datos.getUnidad().getId() != null) {
+            return unidadMedidaService.obtener(datos.getUnidad().getId());
+        }
+        return unidadMedidaService.porCodigo(datos.getUnidadMedida());
     }
 
     @Override
@@ -63,12 +81,16 @@ public class ProductoServiceImpl implements ProductoService {
             p.setNombre(nombre);
             p.setDescripcion(producto.getDescripcion() != null ? producto.getDescripcion().trim() : null);
             p.setCategoria(producto.getCategoria());
-            p.setUnidadMedida(producto.getUnidadMedida() != null ? producto.getUnidadMedida().trim() : null);
+            p.setUnidad(resolverUnidad(producto));
+            java.math.BigDecimal precioAnterior = p.getPrecioActual();
             p.setPrecioActual(producto.getPrecioActual());
             p.setStockMinimo(producto.getStockMinimo());
             p.setActivo(producto.getActivo());
 
-            return productoRepository.save(p);
+            Producto actualizado = productoRepository.save(p);
+            precioHistorialService.registrar(actualizado.getId(), precioAnterior, actualizado.getPrecioActual(),
+                    com.loloyta.model.enums.OrigenPrecio.MANUAL, null);
+            return actualizado;
         }
 
         return null;

@@ -1,12 +1,16 @@
 package com.loloyta.model;
 
+import com.loloyta.model.enums.TipoDestino;
+
+import com.loloyta.model.enums.EstadoDocumento;
+
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "salidas")
-public class Salida {
+public class Salida extends EntidadAuditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -14,9 +18,15 @@ public class Salida {
 
     private LocalDateTime fecha;
 
-    private String estado;
+    @Enumerated(EnumType.STRING)
+
+    @Column(nullable = false)
+
+    private EstadoDocumento estado;
     
-    private String tipoDestino; // LOCAL o ALMACEN
+    @Enumerated(EnumType.STRING)
+    
+    private TipoDestino tipoDestino;
     
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "almacen_destino_id")
@@ -39,7 +49,7 @@ public class Salida {
 
     public Salida() {}
 
-	public Salida(LocalDateTime fecha, String estado, Almacenes almacenes, Locales locales, Usuario usuario, String tipoDestino) {
+	public Salida(LocalDateTime fecha, EstadoDocumento estado, Almacenes almacenes, Locales locales, Usuario usuario, TipoDestino tipoDestino) {
 		this.fecha = fecha;
 		this.estado = estado;
 		this.almacenes = almacenes;
@@ -64,11 +74,11 @@ public class Salida {
 		this.fecha = fecha;
 	}
 
-	public String getEstado() {
+	public EstadoDocumento getEstado() {
 		return estado;
 	}
 
-	public void setEstado(String estado) {
+	public void setEstado(EstadoDocumento estado) {
 		this.estado = estado;
 	}
 
@@ -96,11 +106,11 @@ public class Salida {
 		this.usuario = usuario;
 	}
 
-	public String getTipoDestino() {
+	public TipoDestino getTipoDestino() {
 	    return tipoDestino;
 	}
 
-	public void setTipoDestino(String tipoDestino) {
+	public void setTipoDestino(TipoDestino tipoDestino) {
 	    this.tipoDestino = tipoDestino;
 	}
 

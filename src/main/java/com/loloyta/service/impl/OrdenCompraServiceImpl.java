@@ -1,5 +1,9 @@
 package com.loloyta.service.impl;
 
+import com.loloyta.model.enums.TipoMovimiento;
+
+import com.loloyta.model.enums.EstadoDocumento;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -25,6 +29,12 @@ import com.loloyta.repository.ProductoRepository;
 
 @Service
 public class OrdenCompraServiceImpl implements OrdenCompraService {
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.loloyta.service.PrecioHistorialService precioHistorialService;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.loloyta.repository.ProveedorRepository proveedorRepository;
 	
 	@Autowired
 	private AuthService authService;
@@ -60,12 +70,12 @@ public class OrdenCompraServiceImpl implements OrdenCompraService {
     @Override
     public OrdenCompra crear(OrdenCompra orden) {
     	orden.setUsuario(authService.obtenerUsuarioAutenticado());
-        orden.setEstado("PENDIENTE");
+        orden.setEstado(EstadoDocumento.PENDIENTE);
         if (orden.getFecha() == null) {
             orden.setFecha(LocalDateTime.now());
         }
         if (orden.getMontoTotal() == null) {
-            orden.setMontoTotal(0.0);
+            orden.setMontoTotal(BigDecimal.ZERO);
         }
         return ordenCompraRepository.save(orden);
     }
@@ -75,11 +85,15 @@ public class OrdenCompraServiceImpl implements OrdenCompraService {
         OrdenCompra orden = ordenCompraRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Orden no encontrada"));
 
-        if (!"PENDIENTE".equalsIgnoreCase(orden.getEstado())) {
+        if (orden.getEstado() != EstadoDocumento.PENDIENTE) {
             throw new RuntimeException("Solo se puede editar una orden en estado PENDIENTE");
         }
 
         orden.setAlmacenes(ordenActualizada.getAlmacenes());
+        orden.setProveedor(ordenActualizada.getProveedor() != null && ordenActualizada.getProveedor().getId() != null
+                ? proveedorRepository.findById(ordenActualizada.getProveedor().getId())
+                        .orElseThrow(() -> new RuntimeException("Proveedor no encontrado"))
+                : null);
         //orden.setUsuario(ordenActualizada.getUsuario());
 
         return ordenCompraRepository.save(orden);
@@ -91,12 +105,19 @@ public class OrdenCompraServiceImpl implements OrdenCompraService {
         OrdenCompra orden = ordenCompraRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Orden no encontrada"));
 
-        if ("CONFIRMADA".equalsIgnoreCase(orden.getEstado())) {
+        if (orden.getEstado() == EstadoDocumento.CONFIRMADA) {
             return orden;
         }
 
-        if (!"CONFIRMADA".equalsIgnoreCase(estado)) {
-            orden.setEstado(estado);
+        EstadoDocumento nuevoEstado;
+        try {
+            nuevoEstado = EstadoDocumento.valueOf(estado.trim().toUpperCase());
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new RuntimeException("Estado de orden no valido: " + estado);
+        }
+
+        if (nuevoEstado != EstadoDocumento.CONFIRMADA) {
+            orden.setEstado(nuevoEstado);
             return ordenCompraRepository.save(orden);
         }
 
@@ -127,8 +148,8 @@ public class OrdenCompraServiceImpl implements OrdenCompraService {
             total = total.add(importe);
         }
 
-        orden.setMontoTotal(total.doubleValue());
-        orden.setEstado("CONFIRMADA");
+        orden.setMontoTotal(total);
+        orden.setEstado(EstadoDocumento.CONFIRMADA);
 
         for (DetalleOrdenCompra d : detalles) {
             Producto producto = d.getProducto();
@@ -138,8 +159,11 @@ public class OrdenCompraServiceImpl implements OrdenCompraService {
 
 
             if (producto != null && d.getPrecioUnitario() != null) {
-                producto.setPrecioActual(d.getPrecioUnitario().doubleValue());
+                java.math.BigDecimal precioAnterior = producto.getPrecioActual();
+                producto.setPrecioActual(d.getPrecioUnitario());
                 productoRepository.save(producto);
+                precioHistorialService.registrar(producto.getId(), precioAnterior, d.getPrecioUnitario(),
+                        com.loloyta.model.enums.OrigenPrecio.ORDEN_COMPRA, orden.getId());
             }
 
             Stock stock = stockRepository
@@ -167,13 +191,13 @@ public class OrdenCompraServiceImpl implements OrdenCompraService {
             stockLoteService.crearLote(
                     d.getProducto().getId(),
                     orden.getAlmacenes().getId(),
-                    d.getCantidad().doubleValue(),
-                    d.getPrecioUnitario().doubleValue()
+                    d.getCantidad(),
+                    d.getPrecioUnitario()
             );
 
             Movimiento mov = new Movimiento();
             mov.setUsuario(authService.obtenerUsuarioAutenticado());
-            mov.setTipo("INGRESO");
+            mov.setTipo(TipoMovimiento.INGRESO);
             mov.setOrdenCompra(orden);
             mov.setCantidad(d.getCantidad());
             mov.setFecha(LocalDateTime.now());
@@ -193,7 +217,7 @@ public class OrdenCompraServiceImpl implements OrdenCompraService {
         OrdenCompra orden = ordenCompraRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Orden no encontrada"));
 
-        if (!"PENDIENTE".equalsIgnoreCase(orden.getEstado())) {
+        if (orden.getEstado() != EstadoDocumento.PENDIENTE) {
             throw new RuntimeException("Solo se puede eliminar una orden en estado PENDIENTE");
         }
 

@@ -5,6 +5,7 @@ import com.loloyta.repository.StockLoteRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @RestController
@@ -21,6 +22,6 @@ public class StockLoteController {
             
         return stockLoteRepository
                 .findByProductoIdAndAlmacenIdAndCantidadDisponibleGreaterThanOrderByFechaIngresoAsc(
-                        productoId, almacenId, 0.0);
+                        productoId, almacenId, BigDecimal.ZERO);
     }
 }

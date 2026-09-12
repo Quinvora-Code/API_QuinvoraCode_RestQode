@@ -1,11 +1,25 @@
 package com.loloyta.model;
 
+import com.loloyta.model.enums.EstadoDocumento;
+
+import com.loloyta.model.enums.MetodoPago;
+
+import java.math.BigDecimal;
+
 import java.time.LocalDateTime;
 import jakarta.persistence.*;
 
 @Entity
 @Table(name = "ordenes_compra")
-public class OrdenCompra {
+public class OrdenCompra extends EntidadAuditable {
+
+    /** Proveedor de la compra. Opcional: una orden puede reunir compras sueltas. */
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "proveedor_id")
+    private Proveedor proveedor;
+
+    public Proveedor getProveedor() { return proveedor; }
+    public void setProveedor(Proveedor proveedor) { this.proveedor = proveedor; }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -13,13 +27,20 @@ public class OrdenCompra {
 
     private LocalDateTime fecha;
 
+    @Enumerated(EnumType.STRING)
+
     @Column(name = "metodo_pago")
-    private String metodoPago;
+
+    private MetodoPago metodoPago;
 
     @Column(name = "monto_total")
-    private Double montoTotal;
+    private BigDecimal montoTotal;
 
-    private String estado;
+    @Enumerated(EnumType.STRING)
+
+    @Column(nullable = false)
+
+    private EstadoDocumento estado;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "creado_por")
@@ -32,7 +53,7 @@ public class OrdenCompra {
     public OrdenCompra() {
     }
 
-    public OrdenCompra(LocalDateTime fecha, String metodoPago, Double montoTotal, String estado, Usuario usuario, Almacenes almacenes) {
+    public OrdenCompra(LocalDateTime fecha, MetodoPago metodoPago, BigDecimal montoTotal, EstadoDocumento estado, Usuario usuario, Almacenes almacenes) {
         this.fecha = fecha;
         this.metodoPago = metodoPago;
         this.montoTotal = montoTotal;
@@ -57,27 +78,27 @@ public class OrdenCompra {
         this.id = id;
     }
 
-    public String getMetodoPago() {
+    public MetodoPago getMetodoPago() {
         return metodoPago;
     }
 
-    public void setMetodoPago(String metodoPago) {
+    public void setMetodoPago(MetodoPago metodoPago) {
         this.metodoPago = metodoPago;
     }
 
-    public String getEstado() {
+    public EstadoDocumento getEstado() {
         return estado;
     }
 
-    public void setEstado(String estado) {
+    public void setEstado(EstadoDocumento estado) {
         this.estado = estado;
     }
 
-    public Double getMontoTotal() {
+    public BigDecimal getMontoTotal() {
         return montoTotal;
     }
 
-    public void setMontoTotal(Double montoTotal) {
+    public void setMontoTotal(BigDecimal montoTotal) {
         this.montoTotal = montoTotal;
     }
 

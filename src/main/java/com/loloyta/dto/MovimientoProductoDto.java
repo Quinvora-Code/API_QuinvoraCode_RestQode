@@ -9,8 +9,8 @@ public class MovimientoProductoDto {
     private String descripcion;
     private String categoria;
     private String unidadMedida;
-    private Double stockMinimo;
-    private Double precioActual;
+    private BigDecimal stockMinimo;
+    private BigDecimal precioActual;
     private Boolean activo;
     private BigDecimal cantidad;
     private BigDecimal subtotal;
@@ -58,19 +58,19 @@ public class MovimientoProductoDto {
         this.unidadMedida = unidadMedida;
     }
 
-    public Double getStockMinimo() {
+    public BigDecimal getStockMinimo() {
         return stockMinimo;
     }
 
-    public void setStockMinimo(Double stockMinimo) {
+    public void setStockMinimo(BigDecimal stockMinimo) {
         this.stockMinimo = stockMinimo;
     }
 
-    public Double getPrecioActual() {
+    public BigDecimal getPrecioActual() {
         return precioActual;
     }
 
-    public void setPrecioActual(Double precioActual) {
+    public void setPrecioActual(BigDecimal precioActual) {
         this.precioActual = precioActual;
     }
 

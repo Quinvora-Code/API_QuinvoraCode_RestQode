@@ -1,5 +1,7 @@
 package com.loloyta.controller;
 
+import com.loloyta.model.enums.EstadoDocumento;
+
 import java.util.*;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,7 +61,7 @@ public class SalidaController {
         Long usuarioId = authService.obtenerUsuarioAutenticado().getId();
 
         Optional<Salida> salidaPendiente = salidaRepository
-                .findFirstByAlmacenesIdAndUsuarioIdAndEstadoOrderByIdDesc(almacenId, usuarioId, "PENDIENTE");
+                .findFirstByAlmacenesIdAndUsuarioIdAndEstadoOrderByIdDesc(almacenId, usuarioId, EstadoDocumento.PENDIENTE);
 
         if (salidaPendiente.isEmpty()) {
             return ResponseEntity.ok(Collections.emptyMap());

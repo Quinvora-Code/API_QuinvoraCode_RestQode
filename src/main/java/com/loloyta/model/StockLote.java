@@ -1,12 +1,14 @@
 package com.loloyta.model;
 
+import java.math.BigDecimal;
+
 import java.time.LocalDateTime;
 
 import jakarta.persistence.*;
 
 @Entity
 @Table(name = "stock_lote")
-public class StockLote {
+public class StockLote extends EntidadAuditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -20,9 +22,9 @@ public class StockLote {
     @JoinColumn(name = "almacen_id")
     private Almacenes almacen;
 
-    private Double cantidadInicial;
-    private Double cantidadDisponible;
-    private Double costoUnitario;
+    private BigDecimal cantidadInicial;
+    private BigDecimal cantidadDisponible;
+    private BigDecimal costoUnitario;
     
     private String codigoLote;
 
@@ -55,27 +57,27 @@ public class StockLote {
 		this.almacen = almacen;
 	}
 
-	public Double getCantidadInicial() {
+	public BigDecimal getCantidadInicial() {
 		return cantidadInicial;
 	}
 
-	public void setCantidadInicial(Double cantidadInicial) {
+	public void setCantidadInicial(BigDecimal cantidadInicial) {
 		this.cantidadInicial = cantidadInicial;
 	}
 
-	public Double getCantidadDisponible() {
+	public BigDecimal getCantidadDisponible() {
 		return cantidadDisponible;
 	}
 
-	public void setCantidadDisponible(Double cantidadDisponible) {
+	public void setCantidadDisponible(BigDecimal cantidadDisponible) {
 		this.cantidadDisponible = cantidadDisponible;
 	}
 
-	public Double getCostoUnitario() {
+	public BigDecimal getCostoUnitario() {
 		return costoUnitario;
 	}
 
-	public void setCostoUnitario(Double costoUnitario) {
+	public void setCostoUnitario(BigDecimal costoUnitario) {
 		this.costoUnitario = costoUnitario;
 	}
 

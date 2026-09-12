@@ -1,5 +1,7 @@
 package com.loloyta.controller;
 
+import com.loloyta.model.enums.EstadoDocumento;
+
 import java.util.*;
 
 import com.loloyta.model.DetalleOrdenCompra;
@@ -64,7 +66,7 @@ public class OrdenCompraController {
         Long usuarioId = authService.obtenerUsuarioAutenticado().getId();
 
         Optional<OrdenCompra> ordenPendiente = ordenCompraRepository
-                .findFirstByAlmacenesIdAndUsuarioIdAndEstadoOrderByIdDesc(almacenId, usuarioId, "PENDIENTE");
+                .findFirstByAlmacenesIdAndUsuarioIdAndEstadoOrderByIdDesc(almacenId, usuarioId, EstadoDocumento.PENDIENTE);
 
         if (ordenPendiente.isEmpty()) {
             return ResponseEntity.ok(Collections.emptyMap());
@@ -95,7 +97,7 @@ public class OrdenCompraController {
     public ResponseEntity<?> obtenerUltimaOrdenConfirmada(@PathVariable Long almacenId) {
 
         Optional<OrdenCompra> ultimaOrden = ordenCompraRepository
-                .findFirstByAlmacenesIdAndEstadoOrderByIdDesc(almacenId, "CONFIRMADA");
+                .findFirstByAlmacenesIdAndEstadoOrderByIdDesc(almacenId, EstadoDocumento.CONFIRMADA);
 
         if (ultimaOrden.isEmpty()) {
             return ResponseEntity.noContent().build();

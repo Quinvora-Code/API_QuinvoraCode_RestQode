@@ -1,5 +1,11 @@
 package com.loloyta.service.impl;
 
+import com.loloyta.model.enums.TipoDestino;
+
+import com.loloyta.model.enums.TipoMovimiento;
+
+import com.loloyta.model.enums.EstadoDocumento;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -82,11 +88,11 @@ public class SalidaServiceImpl implements SalidaService {
     var almacen = almacenesRepository.findById(salida.getAlmacenes().getId())
             .orElseThrow(() -> new RuntimeException("Almacén no encontrado"));
 
-    if (salida.getTipoDestino() == null || salida.getTipoDestino().isBlank()) {
+    if (salida.getTipoDestino() == null) {
         throw new RuntimeException("Debe indicar el tipo de destino");
     }
 
-    if ("LOCAL".equalsIgnoreCase(salida.getTipoDestino())) {
+    if (salida.getTipoDestino() == TipoDestino.LOCAL) {
 
         if (salida.getLocales() == null || salida.getLocales().getId() == null) {
             throw new RuntimeException("Debe seleccionar un local destino");
@@ -108,7 +114,7 @@ public class SalidaServiceImpl implements SalidaService {
         salida.setAlmacenDestino(null);
     }
 
-    else if ("ALMACEN".equalsIgnoreCase(salida.getTipoDestino())) {
+    else if (salida.getTipoDestino() == TipoDestino.ALMACEN) {
 
         if (!accesoAlmacenService.puedeSalidaEntreAlmacenes()) {
             throw new RuntimeException("No tiene permiso para realizar salidas a otro almacén");
@@ -135,7 +141,7 @@ public class SalidaServiceImpl implements SalidaService {
     }
 
     salida.setUsuario(authService.obtenerUsuarioAutenticado());
-    salida.setEstado("PENDIENTE");
+    salida.setEstado(EstadoDocumento.PENDIENTE);
     salida.setFecha(LocalDateTime.now());
 
     return salidaRepository.save(salida);
@@ -159,10 +165,10 @@ public class SalidaServiceImpl implements SalidaService {
         salida.setAlmacenes(almacen);
 
 
-        if (salidaActualizada.getTipoDestino() != null && !salidaActualizada.getTipoDestino().isBlank()) {
+        if (salidaActualizada.getTipoDestino() != null) {
             salida.setTipoDestino(salidaActualizada.getTipoDestino());
 
-            if ("LOCAL".equalsIgnoreCase(salidaActualizada.getTipoDestino())) {
+            if (salidaActualizada.getTipoDestino() == TipoDestino.LOCAL) {
                 salida.setAlmacenDestino(null);
 
                 
@@ -182,7 +188,7 @@ public class SalidaServiceImpl implements SalidaService {
                     salida.setLocales(null);
                 }
             }
-            else if ("ALMACEN".equalsIgnoreCase(salidaActualizada.getTipoDestino())) {
+            else if (salidaActualizada.getTipoDestino() == TipoDestino.ALMACEN) {
                 salida.setLocales(null);
 
                 if (!accesoAlmacenService.puedeSalidaEntreAlmacenes()) {
@@ -218,7 +224,7 @@ public class SalidaServiceImpl implements SalidaService {
         Salida salida = salidaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Salida no encontrada"));
 
-        if (!"PENDIENTE".equals(salida.getEstado())) {
+        if (salida.getEstado() != EstadoDocumento.PENDIENTE) {
             throw new RuntimeException("Solo se puede cancelar una salida en estado PENDIENTE");
         }
 
@@ -233,11 +239,11 @@ public class SalidaServiceImpl implements SalidaService {
         Salida salida = salidaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Salida no encontrada"));
 
-        if ("CONFIRMADA".equals(salida.getEstado())) {
+        if (salida.getEstado() == EstadoDocumento.CONFIRMADA) {
             return salida;
         }
 
-        salida.setEstado("CONFIRMADA");
+        salida.setEstado(EstadoDocumento.CONFIRMADA);
 
         List<DetalleSalida> detalles = detalleRepository.findBySalidaId(id);
 
@@ -265,7 +271,7 @@ public class SalidaServiceImpl implements SalidaService {
                     ? stockOrigenActual.getCantidad() : BigDecimal.ZERO;
 
             BigDecimal stockAntesDestino = BigDecimal.ZERO;
-            if ("ALMACEN".equalsIgnoreCase(salida.getTipoDestino()) && salida.getAlmacenDestino() != null) {
+            if (salida.getTipoDestino() == TipoDestino.ALMACEN && salida.getAlmacenDestino() != null) {
                 Stock stockDestinoActual = stockService.obtenerPorProductoYAlmacen(
                         d.getProducto().getId(),
                         salida.getAlmacenDestino().getId()
@@ -277,8 +283,8 @@ public class SalidaServiceImpl implements SalidaService {
 
             stockLoteService.consumirLoteEspecifico(
                     d.getLote().getLoteId(),
-                    cantidadDespacho.doubleValue(),
-                    "SALIDA",
+                    cantidadDespacho,
+                    TipoMovimiento.SALIDA,
                     salida.getId()
             );
 
@@ -288,7 +294,7 @@ public class SalidaServiceImpl implements SalidaService {
                     cantidadDespacho
             );
 
-            if ("ALMACEN".equalsIgnoreCase(salida.getTipoDestino()) && salida.getAlmacenDestino() != null) {
+            if (salida.getTipoDestino() == TipoDestino.ALMACEN && salida.getAlmacenDestino() != null) {
                 stockService.aumentarStock(
                         d.getProducto().getId(),
                         salida.getAlmacenDestino().getId(),
@@ -298,18 +304,18 @@ public class SalidaServiceImpl implements SalidaService {
                 stockLoteService.crearLote(
                         d.getProducto().getId(),
                         salida.getAlmacenDestino().getId(),
-                        cantidadDespacho.doubleValue(),
+                        cantidadDespacho,
                         d.getLote().getCostoUnitario()
                 );
             }
 
             Movimiento mov = new Movimiento();
 
-            if ("ALMACEN".equalsIgnoreCase(salida.getTipoDestino()) && salida.getAlmacenDestino() != null) {
-                mov.setTipo("TRASPASO");
+            if (salida.getTipoDestino() == TipoDestino.ALMACEN && salida.getAlmacenDestino() != null) {
+                mov.setTipo(TipoMovimiento.TRASPASO);
                 mov.setAlmacenDestino(salida.getAlmacenDestino());
             } else {
-                mov.setTipo("SALIDA");
+                mov.setTipo(TipoMovimiento.SALIDA);
             }
 
             mov.setCantidad(cantidadDespacho);
@@ -323,7 +329,7 @@ public class SalidaServiceImpl implements SalidaService {
 
             movimientoRepository.save(mov);
 
-            if ("TRASPASO".equalsIgnoreCase(mov.getTipo())) {
+            if (mov.getTipo() == TipoMovimiento.TRASPASO) {
                 BigDecimal stockDespuesOrigen = stockAntesOrigen.subtract(cantidadDespacho);
                 BigDecimal stockDespuesDestino = stockAntesDestino.add(cantidadDespacho);
 

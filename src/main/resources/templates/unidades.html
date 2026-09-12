@@ -1,0 +1,98 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="section-title">Unidades de medida</h2>
+        <p class="section-subtitle">Catálogo de unidades y reglas de conversión entre ellas (KG → G, CAJA → UND).</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="toolbar">
+            <div>
+                <button class="btn btn-success btn-icon" onclick="abrirModalUnidad()" data-permiso="UNIDADES_VER">
+                    <i class="bi bi-plus-circle me-2"></i><span>Nueva unidad</span>
+                </button>
+            </div>
+        </div>
+        <div class="table-card">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle mb-0">
+                    <thead class="text-center">
+                        <tr><th>Código</th><th>Nombre</th><th>Magnitud</th><th>Estado</th><th style="width:70px;"></th></tr>
+                    </thead>
+                    <tbody class="text-center" id="tablaUnidades"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="toolbar">
+            <div>
+                <button class="btn btn-success btn-icon" onclick="abrirModalConversion()" data-permiso="UNIDADES_VER">
+                    <i class="bi bi-arrow-left-right me-2"></i><span>Nueva conversión</span>
+                </button>
+            </div>
+            <div class="toolbar-group">
+                <div class="small text-muted">Una regla sirve en ambos sentidos: si 1 KG = 1000 G, también resuelve G → KG.</div>
+            </div>
+        </div>
+        <div class="table-card">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle mb-0">
+                    <thead class="text-center">
+                        <tr><th>Regla</th><th>Aplica a</th><th style="width:130px;">Factor</th><th style="width:110px;"></th></tr>
+                    </thead>
+                    <tbody class="text-center" id="tablaConversiones"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalUnidad" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Unidad de medida</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <input type="hidden" id="unidadId">
+                <div class="row g-3">
+                    <div class="col-md-4"><label class="form-label">Código</label><input id="unidadCodigo" class="form-control text-uppercase" maxlength="20"></div>
+                    <div class="col-md-8"><label class="form-label">Nombre</label><input id="unidadNombre" class="form-control" maxlength="60"></div>
+                    <div class="col-md-6">
+                        <label class="form-label">Magnitud</label>
+                        <select id="unidadTipo" class="form-select">
+                            <option value="MASA">Masa</option><option value="VOLUMEN">Volumen</option>
+                            <option value="UNIDAD">Unidad</option><option value="LONGITUD">Longitud</option><option value="OTRO">Otro</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6"><label class="form-label">Activa</label><select id="unidadActivo" class="form-select"><option value="true">Sí</option><option value="false">No</option></select></div>
+                </div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" onclick="guardarUnidad()">Guardar</button></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalConversion" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Conversión</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <input type="hidden" id="conversionId">
+                <div class="d-flex align-items-end gap-2 mb-3">
+                    <div><label class="form-label">1</label><select id="conversionOrigen" class="form-select"></select></div>
+                    <div class="pb-2 fw-bold">=</div>
+                    <div><label class="form-label">Factor</label><input id="conversionFactor" type="number" min="0.000001" step="0.000001" class="form-control"></div>
+                    <div class="flex-fill"><label class="form-label">Unidad</label><select id="conversionDestino" class="form-select"></select></div>
+                </div>
+                <label class="form-label">Solo para el producto (opcional)</label>
+                <select id="conversionProducto" class="form-select"><option value="">Todos los productos</option></select>
+                <div class="form-text">Úsalo para presentaciones propias, por ejemplo 1 CAJA de gaseosa = 12 UND.</div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" onclick="guardarConversion()">Guardar</button></div>
+        </div>
+    </div>
+</div>
+
+<img src="data:," onerror="initUnidades()" style="display:none;">

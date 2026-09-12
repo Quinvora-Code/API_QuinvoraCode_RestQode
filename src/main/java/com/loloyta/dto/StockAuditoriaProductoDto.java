@@ -1,5 +1,7 @@
 package com.loloyta.dto;
 
+import java.math.BigDecimal;
+
 public class StockAuditoriaProductoDto {
 
     private Long productoId;
@@ -7,8 +9,8 @@ public class StockAuditoriaProductoDto {
     private String descripcion;
     private String categoria;
     private String unidadMedida;
-    private Double stockMinimo;
-    private Double precioActual;
+    private BigDecimal stockMinimo;
+    private BigDecimal precioActual;
 
     private Boolean asignado;
     private Long proveedorId;
@@ -20,7 +22,7 @@ public class StockAuditoriaProductoDto {
 
     public StockAuditoriaProductoDto(Long productoId, String nombre, String descripcion,
                                      String categoria, String unidadMedida,
-                                     Double stockMinimo, Double precioActual,
+                                     BigDecimal stockMinimo, BigDecimal precioActual,
                                      Boolean asignado, Long proveedorId,
                                      String proveedorNombre, String cantidadActual) {
         this.productoId = productoId;
@@ -51,11 +53,11 @@ public class StockAuditoriaProductoDto {
     public String getUnidadMedida() { return unidadMedida; }
     public void setUnidadMedida(String unidadMedida) { this.unidadMedida = unidadMedida; }
 
-    public Double getStockMinimo() { return stockMinimo; }
-    public void setStockMinimo(Double stockMinimo) { this.stockMinimo = stockMinimo; }
+    public BigDecimal getStockMinimo() { return stockMinimo; }
+    public void setStockMinimo(BigDecimal stockMinimo) { this.stockMinimo = stockMinimo; }
 
-    public Double getPrecioActual() { return precioActual; }
-    public void setPrecioActual(Double precioActual) { this.precioActual = precioActual; }
+    public BigDecimal getPrecioActual() { return precioActual; }
+    public void setPrecioActual(BigDecimal precioActual) { this.precioActual = precioActual; }
 
     public Boolean getAsignado() { return asignado; }
     public void setAsignado(Boolean asignado) { this.asignado = asignado; }

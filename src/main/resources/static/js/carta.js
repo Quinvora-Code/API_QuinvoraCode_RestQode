@@ -80,6 +80,10 @@ function filaCarta(item) {
                             onclick='editarItemCarta(${datos})'>
                         <i class="bi bi-pencil"></i>
                     </button>
+                    <button class="btn btn-sm btn-outline-dark" title="Receta y costo"
+                            onclick="abrirReceta(${item.id})">
+                        <i class="bi bi-journal-text"></i>
+                    </button>
                     <button class="btn btn-sm ${item.disponible ? 'btn-outline-secondary' : 'btn-success'}"
                             onclick="toggleDisponibleCarta(${item.id})">
                         ${item.disponible ? 'Desactivar' : 'Activar'}
@@ -266,4 +270,123 @@ function escaparHtmlCarta(texto) {
 
 function escaparAtributo(texto) {
     return String(texto ?? '').replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+}
+
+
+// =====================================================================
+//  Receta y costo del plato
+// =====================================================================
+
+let recetaCartaId = null;
+let productosReceta = [];
+let unidadesReceta = [];
+
+async function abrirReceta(cartaId) {
+    recetaCartaId = cartaId;
+    if (!productosReceta.length || !unidadesReceta.length) {
+        [productosReceta, unidadesReceta] = await Promise.all([
+            fetch('/api/productos').then(r => r.ok ? r.json() : []),
+            fetch('/api/unidades?soloActivas=true').then(r => r.ok ? r.json() : [])
+        ]);
+    }
+    await cargarFichaReceta();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalReceta')).show();
+}
+
+async function cargarFichaReceta() {
+    const ficha = await (await fetch(`/api/recetas/carta/${recetaCartaId}`)).json();
+    document.getElementById('recetaTitulo').textContent = ficha.cartaNombre;
+    document.getElementById('recetaRendimiento').value = ficha.rendimiento ?? 1;
+    document.getElementById('recetaPreparacion').value = ficha.preparacion || '';
+    document.getElementById('recetaActiva').checked = ficha.activo !== false;
+    document.getElementById('recetaAlerta').classList.add('d-none');
+    document.getElementById('btnEliminarReceta').classList.toggle('d-none', !ficha.tieneReceta);
+
+    const cuerpo = document.getElementById('recetaIngredientes');
+    cuerpo.innerHTML = '';
+    (ficha.ingredientes || []).forEach(agregarFilaIngrediente);
+    if (!ficha.tieneReceta) agregarFilaIngrediente();
+
+    pintarCostosReceta(ficha);
+}
+
+function agregarFilaIngrediente(linea = {}) {
+    const fila = document.createElement('tr');
+    fila.innerHTML = `
+        <td>
+            <select class="form-select form-select-sm ing-producto" onchange="sugerirUnidadIngrediente(this)">
+                <option value="">Seleccione insumo</option>
+                ${productosReceta.filter(p => p.activo !== false).map(p =>
+                    `<option value="${p.id}" data-unidad="${p.unidad ? p.unidad.id : ''}" ${p.id === linea.productoId ? 'selected' : ''}>${escaparHtmlCarta(p.nombre)} (${escaparHtmlCarta(p.unidadMedida || '')})</option>`).join('')}
+            </select>
+        </td>
+        <td><input type="number" class="form-control form-control-sm ing-cantidad" min="0.001" step="0.001" value="${linea.cantidad ?? ''}"></td>
+        <td>
+            <select class="form-select form-select-sm ing-unidad">
+                ${unidadesReceta.map(u => `<option value="${u.id}" ${u.id === linea.unidadMedidaId ? 'selected' : ''}>${escaparHtmlCarta(u.codigo)}</option>`).join('')}
+            </select>
+        </td>
+        <td><input type="number" class="form-control form-control-sm ing-merma" min="0" max="99" step="0.5" value="${linea.mermaPorcentaje ?? 0}"></td>
+        <td class="text-end small">${linea.costo != null ? 'S/ ' + Number(linea.costo).toFixed(2) : (linea.aviso ? `<span class="text-danger" title="${escaparHtmlCarta(linea.aviso)}">sin costo</span>` : '-')}</td>
+        <td><button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('tr').remove()">×</button></td>
+    `;
+    document.getElementById('recetaIngredientes').appendChild(fila);
+}
+
+function sugerirUnidadIngrediente(select) {
+    const unidadProducto = select.selectedOptions[0]?.dataset.unidad;
+    if (unidadProducto) select.closest('tr').querySelector('.ing-unidad').value = unidadProducto;
+}
+
+function pintarCostosReceta(ficha) {
+    const soles = (v) => `S/ ${Number(v || 0).toFixed(2)}`;
+    document.getElementById('recetaCostoTotal').textContent = soles(ficha.costoTotal);
+    document.getElementById('recetaCostoPorcion').textContent = soles(ficha.costoPorcion);
+    document.getElementById('recetaPrecio').textContent = soles(ficha.precioVenta);
+    document.getElementById('recetaMargen').textContent = `${soles(ficha.margen)} (${Number(ficha.margenPorcentaje || 0).toFixed(1)}%)`;
+    document.getElementById('recetaMargen').className = 'fw-bold ' + (Number(ficha.margen) >= 0 ? 'text-success' : 'text-danger');
+    document.getElementById('recetaCostoIncompleto').classList.toggle('d-none', ficha.costoCompleto !== false);
+}
+
+async function guardarReceta() {
+    const ingredientes = [];
+    document.querySelectorAll('#recetaIngredientes tr').forEach(fila => {
+        const productoId = fila.querySelector('.ing-producto').value;
+        if (!productoId) return;
+        ingredientes.push({
+            productoId: Number(productoId),
+            unidadMedidaId: Number(fila.querySelector('.ing-unidad').value),
+            cantidad: Number(fila.querySelector('.ing-cantidad').value),
+            mermaPorcentaje: Number(fila.querySelector('.ing-merma').value || 0)
+        });
+    });
+
+    try {
+        const res = await fetch(`/api/recetas/carta/${recetaCartaId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                rendimiento: Number(document.getElementById('recetaRendimiento').value || 1),
+                preparacion: document.getElementById('recetaPreparacion').value,
+                activo: document.getElementById('recetaActiva').checked,
+                ingredientes
+            })
+        });
+        const texto = await res.text();
+        if (!res.ok) throw new Error(texto);
+        await cargarFichaReceta();
+        toastCarta('Receta guardada.', 'success');
+    } catch (error) {
+        const alerta = document.getElementById('recetaAlerta');
+        alerta.textContent = error.message;
+        alerta.classList.remove('d-none');
+    }
+}
+
+async function eliminarReceta() {
+    const ok = await Swal.fire({ title: '¿Eliminar la receta?', text: 'El plato dejará de descontar insumos del almacén.', icon: 'warning',
+        showCancelButton: true, confirmButtonText: 'Eliminar', cancelButtonText: 'Cancelar', confirmButtonColor: '#dc2626' });
+    if (!ok.isConfirmed) return;
+    await fetch(`/api/recetas/carta/${recetaCartaId}`, { method: 'DELETE' });
+    await cargarFichaReceta();
 }

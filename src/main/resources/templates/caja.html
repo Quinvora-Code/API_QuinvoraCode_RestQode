@@ -1,0 +1,169 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="section-title">Caja</h2>
+        <p class="section-subtitle">Apertura, movimientos y arqueo de cierre del turno de caja.</p>
+    </div>
+    <div id="cajaAcciones" class="d-flex gap-2"></div>
+</div>
+
+<!-- Caja cerrada: apertura -->
+<div id="cajaCerrada" class="main-card p-4 mb-4 d-none">
+    <div class="row g-3 align-items-end">
+        <div class="col-md-5">
+            <h5 class="fw-bold mb-1"><i class="bi bi-lock me-2"></i>No hay una caja abierta</h5>
+            <p class="text-muted mb-0">Registra el fondo inicial con el que empieza el turno.</p>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Fondo inicial (S/)</label>
+            <input type="number" id="cajaMontoInicial" class="form-control" min="0" step="0.01" value="0">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Observación</label>
+            <input type="text" id="cajaObservacionApertura" class="form-control" maxlength="250">
+        </div>
+        <div class="col-md-2">
+            <button class="btn btn-success w-100" onclick="abrirCaja()"><i class="bi bi-unlock me-1"></i> Abrir caja</button>
+        </div>
+    </div>
+</div>
+
+<!-- Caja abierta: situación del turno -->
+<div id="cajaAbierta" class="d-none">
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="kpi-icono kpi-icono-gris"><i class="bi bi-safe"></i></div>
+                <div><div class="kpi-valor" id="cajaKpiInicial">S/ 0.00</div><div class="kpi-etiqueta">Fondo inicial</div></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="kpi-icono kpi-icono-verde"><i class="bi bi-cash-stack"></i></div>
+                <div><div class="kpi-valor" id="cajaKpiCobrado">S/ 0.00</div><div class="kpi-etiqueta">Cobrado en el turno</div></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="kpi-icono kpi-icono-azul"><i class="bi bi-arrow-down-up"></i></div>
+                <div><div class="kpi-valor" id="cajaKpiMovimientos">S/ 0.00</div><div class="kpi-etiqueta">Ingresos - egresos</div></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="kpi-icono kpi-icono-vino"><i class="bi bi-calculator"></i></div>
+                <div><div class="kpi-valor" id="cajaKpiEsperado">S/ 0.00</div><div class="kpi-etiqueta">Efectivo esperado</div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-5">
+            <div class="main-card p-3 h-100">
+                <h6 class="fw-bold mb-3">Cobros por medio de pago</h6>
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Medio</th><th class="text-center">Operaciones</th><th class="text-end">Monto</th></tr></thead>
+                    <tbody id="cajaPorMetodo"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="main-card p-3 h-100">
+                <h6 class="fw-bold mb-3">Movimientos manuales</h6>
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Hora</th><th>Tipo</th><th>Concepto</th><th>Usuario</th><th class="text-end">Monto</th></tr></thead>
+                    <tbody id="cajaMovimientos"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<h5 class="fw-bold mb-3">Historial de turnos</h5>
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table table-hover table-striped align-middle mb-0" id="tablaTurnosCaja">
+            <thead class="text-center">
+                <tr>
+                    <th style="width:70px;">#</th>
+                    <th style="width:150px;">Apertura</th>
+                    <th style="width:150px;">Cierre</th>
+                    <th>Abrió</th>
+                    <th style="width:110px;">Inicial</th>
+                    <th style="width:120px;">Cobrado</th>
+                    <th style="width:120px;">Esperado</th>
+                    <th style="width:120px;">Contado</th>
+                    <th style="width:120px;">Diferencia</th>
+                    <th style="width:110px;">Estado</th>
+                    <th style="width:80px;">Ver</th>
+                </tr>
+            </thead>
+            <tbody class="text-center"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Ingreso / egreso -->
+<div class="modal fade" id="modalMovimientoCaja" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="tituloMovimientoCaja">Movimiento de caja</h5>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="movCajaTipo">
+                <div class="mb-3">
+                    <label class="form-label">Concepto</label>
+                    <input type="text" id="movCajaConcepto" class="form-control" maxlength="150" placeholder="Ej.: compra de hielo, sencillo adicional">
+                </div>
+                <div class="mb-0">
+                    <label class="form-label">Monto (S/)</label>
+                    <input type="number" id="movCajaMonto" class="form-control" min="0.01" step="0.01">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button class="btn btn-primary" onclick="guardarMovimientoCaja()">Registrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Cierre / arqueo -->
+<div class="modal fade" id="modalCierreCaja" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Cerrar caja</h5>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Efectivo esperado: <b>S/ <span id="cierreEsperado">0.00</span></b></p>
+                <label class="form-label">Efectivo contado (S/)</label>
+                <input type="number" id="cierreContado" class="form-control mb-2" min="0" step="0.01" oninput="previsualizarDiferencia()">
+                <p class="mb-3">Diferencia: <b id="cierreDiferencia">S/ 0.00</b></p>
+                <label class="form-label">Observación</label>
+                <input type="text" id="cierreObservacion" class="form-control" maxlength="250" placeholder="Explica cualquier diferencia">
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button class="btn btn-danger" onclick="cerrarCaja()">Cerrar caja</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Detalle de un turno del historial -->
+<div class="modal fade" id="modalDetalleTurno" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Turno de caja <span id="detalleTurnoId"></span></h5>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detalleTurnoCuerpo"></div>
+        </div>
+    </div>
+</div>
+
+<img src="data:," onerror="initCaja()" style="display:none;">

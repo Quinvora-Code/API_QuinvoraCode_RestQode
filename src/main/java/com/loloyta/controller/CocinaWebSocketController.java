@@ -1,52 +1,79 @@
 package com.loloyta.controller;
 
-import com.loloyta.model.Cocina;
-import com.loloyta.service.CocinaService; // Asegúrate de crear este servicio y sus métodos
-import org.springframework.beans.factory.annotation.Autowired;
+import com.loloyta.config.auditoria.UsuarioActual;
+import com.loloyta.service.PedidoService;
+import org.springframework.messaging.handler.annotation.MessageExceptionHandler;
 import org.springframework.messaging.handler.annotation.MessageMapping;
-import org.springframework.messaging.handler.annotation.SendTo;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
 
-import java.util.Objects;
+import java.math.BigDecimal;
+import java.util.Map;
 
+/**
+ * Canal en tiempo real entre la mesa y la cocina. Los mensajes llevan la sesion HTTP del
+ * mozo (HttpSessionHandshakeInterceptor), asi cada comanda queda auditada con su autor.
+ */
 @Controller
 public class CocinaWebSocketController {
 
-    @Autowired
-    private CocinaService cocinaService;
-    
-    @Autowired
-    private SimpMessagingTemplate template;
+    private final PedidoService pedidoService;
+    private final SimpMessagingTemplate template;
 
+    public CocinaWebSocketController(PedidoService pedidoService, SimpMessagingTemplate template) {
+        this.pedidoService = pedidoService;
+        this.template = template;
+    }
+
+    /** Payload: { mesaId, cartaId, detalle } (nombre y precio solo si no viene cartaId). */
     @MessageMapping("/enviarPedido")
-    @SendTo("/topic/recibirPedido")
-    public Cocina recibirYGuardar(Cocina cocina) {
-        return cocinaService.guardarPedido(cocina);
+    public void enviarPedido(Map<String, Object> mensaje, SimpMessageHeaderAccessor cabeceras) {
+        Map<String, Object> comanda = UsuarioActual.ejecutarComo(usuario(cabeceras), () ->
+                pedidoService.agregarItem(
+                        aLong(mensaje.get("mesaId")),
+                        aLong(mensaje.get("cartaId")),
+                        texto(mensaje.get("nombre")),
+                        mensaje.get("precio") == null ? null : new BigDecimal(mensaje.get("precio").toString()),
+                        texto(mensaje.get("detalle"))));
+        template.convertAndSend("/topic/recibirPedido", (Object) comanda);
     }
 
-    @MessageMapping("/eliminarPedido")
-    public void eliminarPedidoWebSocket(String idRaw) {
-        int id = Integer.parseInt(idRaw);
-        cocinaService.eliminarPedido(id);
-        template.convertAndSend("/topic/pedidoEliminado", id);
-    }
-
+    /** Payload: { id, nombre, detalle }. Si cambia el platillo, reinicia el contador de espera. */
     @MessageMapping("/actualizarPedido")
-    public void actualizarPedidoWebSocket(Cocina cocina) {
-        Cocina existingCocina = cocinaService.obtenerPedidoPorId(cocina.getId());
-        if (existingCocina != null) {
-            // Si el mozo cambia el platillo por otro, el comensal vuelve a esperar desde cero
-            boolean cambioDePlatillo = !Objects.equals(existingCocina.getNombre(), cocina.getNombre());
+    public void actualizarPedido(Map<String, Object> mensaje, SimpMessageHeaderAccessor cabeceras) {
+        Map<String, Object> comanda = UsuarioActual.ejecutarComo(usuario(cabeceras), () ->
+                pedidoService.actualizarItem(aLong(mensaje.get("id")), texto(mensaje.get("nombre")), texto(mensaje.get("detalle"))));
+        template.convertAndSend("/topic/recibirPedido", (Object) comanda);
+    }
 
-            existingCocina.setNombre(cocina.getNombre());
-            existingCocina.setDetalle(cocina.getDetalle());
-            if (cambioDePlatillo) {
-                existingCocina.reiniciarContador();
-            }
+    /** Payload: id del platillo. Se anula (no se borra) para conservar la trazabilidad. */
+    @MessageMapping("/eliminarPedido")
+    public void eliminarPedido(String idRaw, SimpMessageHeaderAccessor cabeceras) {
+        Long id = Long.valueOf(idRaw.replace("\"", "").trim());
+        Map<String, Object> comanda = UsuarioActual.ejecutarComo(usuario(cabeceras), () -> pedidoService.anularItem(id));
+        template.convertAndSend("/topic/pedidoEliminado", (Object) comanda);
+    }
 
-            Cocina updatedCocina = cocinaService.guardarPedido(existingCocina);
-            template.convertAndSend("/topic/recibirPedido", updatedCocina);
-        }
+    /** Cualquier error de negocio se publica para que la mesa lo muestre al mozo. */
+    @MessageExceptionHandler
+    public void error(Exception e) {
+        String mensaje = e.getMessage() != null ? e.getMessage() : "No se pudo procesar el pedido.";
+        template.convertAndSend("/topic/erroresPedido", (Object) Map.of("mensaje", mensaje));
+    }
+
+    private static Long usuario(SimpMessageHeaderAccessor cabeceras) {
+        Map<String, Object> sesion = cabeceras.getSessionAttributes();
+        Object valor = sesion == null ? null : sesion.get(UsuarioActual.SESSION_USER_ID);
+        return valor == null ? null : Long.valueOf(valor.toString());
+    }
+
+    private static Long aLong(Object valor) {
+        if (valor == null || valor.toString().isBlank()) return null;
+        return Long.valueOf(valor.toString());
+    }
+
+    private static String texto(Object valor) {
+        return valor == null ? null : valor.toString();
     }
 }

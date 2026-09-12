@@ -89,7 +89,7 @@
                     <th style="width:150px;">Tipo</th>
                     <th style="width:140px;">Precio</th>
                     <th style="width:150px;">Estado</th>
-                    <th style="width:230px;">Acciones</th>
+                    <th style="width:270px;">Acciones</th>
                 </tr>
             </thead>
             <tbody class="text-center"></tbody>
@@ -153,6 +153,60 @@
                 <button id="btnGuardarCarta" onclick="guardarItemCarta()" class="btn btn-primary">
                     Guardar
                 </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalReceta" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title mb-0">Receta: <span id="recetaTitulo"></span></h5>
+                    <small class="text-muted">Los costos usan el precio vigente de cada insumo del almacén.</small>
+                </div>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="recetaAlerta" class="alert alert-warning py-2 d-none"></div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-6 col-lg-3"><div class="kpi-card"><div><div class="kpi-valor" id="recetaCostoTotal">S/ 0.00</div><div class="kpi-etiqueta">Costo de la receta</div></div></div></div>
+                    <div class="col-6 col-lg-3"><div class="kpi-card"><div><div class="kpi-valor" id="recetaCostoPorcion">S/ 0.00</div><div class="kpi-etiqueta">Costo por porción</div></div></div></div>
+                    <div class="col-6 col-lg-3"><div class="kpi-card"><div><div class="kpi-valor" id="recetaPrecio">S/ 0.00</div><div class="kpi-etiqueta">Precio de venta</div></div></div></div>
+                    <div class="col-6 col-lg-3"><div class="kpi-card"><div><div class="kpi-valor" id="recetaMargen">S/ 0.00</div><div class="kpi-etiqueta">Margen por porción</div></div></div></div>
+                </div>
+                <div id="recetaCostoIncompleto" class="alert alert-info py-2 d-none">Hay ingredientes sin conversión de unidad: su costo no se incluye.</div>
+
+                <div class="row g-3 mb-2">
+                    <div class="col-md-3">
+                        <label class="form-label">Rinde (porciones)</label>
+                        <input type="number" id="recetaRendimiento" class="form-control" min="0.01" step="0.01" value="1">
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end">
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" id="recetaActiva" checked>
+                            <label class="form-check-label" for="recetaActiva">Descontar insumos al vender</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Insumo</th><th style="width:120px;">Cantidad</th><th style="width:110px;">Unidad</th><th style="width:100px;">Merma %</th><th style="width:110px;" class="text-end">Costo</th><th style="width:50px;"></th></tr></thead>
+                        <tbody id="recetaIngredientes"></tbody>
+                    </table>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-primary mb-3" onclick="agregarFilaIngrediente()">+ Agregar insumo</button>
+
+                <label class="form-label">Preparación</label>
+                <textarea id="recetaPreparacion" class="form-control" rows="3" placeholder="Pasos de preparación (opcional)"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button id="btnEliminarReceta" class="btn btn-outline-danger me-auto d-none" onclick="eliminarReceta()">Eliminar receta</button>
+                <button class="btn btn-light" data-bs-dismiss="modal">Cerrar</button>
+                <button class="btn btn-primary" onclick="guardarReceta()">Guardar receta</button>
             </div>
         </div>
     </div>

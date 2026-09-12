@@ -2,6 +2,7 @@ package com.loloyta.repository;
 
 import com.loloyta.dto.MovimientoFlatDto;
 import com.loloyta.model.Movimiento;
+import com.loloyta.model.enums.TipoMovimiento;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -24,29 +25,29 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
     List<Long> findTopMovimientoIds(Pageable pageable);
 
     @Query("SELECT m.id FROM Movimiento m " +
-            "WHERE (CAST(:tipo AS string) IS NULL OR CAST(:tipo AS string) = '' OR UPPER(m.tipo) = UPPER(CAST(:tipo AS string))) " +
+            "WHERE (:tipo IS NULL OR m.tipo = :tipo) " +
             "AND (m.fecha >= COALESCE(:fechaDesde, m.fecha)) " +
             "AND (m.fecha <= COALESCE(:fechaHasta, m.fecha)) " +
             "ORDER BY m.fecha DESC")
-    List<Long> findIdsByFilters(@Param("tipo") String tipo,
+    List<Long> findIdsByFilters(@Param("tipo") TipoMovimiento tipo,
                                 @Param("fechaDesde") LocalDateTime fechaDesde,
                                 @Param("fechaHasta") LocalDateTime fechaHasta,
                                 Pageable pageable);
 
     @Query("SELECT COUNT(m) FROM Movimiento m " +
-            "WHERE (CAST(:tipo AS string) IS NULL OR CAST(:tipo AS string) = '' OR UPPER(m.tipo) = UPPER(CAST(:tipo AS string))) " +
+            "WHERE (:tipo IS NULL OR m.tipo = :tipo) " +
             "AND (m.fecha >= COALESCE(:fechaDesde, m.fecha)) " +
             "AND (m.fecha <= COALESCE(:fechaHasta, m.fecha))")
-    long countByFilters(@Param("tipo") String tipo,
+    long countByFilters(@Param("tipo") TipoMovimiento tipo,
                         @Param("fechaDesde") LocalDateTime fechaDesde,
                         @Param("fechaHasta") LocalDateTime fechaHasta);
 
     @Query("SELECT new com.loloyta.dto.MovimientoFlatDto(" +
             "m.id, m.tipo, m.fecha, m.cantidad, " +
             "COALESCE(" +
-            "  (SELECT CAST(MAX(doc.precioUnitario) AS double) FROM DetalleOrdenCompra doc WHERE doc.ordenCompra.id = oc.id AND doc.producto.id = p.id), " +
-            "  (SELECT CAST(MAX(ds.precioUnitario) AS double) FROM DetalleSalida ds WHERE ds.salida.id = s.id AND ds.producto.id = p.id), " +
-            "  (SELECT CAST(MAX(dm.precioUnitario) AS double) FROM DetalleMerma dm WHERE dm.merma.id = me.id AND dm.producto.id = p.id), " +
+            "  (SELECT MAX(doc.precioUnitario) FROM DetalleOrdenCompra doc WHERE doc.ordenCompra.id = oc.id AND doc.producto.id = p.id), " +
+            "  (SELECT MAX(ds.precioUnitario) FROM DetalleSalida ds WHERE ds.salida.id = s.id AND ds.producto.id = p.id), " +
+            "  (SELECT MAX(dm.precioUnitario) FROM DetalleMerma dm WHERE dm.merma.id = me.id AND dm.producto.id = p.id), " +
             "  p.precioActual), " +
             "u.nombre, u.apellido, u.username, oc.id, s.id, me.id) " +
             "FROM Movimiento m " +
@@ -61,7 +62,7 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
 
     @Query("SELECT new com.loloyta.dto.ProductoGastoDto(p.id, p.nombre, a.id, a.nombre, p.precioActual, SUM(m.cantidad * p.precioActual), SUM(m.cantidad)) " +
             "FROM Movimiento m JOIN m.producto p JOIN m.almacen a " +
-            "WHERE m.tipo = 'SALIDA' " +
+            "WHERE m.tipo = com.loloyta.model.enums.TipoMovimiento.SALIDA " +
             "AND (m.fecha >= :fechaDesde AND m.fecha <= :fechaHasta) " +
             "AND (:productoNombre = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :productoNombre, '%'))) " +
             "AND (:almacenId IS NULL OR a.id = :almacenId) " +
@@ -74,7 +75,7 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
                                                                  Pageable pageable);
 
     @Query("SELECT COUNT(DISTINCT CONCAT(p.id, '-', a.id)) FROM Movimiento m JOIN m.producto p JOIN m.almacen a " +
-            "WHERE m.tipo = 'SALIDA' " +
+            "WHERE m.tipo = com.loloyta.model.enums.TipoMovimiento.SALIDA " +
             "AND (m.fecha >= :fechaDesde AND m.fecha <= :fechaHasta) " +
             "AND (:productoNombre = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :productoNombre, '%'))) " +
             "AND (:almacenId IS NULL OR a.id = :almacenId)")
@@ -83,4 +84,7 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
                               @Param("productoNombre") String productoNombre,
                               @Param("almacenId") Long almacenId);
 
+
+    /** Evita descontar dos veces los insumos de un mismo documento externo (p. ej. un pedido). */
+    boolean existsByReferenciaTipoAndReferenciaId(String referenciaTipo, Long referenciaId);
 }

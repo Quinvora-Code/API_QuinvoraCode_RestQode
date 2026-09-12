@@ -1,0 +1,94 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="section-title">Configuración</h2>
+        <p class="section-subtitle">Datos de la empresa, sedes, parámetros del sistema y series de comprobantes.</p>
+    </div>
+</div>
+
+<ul class="nav nav-pills mb-4 gap-2" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabEmpresa" type="button"><i class="bi bi-building me-1"></i> Empresa</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabSedes" type="button"><i class="bi bi-geo-alt me-1"></i> Sedes</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabParametros" type="button"><i class="bi bi-sliders me-1"></i> Parámetros</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabSeries" type="button"><i class="bi bi-receipt me-1"></i> Series de comprobante</button></li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade show active" id="tabEmpresa">
+        <div class="main-card p-4">
+            <div class="row g-3">
+                <div class="col-md-6"><label class="form-label">Razón social</label><input id="empresaRazonSocial" class="form-control" maxlength="150"></div>
+                <div class="col-md-6"><label class="form-label">Nombre comercial</label><input id="empresaNombreComercial" class="form-control" maxlength="150"></div>
+                <div class="col-md-3"><label class="form-label">RUC</label><input id="empresaRuc" class="form-control" maxlength="11"></div>
+                <div class="col-md-5"><label class="form-label">Dirección fiscal</label><input id="empresaDireccion" class="form-control" maxlength="200"></div>
+                <div class="col-md-2"><label class="form-label">Teléfono</label><input id="empresaTelefono" class="form-control" maxlength="30"></div>
+                <div class="col-md-2"><label class="form-label">Moneda</label><input id="empresaMoneda" class="form-control" disabled></div>
+                <div class="col-md-6"><label class="form-label">Correo</label><input id="empresaCorreo" type="email" class="form-control" maxlength="120"></div>
+            </div>
+            <div class="text-end mt-3"><button class="btn btn-primary" onclick="guardarEmpresa()">Guardar datos de empresa</button></div>
+        </div>
+    </div>
+
+    <div class="tab-pane fade" id="tabSedes">
+        <div class="toolbar"><div><button class="btn btn-success btn-icon" onclick="abrirModalSede()"><i class="bi bi-plus-circle me-2"></i>Nueva sede</button></div></div>
+        <div class="table-card"><div class="table-responsive">
+            <table class="table table-hover table-striped align-middle mb-0">
+                <thead class="text-center"><tr><th>#</th><th>Nombre</th><th>Dirección</th><th>Teléfono</th><th>Estado</th><th style="width:80px;"></th></tr></thead>
+                <tbody class="text-center" id="tablaSedes"></tbody>
+            </table>
+        </div></div>
+    </div>
+
+    <div class="tab-pane fade" id="tabParametros">
+        <div class="table-card"><div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th style="width:140px;">Grupo</th><th>Parámetro</th><th style="width:280px;">Valor</th><th style="width:110px;"></th></tr></thead>
+                <tbody id="tablaParametros"></tbody>
+            </table>
+        </div></div>
+    </div>
+
+    <div class="tab-pane fade" id="tabSeries">
+        <div class="toolbar"><div><button class="btn btn-success btn-icon" onclick="abrirModalSerie()"><i class="bi bi-plus-circle me-2"></i>Nueva serie</button></div></div>
+        <div class="table-card"><div class="table-responsive">
+            <table class="table table-hover table-striped align-middle mb-0">
+                <thead class="text-center"><tr><th>Serie</th><th>Tipo</th><th>Sede</th><th>Último correlativo</th><th>Siguiente número</th><th>Estado</th><th style="width:80px;"></th></tr></thead>
+                <tbody class="text-center" id="tablaSeries"></tbody>
+            </table>
+        </div></div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalSede" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Sede</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+            <input type="hidden" id="sedeId">
+            <div class="mb-3"><label class="form-label">Nombre</label><input id="sedeNombre" class="form-control" maxlength="100"></div>
+            <div class="mb-3"><label class="form-label">Dirección</label><input id="sedeDireccion" class="form-control" maxlength="200"></div>
+            <div class="row g-3">
+                <div class="col-md-7"><label class="form-label">Teléfono</label><input id="sedeTelefono" class="form-control" maxlength="30"></div>
+                <div class="col-md-5"><label class="form-label">Activa</label><select id="sedeActivo" class="form-select"><option value="true">Sí</option><option value="false">No</option></select></div>
+            </div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" onclick="guardarSede()">Guardar</button></div>
+    </div></div>
+</div>
+
+<div class="modal fade" id="modalSerie" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Serie de comprobante</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+            <input type="hidden" id="serieId">
+            <div class="row g-3">
+                <div class="col-md-5"><label class="form-label">Serie</label><input id="serieCodigo" class="form-control text-uppercase" maxlength="4" placeholder="B001"></div>
+                <div class="col-md-7"><label class="form-label">Tipo</label><select id="serieTipo" class="form-select"><option value="TICKET">Ticket</option><option value="BOLETA">Boleta</option><option value="FACTURA">Factura</option></select></div>
+                <div class="col-md-7"><label class="form-label">Sede</label><select id="serieSede" class="form-select"></select></div>
+                <div class="col-md-5"><label class="form-label">Activa</label><select id="serieActivo" class="form-select"><option value="true">Sí</option><option value="false">No</option></select></div>
+            </div>
+            <div class="form-text mt-2">Por norma SUNAT las boletas empiezan con B y las facturas con F.</div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" onclick="guardarSerie()">Guardar</button></div>
+    </div></div>
+</div>
+
+<img src="data:," onerror="initConfiguracion()" style="display:none;">

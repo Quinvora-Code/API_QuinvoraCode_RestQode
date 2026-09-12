@@ -1,11 +1,13 @@
 package com.loloyta.model;
 
+import com.loloyta.model.enums.EstadoDocumento;
+
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "mermas")
-public class Merma {
+public class Merma extends EntidadAuditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -23,7 +25,11 @@ public class Merma {
 
     private LocalDateTime fecha;
 
-    private String estado; 
+    @Enumerated(EnumType.STRING)
+
+    @Column(nullable = false)
+
+    private EstadoDocumento estado;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "usuario_id")
@@ -33,7 +39,7 @@ public class Merma {
     }
 
     public Merma(Almacenes almacen, MotivoMerma motivo, String observacion,
-                LocalDateTime fecha, String estado, Usuario usuario) {
+                LocalDateTime fecha, EstadoDocumento estado, Usuario usuario) {
         this.almacen = almacen;
         this.motivo = motivo;
         this.observacion = observacion;
@@ -82,11 +88,11 @@ public class Merma {
         this.fecha = fecha;
     }
 
-    public String getEstado() {
+    public EstadoDocumento getEstado() {
         return estado;
     }
 
-    public void setEstado(String estado) {
+    public void setEstado(EstadoDocumento estado) {
         this.estado = estado;
     }
 

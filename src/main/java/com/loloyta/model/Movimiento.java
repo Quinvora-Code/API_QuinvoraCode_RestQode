@@ -1,18 +1,35 @@
 package com.loloyta.model;
 
+import com.loloyta.model.enums.TipoMovimiento;
+
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "movimientos")
-public class Movimiento {
+public class Movimiento extends EntidadAuditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private String tipo; // INGRESO, SALIDA, MERMA
+    @Enumerated(EnumType.STRING)
+
+    @Column(nullable = false)
+
+    private TipoMovimiento tipo;
+
+    /**
+     * Referencia generica al documento que origino el movimiento cuando no es una
+     * orden, salida o merma (por ejemplo, un pedido del restaurante). No es llave
+     * foranea a proposito: el almacen no depende de las tablas de otros modulos.
+     */
+    @Column(name = "referencia_tipo", length = 30)
+    private String referenciaTipo;
+
+    @Column(name = "referencia_id")
+    private Long referenciaId;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "almacen_id")
@@ -51,14 +68,20 @@ public class Movimiento {
 
     public Movimiento() {}
 
-	public String getTipo() {
+    public String getReferenciaTipo() { return referenciaTipo; }
+    public void setReferenciaTipo(String referenciaTipo) { this.referenciaTipo = referenciaTipo; }
+
+    public Long getReferenciaId() { return referenciaId; }
+    public void setReferenciaId(Long referenciaId) { this.referenciaId = referenciaId; }
+
+	public TipoMovimiento getTipo() {
 		return tipo;
 	}
 
 	public String getAreasDestino() { return areasDestino; }
 	public void setAreasDestino(String areasDestino) { this.areasDestino = areasDestino; }
 
-	public void setTipo(String tipo) {
+	public void setTipo(TipoMovimiento tipo) {
 		this.tipo = tipo;
 	}
 

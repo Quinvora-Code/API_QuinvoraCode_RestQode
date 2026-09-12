@@ -1,11 +1,13 @@
 package com.loloyta.model;
 
+import java.math.BigDecimal;
+
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 
 @Entity
 @Table(name = "carta")
-public class Carta {
+public class Carta extends EntidadAuditable {
     public enum TipoItem { PLATILLO, BEBIDA, POSTRE }
 
     @Id
@@ -18,7 +20,7 @@ public class Carta {
     @Enumerated(EnumType.STRING)
     private TipoItem tipo;
 
-    private double precio;
+    private BigDecimal precio;
 
     @NotNull
     private boolean disponible = true;
@@ -30,8 +32,8 @@ public class Carta {
     public void setNombre(String nombre) { this.nombre = nombre; }
     public TipoItem getTipo() { return tipo; }
     public void setTipo(TipoItem tipo) { this.tipo = tipo; }
-    public double getPrecio() { return precio; }
-    public void setPrecio(double precio) { this.precio = precio; }
+    public BigDecimal getPrecio() { return precio; }
+    public void setPrecio(BigDecimal precio) { this.precio = precio; }
     public boolean isDisponible() { return disponible; }
     public void setDisponible(boolean disponible) { this.disponible = disponible; }
 }

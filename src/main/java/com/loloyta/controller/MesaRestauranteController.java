@@ -1,12 +1,9 @@
 package com.loloyta.controller;
 
-import com.loloyta.model.Cocina;
 import com.loloyta.model.MesaRestaurante;
-import com.loloyta.repository.CocinaRepository;
 import com.loloyta.repository.MesaRestauranteRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -20,7 +17,10 @@ public class MesaRestauranteController {
     private MesaRestauranteRepository mesaRepository;
 
     @Autowired
-    private CocinaRepository cocinaRepository;
+    private com.loloyta.service.ConfiguracionService configuracionService;
+
+    @Autowired
+    private com.loloyta.service.PedidoService pedidoService;
 
     @GetMapping
     public List<MesaRestaurante> listarMesas() {
@@ -41,6 +41,9 @@ public class MesaRestauranteController {
         mesa.setPosicionX(10);
         mesa.setPosicionY(10);
         mesa.setActivo(true);
+        if (mesa.getSedeId() == null) {
+            mesa.setSedeId(configuracionService.sedePrincipalId());
+        }
         return mesaRepository.save(mesa);
     }
 
@@ -76,26 +79,10 @@ public class MesaRestauranteController {
         return ResponseEntity.ok().build();
     }
 
+    /** Cambia la cuenta abierta de una mesa a otra libre. */
     @PostMapping("/migrar")
-    @Transactional
     public ResponseEntity<?> migrarPedido(@RequestBody Map<String, Long> payload) {
-        Long origenId = payload.get("mesaOrigenId");
-        Long destinoId = payload.get("mesaDestinoId");
-
-        MesaRestaurante mesaOrigen = mesaRepository.findById(origenId)
-                .orElseThrow(() -> new RuntimeException("Mesa origen no encontrada"));
-
-        MesaRestaurante mesaDestino = mesaRepository.findById(destinoId)
-                .orElseThrow(() -> new RuntimeException("Mesa destino no encontrada"));
-
-        List<Cocina> pedidosActivos = cocinaRepository.findByNumeroMesa(mesaOrigen.getNumero());
-
-        for (Cocina pedido : pedidosActivos) {
-            pedido.setNumeroMesa(mesaDestino.getNumero());
-        }
-
-        cocinaRepository.saveAll(pedidosActivos);
-
-        return ResponseEntity.ok(Map.of("mensaje", "Migración exitosa"));
+        pedidoService.cambiarMesa(payload.get("mesaOrigenId"), payload.get("mesaDestinoId"));
+        return ResponseEntity.ok(Map.of("mensaje", "Migracion exitosa"));
     }
 }

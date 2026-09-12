@@ -1,11 +1,16 @@
 let stompClient = null;
+
+// Datos de la mesa que se esta atendiendo (vista del mozo)
+let MESA_ID = 0;
 let NUMERO_MESA = 0;
 let NOMBRE_MESA = '';
-let totalPrecioMesa = 0;
-let pedidosConfirmados = [];
+let cuentaActual = null;          // resumen del pedido abierto que devuelve el servidor
+let cartaDisponible = [];         // items de la carta con id, nombre y precio
+let pendientesTemporales = 0;     // contador para ids de filas aun no enviadas
 
 let modalMigrarInstance = null;
 let mesaOrigenId = null;
+let modalCobroInstance = null;
 
 // ==================== CONEXIÓN WEBSOCKET ====================
 function conectarWebSocket(esCocina) {
@@ -14,62 +19,56 @@ function conectarWebSocket(esCocina) {
     }
     const socket = new SockJS('/ws');
     stompClient = Stomp.over(socket);
-    stompClient.debug = null; // Oculta logs excesivos
+    stompClient.debug = null;
 
-    stompClient.connect({}, function (frame) {
-        console.log("WebSocket Conectado: " + frame);
-
-        // Recibir Nuevos Pedidos
+    stompClient.connect({}, function () {
+        // Comanda nueva o modificada
         stompClient.subscribe('/topic/recibirPedido', function (mensaje) {
-            const pedido = JSON.parse(mensaje.body);
+            const comanda = JSON.parse(mensaje.body);
             if (esCocina) {
                 refrescarKds();
-            } else {
-                if (pedido.numeroMesa === NUMERO_MESA) {
-                    const filaTemporal = document.querySelector(`#tablaPedidos tr.pedido:not([data-id]) input[value='${pedido.nombre}']`)?.closest('tr');
-                    if (filaTemporal) filaTemporal.remove();
-                    agregarPedidoMesa(pedido.nombre, pedido.detalle, pedido.id, pedido.activo, pedido.precio);
-                }
+            } else if (comanda.mesaId === MESA_ID) {
+                pintarItemEnviado(comanda);
+                recalcularTotalMesa();
             }
         });
 
-        // Cambios de Estado (Recibido/Preparando/Listo)
+        // Cambio de estado en cocina o cuenta cerrada
         stompClient.subscribe('/topic/estadoCambiado', function (mensaje) {
-            const pedidoActualizado = JSON.parse(mensaje.body);
-            if (esCocina) {
-                refrescarKds();
-            } else {
-                const fila = document.querySelector(`#tablaPedidos tr[data-id='${pedidoActualizado.id}']`);
-                if (fila) {
-                    const btnEditar = fila.querySelector('.btn-editar');
-                    const btnEliminar = fila.querySelector('.btn-danger');
-                    if (btnEditar) btnEditar.disabled = !pedidoActualizado.activo;
-                    if (btnEliminar) btnEliminar.disabled = !pedidoActualizado.activo;
-                    fila.dataset.activo = pedidoActualizado.activo;
-                    if (!pedidoActualizado.activo) {
-                        fila.classList.remove('editable-row');
-                        fila.querySelector('input[name="detalle"]').setAttribute('readonly', true);
-                        if (btnEditar.innerText === 'Guardar') {
-                            btnEditar.innerText = 'Editar';
-                            btnEditar.onclick = function() { habilitarEdicion(this); };
-                        }
-                    }
-                }
-            }
-        });
-
-        // Pedidos Eliminados
-        stompClient.subscribe('/topic/pedidoEliminado', function (mensaje) {
-            const idEliminado = parseInt(mensaje.body);
+            const dato = JSON.parse(mensaje.body);
             if (esCocina) {
                 refrescarKds();
                 return;
             }
-            const fila = document.querySelector(`#tablaPedidos tr[data-id="${idEliminado}"]`);
-            if (fila) fila.remove();
+            if (dato.cerrado && cuentaActual && dato.pedidoId === cuentaActual.id) {
+                cargarCuentaDesdeServidor();
+                return;
+            }
+            if (dato.mesaId === MESA_ID) {
+                pintarItemEnviado(dato);
+            }
         });
 
-    }, function(error) {
+        // Platillo quitado de la cuenta
+        stompClient.subscribe('/topic/pedidoEliminado', function (mensaje) {
+            const comanda = JSON.parse(mensaje.body);
+            if (esCocina) {
+                refrescarKds();
+                return;
+            }
+            document.querySelector(`#tablaPedidos tr[data-id="${comanda.id}"]`)?.remove();
+            recalcularTotalMesa();
+        });
+
+        // Errores de negocio (item no disponible, cocina ya lo tomo...)
+        if (!esCocina) {
+            stompClient.subscribe('/topic/erroresPedido', function (mensaje) {
+                const error = JSON.parse(mensaje.body);
+                Swal.fire({ icon: 'warning', title: 'No se pudo procesar', text: error.mensaje, confirmButtonColor: '#722F37' });
+                cargarCuentaDesdeServidor();
+            });
+        }
+    }, function (error) {
         console.error("Error WebSocket, reconectando...", error);
         setTimeout(() => conectarWebSocket(esCocina), 5000);
     });
@@ -78,191 +77,442 @@ function conectarWebSocket(esCocina) {
 // ==================== LÓGICA DE MESA (MOZO) ====================
 function initMesa() {
     const mesaDatos = document.getElementById('mesaDatos');
-    if(!mesaDatos) return;
-    NUMERO_MESA = parseInt(mesaDatos.getAttribute('data-numero'));
+    if (!mesaDatos) return;
+
+    MESA_ID = parseInt(mesaDatos.getAttribute('data-id'), 10);
+    NUMERO_MESA = parseInt(mesaDatos.getAttribute('data-numero'), 10);
     NOMBRE_MESA = mesaDatos.getAttribute('data-nombre');
-    totalPrecioMesa = 0;
-    pedidosConfirmados.length = 0;
 
     conectarWebSocket(false);
     cargarCartaMesa();
-    cargarPedidosDesdeServidor();
+    cargarCuentaDesdeServidor();
 }
 
 function cargarCartaMesa() {
     fetch('/admin/carta/disponibles')
         .then(response => response.json())
         .then(data => {
+            cartaDisponible = data;
             const botonesCarta = document.getElementById('botonesCarta');
-            if(!botonesCarta) return;
+            if (!botonesCarta) return;
             botonesCarta.innerHTML = '';
+
             data.forEach(item => {
                 const boton = document.createElement('a');
                 boton.href = '#';
                 boton.className = 'btn-mesa';
                 boton.onclick = (e) => {
                     e.preventDefault();
-                    agregarPedidoMesa(item.nombre, '', null, true, item.precio);
+                    agregarItemPendiente(item);
                 };
-                boton.textContent = item.nombre + " - S/ " + item.precio.toFixed(2);
+                boton.textContent = `${item.nombre} - S/ ${Number(item.precio).toFixed(2)}`;
                 botonesCarta.appendChild(boton);
             });
         });
 }
 
-function cargarPedidosDesdeServidor() {
+async function cargarCuentaDesdeServidor() {
     const tabla = document.getElementById('tablaPedidos');
-    if(!tabla) return;
-    tabla.innerHTML = '';
-    fetch(`/mesa/${NUMERO_MESA}/pedidos`)
-        .then(res => res.json())
-        .then(data => {
-            data.forEach(p => {
-                agregarPedidoMesa(p.nombre, p.detalle, p.id, p.activo, p.precio);
-            });
-        });
+    if (!tabla) return;
+
+    try {
+        const res = await fetch(`/api/pedidos/mesa/${MESA_ID}`);
+        if (!res.ok) throw new Error(await res.text());
+        const cuenta = await res.json();
+
+        cuentaActual = cuenta.pedido;
+        // Se conservan las filas que el mozo aun no envio a cocina
+        tabla.querySelectorAll('tr.pedido-enviado').forEach(fila => fila.remove());
+        (cuenta.items || []).forEach(pintarItemEnviado);
+        recalcularTotalMesa();
+    } catch (error) {
+        console.error('No se pudo cargar la cuenta de la mesa:', error);
+    }
 }
 
-function agregarPedidoMesa(nombre, detalle = '', id = null, activo = true, precio = 0) {
+/** Fila local: el mozo aun puede escribir la nota antes de enviarla a cocina. */
+function agregarItemPendiente(item) {
     const tabla = document.getElementById('tablaPedidos');
-    if(!tabla) return;
-    if (id && document.querySelector(`#tablaPedidos tr[data-id="${id}"]`)) return;
+    if (!tabla) return;
 
+    pendientesTemporales++;
     const fila = document.createElement('tr');
-    fila.classList.add('pedido');
-    if (id) fila.dataset.id = id;
-    else fila.dataset.tempId = `temp-${Date.now()}`;
-
-    fila.dataset.activo = activo;
+    fila.className = 'pedido pedido-pendiente';
+    fila.dataset.cartaId = item.id;
+    fila.dataset.precio = item.precio;
     fila.innerHTML = `
-        <td>${id ?? 'Temporal'}</td>
-        <td><input type="text" name="producto" class="form-control" value="${nombre}" readonly></td>
-        <td><input type="text" name="detalle" class="form-control" value="${detalle}" placeholder="Sin cebolla, etc." ${id ? 'readonly' : ''}></td>
-        <td>S/ ${precio.toFixed(2)}</td>
+        <td><span class="badge bg-secondary">Nuevo</span></td>
+        <td><input type="text" name="producto" class="form-control" value="${escaparMesa(item.nombre)}" readonly></td>
+        <td><input type="text" name="detalle" class="form-control" placeholder="Sin cebolla, etc."></td>
+        <td>S/ ${Number(item.precio).toFixed(2)}</td>
+        <td><span class="badge text-bg-light">Sin enviar</span></td>
         <td class="text-center">
-            <button class="btn btn-sm btn-primary btn-editar" onclick="habilitarEdicion(this)" ${!activo ? 'disabled' : ''}>Editar</button>
-            <button class="btn btn-sm btn-danger" onclick="marcarParaEliminar(this)" ${!activo ? 'disabled' : ''}>Eliminar</button>
+            <button class="btn btn-sm btn-danger" onclick="this.closest('tr').remove(); recalcularTotalMesa();">Quitar</button>
         </td>
     `;
     tabla.appendChild(fila);
+    recalcularTotalMesa();
+}
 
-    if (id) {
-        totalPrecioMesa += precio;
-        document.getElementById("totalPrecio").textContent = totalPrecioMesa.toFixed(2);
-        pedidosConfirmados.push({ nombre, detalle, precio, numeroMesa: NUMERO_MESA });
+const ETIQUETA_ESTADO_COCINA = {
+    RECIBIDO: '<span class="badge text-bg-primary">Recibido</span>',
+    PREPARANDO: '<span class="badge text-bg-warning">Preparando</span>',
+    LISTO: '<span class="badge text-bg-success">Listo</span>'
+};
+
+/** Fila de un platillo ya registrado en la cuenta (crea o actualiza). */
+function pintarItemEnviado(comanda) {
+    const tabla = document.getElementById('tablaPedidos');
+    if (!tabla || comanda.id == null || comanda.anulado) return;
+
+    let fila = tabla.querySelector(`tr[data-id="${comanda.id}"]`);
+    if (!fila) {
+        fila = document.createElement('tr');
+        fila.className = 'pedido pedido-enviado';
+        fila.dataset.id = comanda.id;
+        tabla.appendChild(fila);
     }
+
+    const editable = comanda.activo === true;
+    fila.dataset.activo = editable;
+    fila.dataset.subtotal = comanda.subtotal ?? comanda.precio ?? 0;
+    fila.innerHTML = `
+        <td>#${comanda.id}</td>
+        <td><input type="text" name="producto" class="form-control" value="${escaparMesa(comanda.nombre)}" readonly></td>
+        <td><input type="text" name="detalle" class="form-control" value="${escaparMesa(comanda.detalle || '')}" readonly></td>
+        <td>S/ ${Number(comanda.subtotal ?? comanda.precio ?? 0).toFixed(2)}</td>
+        <td>${ETIQUETA_ESTADO_COCINA[comanda.estado] || ''}</td>
+        <td class="text-center">
+            <button class="btn btn-sm btn-primary btn-editar" onclick="habilitarEdicion(this)" ${editable ? '' : 'disabled'}>Editar</button>
+            <button class="btn btn-sm btn-danger" onclick="quitarItemEnviado(${comanda.id})" ${editable ? '' : 'disabled'}>Eliminar</button>
+        </td>
+    `;
 }
 
 function habilitarEdicion(button) {
     const fila = button.closest('tr');
-    if (fila.dataset.activo === "false") {
-        alert("No se puede editar un pedido en preparación.");
+    if (fila.dataset.activo !== "true") {
+        Swal.fire({ icon: 'info', title: 'En preparación', text: 'Cocina ya tomó este platillo; ya no se puede editar.' });
         return;
     }
     fila.classList.add('editable-row');
     fila.querySelector('input[name="detalle"]').removeAttribute('readonly');
     button.innerText = 'Guardar';
-    button.onclick = function() { guardarEdicion(this); };
+    button.onclick = function () { guardarEdicion(this); };
 }
 
 function guardarEdicion(button) {
     const fila = button.closest('tr');
-    const id = fila.dataset.id;
-    const nuevoNombre = fila.querySelector('input[name="producto"]').value;
-    const nuevoDetalle = fila.querySelector('input[name="detalle"]').value;
-
-    if (!id) {
-        fila.classList.remove('editable-row');
-        fila.querySelector('input[name="detalle"]').setAttribute('readonly', true);
-        button.innerText = 'Editar';
-        button.onclick = function() { habilitarEdicion(this); };
-        return;
-    }
-
-    const pedidoObj = {
-        id: parseInt(id),
-        nombre: nuevoNombre,
-        detalle: nuevoDetalle,
-        numeroMesa: NUMERO_MESA,
-        activo: fila.dataset.activo === "true"
-    };
-
-    stompClient.send("/app/actualizarPedido", {}, JSON.stringify(pedidoObj));
-
-    fila.querySelector('input[name="detalle"]').setAttribute('readonly', true);
+    stompClient.send("/app/actualizarPedido", {}, JSON.stringify({
+        id: parseInt(fila.dataset.id, 10),
+        nombre: fila.querySelector('input[name="producto"]').value,
+        detalle: fila.querySelector('input[name="detalle"]').value
+    }));
     fila.classList.remove('editable-row');
+    fila.querySelector('input[name="detalle"]').setAttribute('readonly', true);
     button.innerText = 'Editar';
-    button.onclick = function() { habilitarEdicion(this); };
+    button.onclick = function () { habilitarEdicion(this); };
+}
+
+async function quitarItemEnviado(detalleId) {
+    const confirmacion = await Swal.fire({
+        title: '¿Quitar este platillo?',
+        text: 'Se retirará de la cuenta y del panel de cocina.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, quitar',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#dc2626'
+    });
+    if (confirmacion.isConfirmed) {
+        stompClient.send("/app/eliminarPedido", {}, JSON.stringify(detalleId));
+    }
 }
 
 function enviarPedidos() {
     if (!stompClient || !stompClient.connected) {
-        alert("Conexión WebSocket no lista.");
+        Swal.fire({ icon: 'error', title: 'Sin conexión', text: 'La conexión en tiempo real no está lista. Intenta de nuevo.' });
         return;
     }
-    const pedidos = document.querySelectorAll('.pedido');
-    pedidos.forEach(pedido => {
-        const id = pedido.dataset.id;
-        const nombre = pedido.querySelector('input[name="producto"]').value;
-        const detalle = pedido.querySelector('input[name="detalle"]').value;
-        const precio = parseFloat(pedido.querySelector('td:nth-child(4)').innerText.replace('S/', '').trim());
 
-        const pedidoObj = {
-            id: id ? parseInt(id) : undefined,
-            nombre,
-            detalle,
-            numeroMesa: NUMERO_MESA,
-            precio,
-            activo: pedido.dataset.activo === "true"
-        };
-
-        if (pedido.classList.contains('para-eliminar')) {
-            if (id) stompClient.send("/app/eliminarPedido", {}, JSON.stringify(parseInt(id)));
-            pedido.remove();
-        } else if (!id) {
-            stompClient.send("/app/enviarPedido", {}, JSON.stringify(pedidoObj));
-        } else {
-            stompClient.send("/app/actualizarPedido", {}, JSON.stringify(pedidoObj));
-        }
-    });
-    alert("Pedidos procesados y enviados a cocina.");
-}
-
-function confirmarPago() {
-    if (pedidosConfirmados.length === 0) {
-        alert("No hay pedidos para confirmar.");
+    const pendientes = document.querySelectorAll('#tablaPedidos tr.pedido-pendiente');
+    if (pendientes.length === 0) {
+        Swal.fire({ icon: 'info', title: 'Nada por enviar', text: 'Agrega platillos desde la carta.' });
         return;
     }
-    fetch('/ventas-restaurante/registrar', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(pedidosConfirmados)
-    }).then(res => {
-        if (res.ok) {
-            fetch('/mesa/vaciarPedidos', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(NUMERO_MESA)
-            }).then(resp => {
-                if (resp.ok) {
-                    alert("Pago confirmado. Se ha liberado la mesa.");
-                    totalPrecioMesa = 0;
-                    pedidosConfirmados.length = 0;
-                    document.getElementById("totalPrecio").textContent = "0.00";
-                    document.getElementById("tablaPedidos").innerHTML = "";
-                }
-            });
-        } else {
-            alert("Error al confirmar pago.");
-        }
+
+    pendientes.forEach(fila => {
+        stompClient.send("/app/enviarPedido", {}, JSON.stringify({
+            mesaId: MESA_ID,
+            cartaId: parseInt(fila.dataset.cartaId, 10),
+            detalle: fila.querySelector('input[name="detalle"]').value
+        }));
+        fila.remove();
     });
+
+    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Enviado a cocina', showConfirmButton: false, timer: 1500 });
 }
 
-function marcarParaEliminar(button) {
-    const fila = button.closest('tr');
-    fila.classList.add('para-eliminar');
-    fila.style.opacity = 0.5;
-    fila.querySelectorAll('button').forEach(btn => btn.disabled = true);
+function recalcularTotalMesa() {
+    let total = 0;
+    document.querySelectorAll('#tablaPedidos tr.pedido-enviado').forEach(f => total += Number(f.dataset.subtotal || 0));
+    document.querySelectorAll('#tablaPedidos tr.pedido-pendiente').forEach(f => total += Number(f.dataset.precio || 0));
+    const etiqueta = document.getElementById("totalPrecio");
+    if (etiqueta) etiqueta.textContent = total.toFixed(2);
+}
+
+// ==================== COBRO ====================
+
+function abrirCobro() {
+    if (document.querySelectorAll('#tablaPedidos tr.pedido-pendiente').length > 0) {
+        Swal.fire({ icon: 'warning', title: 'Hay platillos sin enviar', text: 'Envía o quita los platillos nuevos antes de cobrar.' });
+        return;
+    }
+    if (!cuentaActual) {
+        Swal.fire({ icon: 'info', title: 'Mesa libre', text: 'Esta mesa no tiene una cuenta abierta.' });
+        return;
+    }
+
+    if (!modalCobroInstance) {
+        modalCobroInstance = new bootstrap.Modal(document.getElementById('modalCobro'));
+    }
+
+    document.getElementById('cobroDescuento').value = '0';
+    document.getElementById('cobroTipoComprobante').value = 'TICKET';
+    document.getElementById('cobroTipoDocumento').value = 'SIN_DOCUMENTO';
+    ['cobroNumeroDocumento', 'cobroNombreCliente', 'cobroDireccionCliente'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('cobroPagos').innerHTML = '';
+    document.getElementById('cobroAlerta').classList.add('d-none');
+
+    agregarFilaPago('EFECTIVO', Number(cuentaActual.total));
+    actualizarResumenCobro();
+    actualizarCamposCliente();
+    verificarCajaCobro();
+    modalCobroInstance.show();
+}
+
+async function verificarCajaCobro() {
+    const aviso = document.getElementById('cobroAvisoCaja');
+    if (!aviso) return;
+    try {
+        const caja = await (await fetch('/api/caja/actual')).json();
+        aviso.classList.toggle('d-none', caja.abierta === true);
+    } catch (e) {
+        aviso.classList.add('d-none');
+    }
+}
+
+function totalACobrar() {
+    const descuento = Number(document.getElementById('cobroDescuento').value || 0);
+    return Math.max(Number(cuentaActual.total) - descuento, 0);
+}
+
+function agregarFilaPago(metodo = 'EFECTIVO', monto = null) {
+    const contenedor = document.getElementById('cobroPagos');
+    const restante = Math.max(totalACobrar() - sumaPagos(), 0);
+    const fila = document.createElement('div');
+    fila.className = 'row g-2 align-items-end mb-2 fila-pago';
+    fila.innerHTML = `
+        <div class="col-4">
+            <select class="form-select pago-metodo" onchange="actualizarFilaPago(this)">
+                ${['EFECTIVO','TARJETA','YAPE','PLIN','TRANSFERENCIA'].map(m => `<option value="${m}" ${m === metodo ? 'selected' : ''}>${m}</option>`).join('')}
+            </select>
+        </div>
+        <div class="col-3">
+            <input type="number" step="0.01" min="0" class="form-control pago-monto" placeholder="Monto"
+                   value="${(monto ?? restante).toFixed(2)}" oninput="actualizarResumenCobro()">
+        </div>
+        <div class="col-4">
+            <input type="number" step="0.01" min="0" class="form-control pago-recibido" placeholder="Recibido" oninput="actualizarResumenCobro()">
+            <input type="text" class="form-control pago-referencia d-none" placeholder="N° de operación">
+        </div>
+        <div class="col-1">
+            <button type="button" class="btn btn-outline-danger w-100" onclick="this.closest('.fila-pago').remove(); actualizarResumenCobro();">×</button>
+        </div>
+    `;
+    contenedor.appendChild(fila);
+    actualizarFilaPago(fila.querySelector('.pago-metodo'));
+}
+
+function actualizarFilaPago(select) {
+    const fila = select.closest('.fila-pago');
+    const efectivo = select.value === 'EFECTIVO';
+    fila.querySelector('.pago-recibido').classList.toggle('d-none', !efectivo);
+    fila.querySelector('.pago-referencia').classList.toggle('d-none', efectivo);
+    actualizarResumenCobro();
+}
+
+function sumaPagos() {
+    let suma = 0;
+    document.querySelectorAll('#cobroPagos .pago-monto').forEach(i => suma += Number(i.value || 0));
+    return suma;
+}
+
+function actualizarResumenCobro() {
+    if (!cuentaActual) return;
+    const total = totalACobrar();
+    const pagado = sumaPagos();
+
+    let vuelto = 0;
+    document.querySelectorAll('#cobroPagos .fila-pago').forEach(fila => {
+        if (fila.querySelector('.pago-metodo').value !== 'EFECTIVO') return;
+        const recibido = Number(fila.querySelector('.pago-recibido').value || 0);
+        const monto = Number(fila.querySelector('.pago-monto').value || 0);
+        if (recibido > monto) vuelto += recibido - monto;
+    });
+
+    document.getElementById('cobroSubtotal').textContent = Number(cuentaActual.subtotal).toFixed(2);
+    document.getElementById('cobroTotal').textContent = total.toFixed(2);
+    document.getElementById('cobroPagado').textContent = pagado.toFixed(2);
+    document.getElementById('cobroVuelto').textContent = vuelto.toFixed(2);
+
+    const diferencia = Math.round((total - pagado) * 100) / 100;
+    const estado = document.getElementById('cobroDiferencia');
+    estado.textContent = diferencia === 0 ? 'Pagos completos' : (diferencia > 0 ? `Falta S/ ${diferencia.toFixed(2)}` : `Excede S/ ${Math.abs(diferencia).toFixed(2)}`);
+    estado.className = 'fw-bold ' + (diferencia === 0 ? 'text-success' : 'text-danger');
+}
+
+function actualizarCamposCliente() {
+    const tipoComprobante = document.getElementById('cobroTipoComprobante').value;
+    const tipoDocumento = document.getElementById('cobroTipoDocumento');
+
+    if (tipoComprobante === 'FACTURA') tipoDocumento.value = 'RUC';
+    const sinDocumento = tipoDocumento.value === 'SIN_DOCUMENTO';
+    document.getElementById('cobroBloqueCliente').classList.toggle('d-none', sinDocumento);
+}
+
+async function buscarClienteCobro() {
+    const tipo = document.getElementById('cobroTipoDocumento').value;
+    const numero = document.getElementById('cobroNumeroDocumento').value.trim();
+    if (!numero) return;
+
+    try {
+        const res = await fetch(`/api/clientes/buscar?tipo=${tipo}&numero=${encodeURIComponent(numero)}`);
+        const data = await res.json();
+        if (data.encontrado) {
+            document.getElementById('cobroNombreCliente').value = data.cliente.nombre || '';
+            document.getElementById('cobroDireccionCliente').value = data.cliente.direccion || '';
+            return;
+        }
+        if (tipo === 'RUC') {
+            const sunat = await fetch(`/api/proveedores/consultar-ruc/${numero}`);
+            if (sunat.ok) {
+                const datos = await sunat.json();
+                document.getElementById('cobroNombreCliente').value = datos.razonSocial || datos.nombre || '';
+                document.getElementById('cobroDireccionCliente').value = datos.direccion || '';
+            }
+        }
+    } catch (error) {
+        console.error('No se pudo buscar el cliente:', error);
+    }
+}
+
+async function confirmarCobro() {
+    const alerta = document.getElementById('cobroAlerta');
+    alerta.classList.add('d-none');
+
+    const pagos = [];
+    document.querySelectorAll('#cobroPagos .fila-pago').forEach(fila => {
+        const metodo = fila.querySelector('.pago-metodo').value;
+        pagos.push({
+            metodo,
+            monto: Number(fila.querySelector('.pago-monto').value || 0),
+            montoRecibido: metodo === 'EFECTIVO' && fila.querySelector('.pago-recibido').value
+                ? Number(fila.querySelector('.pago-recibido').value) : null,
+            referencia: metodo === 'EFECTIVO' ? null : fila.querySelector('.pago-referencia').value
+        });
+    });
+
+    const cuerpo = {
+        pagos,
+        descuento: Number(document.getElementById('cobroDescuento').value || 0),
+        comprobante: {
+            tipo: document.getElementById('cobroTipoComprobante').value,
+            tipoDocumento: document.getElementById('cobroTipoDocumento').value,
+            numeroDocumento: document.getElementById('cobroNumeroDocumento').value,
+            nombre: document.getElementById('cobroNombreCliente').value,
+            direccion: document.getElementById('cobroDireccionCliente').value
+        }
+    };
+
+    const boton = document.getElementById('btnConfirmarCobro');
+    boton.disabled = true;
+    try {
+        const res = await fetch(`/api/pedidos/${cuentaActual.id}/cobrar`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(cuerpo)
+        });
+        const texto = await res.text();
+        if (!res.ok) throw new Error(texto || 'No se pudo cobrar.');
+
+        const resultado = JSON.parse(texto);
+        const pedidoId = cuentaActual.id;
+        modalCobroInstance.hide();
+
+        const accion = await Swal.fire({
+            icon: 'success',
+            title: 'Cobro registrado',
+            html: `Comprobante <b>${resultado.comprobanteNumero}</b>` +
+                  (Number(resultado.vuelto) > 0 ? `<br>Vuelto: <b>S/ ${Number(resultado.vuelto).toFixed(2)}</b>` : ''),
+            showCancelButton: true,
+            confirmButtonText: 'Imprimir',
+            cancelButtonText: 'Listo',
+            confirmButtonColor: '#722F37'
+        });
+        if (accion.isConfirmed) imprimirComprobante(pedidoId);
+
+        cuentaActual = null;
+        document.getElementById('tablaPedidos').innerHTML = '';
+        recalcularTotalMesa();
+    } catch (error) {
+        alerta.textContent = error.message;
+        alerta.classList.remove('d-none');
+    } finally {
+        boton.disabled = false;
+    }
+}
+
+async function imprimirComprobante(pedidoId) {
+    try {
+        const [datos, empresa] = await Promise.all([
+            fetch(`/api/pedidos/${pedidoId}/impresion`).then(r => r.json()),
+            fetch('/api/configuracion/empresa').then(r => r.ok ? r.json() : {})
+        ]);
+        const comprobante = (datos.comprobantes || [])[0] || {};
+        const filas = (datos.items || []).map(i =>
+            `<tr><td>${escaparMesa(i.nombre)}</td><td style="text-align:right">${Number(i.subtotal).toFixed(2)}</td></tr>`).join('');
+
+        const ventana = window.open('', '_blank', 'width=380,height=640');
+        ventana.document.write(`
+            <html><head><title>${comprobante.numero || 'Comprobante'}</title>
+            <style>body{font-family:monospace;font-size:12px;margin:12px}h3,p{margin:2px 0;text-align:center}
+            table{width:100%;border-collapse:collapse}td{padding:2px 0}hr{border:0;border-top:1px dashed #000}</style></head>
+            <body>
+                <h3>${escaparMesa(empresa.nombreComercial || empresa.razonSocial || 'Loloyta')}</h3>
+                ${empresa.ruc ? `<p>RUC ${empresa.ruc}</p>` : ''}
+                ${empresa.direccion ? `<p>${escaparMesa(empresa.direccion)}</p>` : ''}
+                <hr><p><b>${comprobante.tipo || ''} ${comprobante.numero || ''}</b></p>
+                <p>Mesa ${datos.pedido.numeroMesa ?? '-'} · ${new Date(comprobante.fechaEmision || Date.now()).toLocaleString('es-PE')}</p>
+                ${comprobante.clienteNombre ? `<p>${escaparMesa(comprobante.clienteNombre)} ${comprobante.clienteDocumento || ''}</p>` : ''}
+                <hr><table>${filas}</table><hr>
+                <table>
+                    <tr><td>Op. gravada</td><td style="text-align:right">${Number(comprobante.opGravada || 0).toFixed(2)}</td></tr>
+                    <tr><td>IGV ${Number(comprobante.igvPorcentaje || 0)}%</td><td style="text-align:right">${Number(comprobante.igv || 0).toFixed(2)}</td></tr>
+                    <tr><td><b>TOTAL S/</b></td><td style="text-align:right"><b>${Number(comprobante.total || datos.pedido.total).toFixed(2)}</b></td></tr>
+                </table>
+                <hr><p>¡Gracias por su visita!</p>
+                <script>window.onload = () => { window.print(); }<\/script>
+            </body></html>`);
+        ventana.document.close();
+    } catch (error) {
+        Swal.fire({ icon: 'error', title: 'No se pudo imprimir', text: error.message });
+    }
+}
+
+function escaparMesa(texto) {
+    return String(texto ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 
@@ -279,6 +529,8 @@ async function abrirModalMigrarMesa() {
     try {
         const response = await fetch('/api/mesas-restaurante');
         const mesas = await response.json();
+        const estados = await (await fetch('/api/pedidos/mesas/estado')).json();
+        const ocupadas = new Set(estados.map(e => e.mesaId));
 
         const grid = document.getElementById('gridMesasMigrar');
         grid.innerHTML = '';
@@ -286,8 +538,7 @@ async function abrirModalMigrarMesa() {
         mesas.forEach(mesa => {
             if (mesa.id == mesaOrigenId) return;
 
-            // Como no usas un campo "estado", las mesas siempre se mostrarán disponibles por ahora
-            const isOcupada = false;
+            const isOcupada = ocupadas.has(mesa.id);
 
             const div = document.createElement('div');
             div.className = `mesa-migrar-item ${isOcupada ? 'ocupada' : 'disponible'}`;
@@ -312,7 +563,7 @@ async function abrirModalMigrarMesa() {
 async function procesarMigracion(mesaDestinoId, mesaDestinoNumero) {
     const result = await Swal.fire({
         title: `¿Migrar a la Mesa ${mesaDestinoNumero}?`,
-        text: "Todos los pedidos activos se moverán a esta mesa.",
+        text: "La cuenta abierta completa se moverá a esta mesa.",
         icon: 'question',
         showCancelButton: true,
         confirmButtonText: 'Sí, migrar',
@@ -363,9 +614,20 @@ let cocinaSoloUrgentes = false;        // filtro "Urgentes" (ignora el filtro de
 let cocinaIntervaloTimers = null;
 let cocinaRefrescoPendiente = null;
 
-// Umbrales del contador de espera (deben coincidir con Cocina.MINUTOS_ALERTA / MINUTOS_CRITICO)
-const KDS_SEG_ALERTA = 15 * 60;
-const KDS_SEG_CRITICO = 30 * 60;
+// Umbrales del contador de espera
+let KDS_SEG_ALERTA = 15 * 60;
+let KDS_SEG_CRITICO = 30 * 60;
+
+/** Los minutos de alerta se configuran en Sistema > Configuracion. */
+async function cargarUmbralesKds() {
+    try {
+        const umbrales = await (await fetch('/api/configuracion/kds')).json();
+        KDS_SEG_ALERTA = Number(umbrales.minutosAlerta || 15) * 60;
+        KDS_SEG_CRITICO = Number(umbrales.minutosCritico || 30) * 60;
+    } catch (e) {
+        console.warn('Se usan los umbrales por defecto del KDS');
+    }
+}
 
 const KDS_ESTADOS = {
     RECIBIDO: {
@@ -393,6 +655,7 @@ function initCocinaKDS() {
     cocinaCurrentPage = 0;
     cocinaFiltroEstado = 'RECIBIDO';
     cocinaSoloUrgentes = false;
+    cargarUmbralesKds();
     conectarWebSocket(true);
     pintarFiltrosKds();
     cargarMesasEnSelect();

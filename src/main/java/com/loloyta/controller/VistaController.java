@@ -80,6 +80,46 @@ public class VistaController {
         return "roles";
     }
 
+    @GetMapping("/unidades")
+    public String verUnidades(){
+        return "unidades";
+    }
+
+    @GetMapping("/configuracion")
+    public String verConfiguracion(){
+        return "configuracion";
+    }
+
+    @GetMapping("/reservas")
+    public String verReservas(){
+        return "reservas";
+    }
+
+    @GetMapping("/turnos")
+    public String verTurnos(){
+        return "turnos";
+    }
+
+    @GetMapping("/auditoria")
+    public String verAuditoria(){
+        return "auditoria";
+    }
+
+    @GetMapping("/sesiones")
+    public String verSesiones(){
+        return "sesiones";
+    }
+
+    @GetMapping("/caja")
+    public String verCaja(){
+        return "caja";
+    }
+
+    @GetMapping("/clientes")
+    public String verClientes(){
+        return "clientes";
+    }
+
     @GetMapping("/reportes")
     public String verCentroReportes(){
         return "reportes";

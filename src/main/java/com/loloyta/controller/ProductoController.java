@@ -25,6 +25,9 @@ public class ProductoController {
     @Autowired
     private SpPaginacionRepository spPaginacion;
 
+    @Autowired
+    private com.loloyta.service.PrecioHistorialService precioHistorialService;
+
     public ProductoController(ProductoService productoService) {
         this.productoService = productoService;
     }
@@ -58,6 +61,12 @@ public class ProductoController {
 
         autorizacionService.validarPermiso("PRODUCTOS_VER");
         return productoService.buscarDuplicadoPorNombre(nombre, id);
+    }
+
+    @GetMapping("/{id}/historial-precios")
+    public List<com.loloyta.model.ProductoPrecioHistorial> historialPrecios(@PathVariable Long id) {
+        autorizacionService.validarPermiso("PRODUCTOS_VER");
+        return precioHistorialService.listar(id);
     }
 
     @GetMapping("/{id}")

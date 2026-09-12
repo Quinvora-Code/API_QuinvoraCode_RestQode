@@ -1,5 +1,7 @@
 package com.loloyta.dto;
 
+import com.loloyta.model.enums.TipoMovimiento;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -8,7 +10,7 @@ public class MovimientoFlatDto {
     private String tipo;
     private LocalDateTime fecha;
     private BigDecimal cantidad;
-    private Double precioActual;
+    private BigDecimal precioActual;
     private String usuarioNombre;
     private String usuarioApellido;
     private String usuarioUsername;
@@ -16,11 +18,12 @@ public class MovimientoFlatDto {
     private Long salidaId;
     private Long mermaId;
 
-    public MovimientoFlatDto(Long id, String tipo, LocalDateTime fecha, BigDecimal cantidad,
-                             Double precioActual, String usuarioNombre, String usuarioApellido, 
+    public MovimientoFlatDto(Long id, TipoMovimiento tipo, LocalDateTime fecha, BigDecimal cantidad,
+                             BigDecimal precioActual, String usuarioNombre, String usuarioApellido, 
                              String usuarioUsername, Long ordenCompraId, Long salidaId, Long mermaId) {
         this.id = id;
-        this.tipo = tipo;
+        // El JSON del historial sigue exponiendo el tipo como texto
+        this.tipo = tipo != null ? tipo.name() : null;
         this.fecha = fecha;
         this.cantidad = cantidad;
         this.precioActual = precioActual;
@@ -36,7 +39,7 @@ public class MovimientoFlatDto {
     public String getTipo() { return tipo; }
     public LocalDateTime getFecha() { return fecha; }
     public BigDecimal getCantidad() { return cantidad; }
-    public Double getPrecioActual() { return precioActual; }
+    public BigDecimal getPrecioActual() { return precioActual; }
     public String getUsuarioNombre() { return usuarioNombre; }
     public String getUsuarioApellido() { return usuarioApellido; }
     public String getUsuarioUsername() { return usuarioUsername; }

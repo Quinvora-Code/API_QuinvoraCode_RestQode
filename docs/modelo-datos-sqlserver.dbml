@@ -1,0 +1,1265 @@
+// =====================================================================
+//  SISTEMA LOLOYTA - Modelo de datos (SQL Server)
+//  ---------------------------------------------------------------------
+//  Pegar este contenido en https://dbdiagram.io  (New Diagram > Editor)
+//
+//  Tipos y reglas de SQL Server, equivalente a backup_loloyta_sqlserver.sql:
+//  NVARCHAR, DATETIME2, BIT, IDENTITY y CHECK en lugar de ENUM.
+//  51 tablas en 14 modulos. Las notas aparecen al pasar el cursor.
+// =====================================================================
+
+Project sistema_loloyta {
+  database_type: 'SQL Server'
+  Note: '''
+  Sistema de gestion integral para el restaurante Loloyta (SQL Server).
+
+  1) ALMACEN: compras, stock por almacen y por lote, salidas, mermas y la
+     trazabilidad de cada movimiento. Funciona por si solo.
+
+  2) RESTAURANTE: carta con recetas, mesas, comandas de cocina en tiempo
+     real, cobro con varios medios de pago, comprobantes y caja.
+
+  La relacion entre ambos va en un solo sentido: las recetas del restaurante
+  consumen productos del almacen, pero el almacen no depende de ninguna
+  tabla del restaurante (los consumos se registran con una referencia
+  generica en movimientos).
+
+  Convenciones SQL Server:
+  - Los estados son NVARCHAR con restriccion CHECK (valores en cada columna).
+  - Los UNIQUE sobre columnas que aceptan NULL son indices unicos filtrados
+    (WHERE columna IS NOT NULL), para permitir varios NULL como en MySQL.
+  '''
+}
+
+
+// =====================================================================
+//  1. SEGURIDAD Y ACCESOS
+// =====================================================================
+
+Table usuarios [headercolor: #7a1c1c, note: 'Personas que usan el sistema: administradores, almaceneros, mozos y cocineros.'] {
+  id bigint [pk, increment]
+  activo bit [not null, note: 'Un usuario inactivo no puede iniciar sesion']
+  apellido nvarchar(80) [not null]
+  correo nvarchar(120)
+  dni nvarchar(20)
+  fecha_creacion datetime2(6) [not null, note: 'Auditoria: cuando se creo']
+  nombre nvarchar(80) [not null]
+  password nvarchar(255) [not null, note: 'Guardada cifrada, nunca en texto plano']
+  puede_salida_entre_almacenes bit [not null, note: 'Permite mover mercaderia hacia otro almacen']
+  telefono nvarchar(20)
+  ultimo_acceso datetime2(6) [note: 'Ultima vez que inicio sesion']
+  username nvarchar(50) [not null, note: 'Usuario de acceso']
+  rol_id bigint [not null]
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+  intentos_fallidos int [not null, default: 0]
+  bloqueado_hasta datetime2(6) [note: 'Bloqueo temporal por intentos fallidos']
+
+  indexes {
+    rol_id [name: 'FKqf5elo4jcq7qrt83oi0qmenjo']
+    correo [unique, name: 'UKcdmw5hxlfj78uf4997i3qyyw5', note: 'Indice unico filtrado: WHERE correo IS NOT NULL']
+    dni [unique, name: 'UKggd9d47p8x7m0ajavk1ayuyqs', note: 'Indice unico filtrado: WHERE dni IS NOT NULL']
+    username [unique, name: 'UKm2dvbwfge291euvmk6vkkocao']
+  }
+}
+
+Table roles [headercolor: #7a1c1c, note: 'Perfiles de trabajo. El rol define que puede ver y hacer cada usuario.'] {
+  id bigint [pk, increment]
+  activo bit [not null]
+  descripcion nvarchar(150)
+  es_sistema bit [not null, note: 'Roles base que no se pueden eliminar']
+  fecha_creacion datetime2(6) [not null, note: 'Auditoria: cuando se creo']
+  nombre nvarchar(50) [not null, note: 'Ej.: Administrador, Almacenero, Cocinero, Mozo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    nombre [unique, name: 'UKldv0v52e0udsh2h1rs0r0gw1n']
+  }
+}
+
+Table permisos [headercolor: #7a1c1c, note: 'Catalogo de acciones controlables del sistema.'] {
+  id bigint [pk, increment]
+  accion nvarchar(50) [not null, note: 'Tipo de accion: VER, EDITAR, etc']
+  activo bit [not null]
+  codigo nvarchar(80) [not null, note: 'Ej.: PRODUCTOS_VER, COCINA_VER, VENTAS_VER']
+  descripcion nvarchar(150)
+  modulo nvarchar(50) [not null, note: 'Seccion del sistema a la que pertenece']
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    codigo [unique, name: 'UKqd54p03hosdl6igbhtn1o1r3l']
+  }
+}
+
+Table rol_permiso [headercolor: #7a1c1c, note: 'Que permisos tiene cada rol. Un rol puede tener muchos permisos y un permiso puede repetirse en varios roles.'] {
+  rol_id bigint [not null]
+  permiso_id bigint [not null]
+
+  indexes {
+    permiso_id [name: 'FK1cuj3yod3ci90fds9hv6dfed7']
+    rol_id [name: 'FKsfps2dfuosroh7vg5bihe13y1']
+  }
+}
+
+Table usuario_almacen [headercolor: #7a1c1c, note: 'Almacenes que cada usuario tiene autorizado gestionar.'] {
+  usuario_id bigint [not null]
+  almacen_id bigint [not null]
+
+  indexes {
+    almacen_id [name: 'FKgoecb5d6kdauvtiiw1fjev5lk']
+    usuario_id [name: 'FKi9sqexhbqftvvko3fafgekv6h']
+  }
+}
+
+Table sesiones_usuario [headercolor: #7a1c1c, note: 'Sesiones iniciadas: IP, navegador, ultima actividad y motivo de cierre.'] {
+  id bigint [pk, increment]
+  usuario_id bigint [not null]
+  session_id nvarchar(100) [not null]
+  ip nvarchar(45)
+  user_agent nvarchar(255)
+  fecha_inicio datetime2(6) [not null]
+  ultima_actividad datetime2(6) [not null]
+  fecha_fin datetime2(6)
+  activa bit [not null, default: 1]
+  motivo_cierre nvarchar(8) [check: `motivo_cierre IN (N'LOGOUT', N'EXPIRADA', N'FORZADA')`, note: 'Valores: LOGOUT, EXPIRADA, FORZADA']
+
+  indexes {
+    usuario_id [name: 'fk_sesiones_usuario']
+    (activa, usuario_id) [name: 'idx_sesiones_activa_usuario']
+    session_id [name: 'idx_sesiones_session']
+  }
+}
+
+
+// =====================================================================
+//  2. EMPRESA Y CONFIGURACION
+// =====================================================================
+
+Table empresa [headercolor: #475569, note: 'Datos legales del negocio que aparecen en los comprobantes. Un solo registro.'] {
+  id bigint [pk, increment]
+  razon_social nvarchar(150) [not null]
+  nombre_comercial nvarchar(150)
+  ruc nvarchar(11)
+  direccion nvarchar(200)
+  telefono nvarchar(30)
+  correo nvarchar(120)
+  moneda nchar(3) [not null, default: 'PEN']
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+Table sedes [headercolor: #475569, note: 'Sucursales. Almacenes, locales, mesas, pedidos y cajas pertenecen a una sede.'] {
+  id bigint [pk, increment]
+  empresa_id bigint [not null]
+  nombre nvarchar(100) [not null]
+  direccion nvarchar(200)
+  telefono nvarchar(30)
+  activo bit [not null, default: 1]
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    empresa_id [name: 'fk_sedes_empresa']
+  }
+}
+
+Table configuracion [headercolor: #475569, note: 'Parametros del sistema en formato clave-valor (IGV, minutos del KDS, bloqueo de login...).'] {
+  clave nvarchar(80) [pk, note: 'Ej.: general.igv_porcentaje, kds.minutos_alerta']
+  valor nvarchar(500)
+  tipo nvarchar(8) [not null, default: 'TEXTO', check: `tipo IN (N'TEXTO', N'NUMERO', N'BOOLEANO')`, note: 'Valores: TEXTO, NUMERO, BOOLEANO']
+  grupo nvarchar(40) [not null]
+  descripcion nvarchar(250)
+  editable bit [not null, default: 1]
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+
+// =====================================================================
+//  3. CATALOGO MAESTRO
+// =====================================================================
+
+Table categorias [headercolor: #1d4ed8, note: 'Clasificacion de los productos: abarrotes, carnes, lacteos, etc.'] {
+  id bigint [pk, increment]
+  activo bit
+  descripcion nvarchar(255)
+  nombre nvarchar(255)
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+Table productos [headercolor: #1d4ed8, note: 'Insumos que se compran, almacenan y consumen. La unidad es llave foranea al catalogo de unidades.'] {
+  id bigint [pk, increment]
+  activo bit [not null]
+  descripcion nvarchar(180)
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  nombre nvarchar(80) [not null]
+  precio_actual decimal(14,4) [not null, note: 'Precio de referencia para valorizar el inventario']
+  stock_minimo decimal(14,3) [not null, note: 'Debajo de este nivel el sistema alerta stock critico']
+  unidad_medida nvarchar(20) [not null, note: 'Codigo de la unidad copiado para listados y reportes']
+  unidad_medida_id bigint [note: 'Fuente de verdad de la unidad']
+  categoria_id bigint [not null]
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    categoria_id [name: 'FK2fwq10nwymfv7fumctxt9vpgb']
+    unidad_medida_id [name: 'fk_productos_unidad']
+    activo [name: 'idx_productos_activo']
+    nombre [name: 'idx_productos_nombre']
+  }
+}
+
+Table unidades_medida [headercolor: #1d4ed8, note: 'Catalogo cerrado de unidades (KG, G, LTS, UND, CAJA...).'] {
+  id bigint [pk, increment]
+  codigo nvarchar(20) [not null]
+  nombre nvarchar(60) [not null]
+  tipo nvarchar(8) [not null, default: 'UNIDAD', check: `tipo IN (N'MASA', N'VOLUMEN', N'UNIDAD', N'LONGITUD', N'OTRO')`, note: 'Valores: MASA, VOLUMEN, UNIDAD, LONGITUD, OTRO']
+  activo bit [not null, default: 1]
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    codigo [unique, name: 'uk_unidades_codigo']
+  }
+}
+
+Table conversiones_unidad [headercolor: #1d4ed8, note: 'Factores de conversion entre unidades. Con producto: presentacion propia (1 CAJA = 12 UND).'] {
+  id bigint [pk, increment]
+  unidad_origen_id bigint [not null]
+  unidad_destino_id bigint [not null]
+  factor decimal(18,6) [not null, note: '1 origen = factor destino']
+  producto_id bigint
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    unidad_destino_id [name: 'fk_conversion_destino']
+    producto_id [name: 'fk_conversion_producto']
+    (unidad_origen_id, unidad_destino_id, producto_id) [unique, name: 'uk_conversion', note: 'Indice unico filtrado: WHERE producto_id IS NOT NULL']
+  }
+}
+
+Table producto_precio_historial [headercolor: #1d4ed8, note: 'Cada cambio de precio de un producto, con su origen (manual u orden de compra).'] {
+  id bigint [pk, increment]
+  producto_id bigint [not null]
+  precio_anterior decimal(14,4)
+  precio_nuevo decimal(14,4) [not null]
+  origen nvarchar(13) [not null, check: `origen IN (N'MANUAL', N'ORDEN_COMPRA', N'CARGA_INICIAL')`, note: 'Valores: MANUAL, ORDEN_COMPRA, CARGA_INICIAL']
+  referencia_id bigint
+  fecha datetime2(6) [not null]
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    (producto_id, fecha) [name: 'idx_precio_historial_producto']
+  }
+}
+
+Table proveedores [headercolor: #1d4ed8, note: 'Empresas a las que se compran los insumos. Los datos se pueden traer de SUNAT por RUC.'] {
+  id bigint [pk, increment]
+  activo bit
+  correo nvarchar(255)
+  direccion nvarchar(255)
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  nombre nvarchar(255) [note: 'Razon social']
+  ruc nvarchar(255)
+  telefono nvarchar(255)
+  condicion_sunat nvarchar(255) [note: 'Dato consultado en SUNAT']
+  estado_sunat nvarchar(255) [note: 'Dato consultado en SUNAT']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    nombre [name: 'idx_proveedores_nombre']
+    ruc [name: 'idx_proveedores_ruc']
+  }
+}
+
+Table proveedor_producto [headercolor: #1d4ed8, note: 'Que productos ofrece cada proveedor, a que precio referencial y con que tiempo de entrega.'] {
+  id bigint [pk, increment]
+  proveedor_id bigint [not null]
+  producto_id bigint [not null]
+  precio_referencial decimal(14,4)
+  tiempo_entrega_dias int
+  codigo_proveedor nvarchar(50) [note: 'Codigo con el que el proveedor identifica el producto']
+  preferido bit [not null, default: 0]
+  activo bit [not null, default: 1]
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    producto_id [name: 'fk_prov_prod_producto']
+    (proveedor_id, producto_id) [unique, name: 'uk_proveedor_producto']
+  }
+}
+
+
+// =====================================================================
+//  4. INFRAESTRUCTURA
+// =====================================================================
+
+Table almacenes [headercolor: #0f766e, note: 'Lugares donde se guarda la mercaderia. Todo el stock vive dentro de un almacen.'] {
+  id bigint [pk, increment]
+  activo bit
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  nombre nvarchar(255)
+  ubicacion nvarchar(255)
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+  sede_id bigint
+
+  indexes {
+    sede_id [name: 'fk_almacenes_sede']
+  }
+}
+
+Table locales [headercolor: #0f766e, note: 'Puntos de venta o sedes que reciben mercaderia desde los almacenes.'] {
+  id bigint [pk, increment]
+  activo bit
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  nombre nvarchar(255)
+  ubicacion nvarchar(255)
+  almacen_id bigint [note: 'Almacen propio del local']
+  tiene_areas bit [note: 'Indica si el local se divide en areas internas']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+  sede_id bigint
+
+  indexes {
+    almacen_id [name: 'FKe14n11k9kafkrjcexdh6gr08t']
+    sede_id [name: 'fk_locales_sede']
+  }
+}
+
+Table areas [headercolor: #0f766e, note: 'Divisiones internas de un local: cocina, barra, terraza.'] {
+  id bigint [pk, increment]
+  nombre nvarchar(255)
+  local_id bigint
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    local_id [name: 'FKi34g1nmbglpq6769gc1na4sql']
+  }
+}
+
+
+// =====================================================================
+//  5. INVENTARIO
+// =====================================================================
+
+Table stock [headercolor: #b45309, note: 'Existencia actual de un producto en un almacen. Responde a: cuanto tengo y donde.'] {
+  id bigint [pk, increment]
+  cantidad decimal(14,3) [note: 'Saldo disponible hoy']
+  ultima_actualizacion datetime2(6)
+  almacen_id bigint [not null]
+  producto_id bigint [not null]
+  proveedor_id bigint [note: 'Proveedor habitual de ese producto en ese almacen']
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    proveedor_id [name: 'FKniulcqv2swrxamph72kfnb1mv']
+    producto_id [name: 'FKp1b1f0ghvhgcwe4xyvjghectj']
+    (almacen_id, producto_id) [unique, name: 'UKdwt5fuiii4qxq2tmt93icwhci']
+  }
+}
+
+Table stock_lote [headercolor: #b45309, note: 'Cada ingreso genera un lote con su costo y vencimiento propios. Permite costear las salidas y controlar caducidad.'] {
+  lote_id bigint [pk, increment]
+  activo bit
+  cantidad_disponible decimal(14,3) [note: 'Cantidad que queda sin consumir']
+  cantidad_inicial decimal(14,3) [note: 'Cantidad con la que entro el lote']
+  costo_unitario decimal(14,4) [note: 'Costo real de compra de ese lote']
+  fecha_ingreso datetime2(6)
+  fecha_vencimiento datetime2(6)
+  almacen_id bigint
+  producto_id bigint
+  codigo_lote nvarchar(255)
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    almacen_id [name: 'FKt2qr9ntss8dw8p9afxrx2qu9q']
+    (producto_id, almacen_id, fecha_ingreso) [name: 'idx_stock_lote_fifo']
+  }
+}
+
+Table consumo_lote [headercolor: #b45309, note: 'Registro de que lote se consumio en cada operacion. Es la trazabilidad del costo.'] {
+  id bigint [pk, increment]
+  cantidad decimal(14,3)
+  costo_unitario decimal(14,4) [note: 'Costo del lote al momento de consumirlo']
+  fecha datetime2(6)
+  referencia_id bigint [note: 'Id del documento que origino el consumo']
+  tipo_movimiento nvarchar(8) [not null, check: `tipo_movimiento IN (N'INGRESO', N'SALIDA', N'TRASPASO', N'MERMA', N'CONSUMO', N'AJUSTE')`, note: 'Operacion que consumio el lote: SALIDA, MERMA. Valores: INGRESO, SALIDA, TRASPASO, MERMA, CONSUMO, AJUSTE']
+  almacen_id bigint
+  lote_id bigint
+  producto_id bigint
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    almacen_id [name: 'FK387w1825obo3wbnv7d1p75l1o']
+    producto_id [name: 'FKfwk3jh67poxtk5xre3jhisbrc']
+    lote_id [name: 'FKhdnn6d6d7oclebkf4jusbiw54']
+    (tipo_movimiento, referencia_id) [name: 'idx_consumo_lote_referencia']
+  }
+}
+
+
+// =====================================================================
+//  6. COMPRAS (INGRESOS)
+// =====================================================================
+
+Table ordenes_compra [headercolor: #4338ca, note: 'Compra de insumos que ingresa mercaderia al almacen.'] {
+  id bigint [pk, increment]
+  estado nvarchar(10) [not null, default: 'PENDIENTE', check: `estado IN (N'PENDIENTE', N'CONFIRMADA', N'ANULADA')`, note: 'Situacion de la orden. Valores: PENDIENTE, CONFIRMADA, ANULADA']
+  fecha datetime2(6)
+  metodo_pago nvarchar(13) [check: `metodo_pago IN (N'EFECTIVO', N'TARJETA', N'TRANSFERENCIA', N'YAPE', N'PLIN', N'CREDITO')`, note: 'Valores: EFECTIVO, TARJETA, TRANSFERENCIA, YAPE, PLIN, CREDITO']
+  monto_total decimal(14,2)
+  almacen_id bigint [note: 'Almacen que recibe la compra']
+  creado_por bigint [note: 'Usuario que registro la orden']
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+  proveedor_id bigint
+
+  indexes {
+    creado_por [name: 'FK9iptd23jc1q24vtern9lkaesy']
+    almacen_id [name: 'FKcvlwm5flgimm0v419b0sf67hl']
+    proveedor_id [name: 'fk_ordenes_proveedor']
+    (estado, fecha) [name: 'idx_ordenes_estado_fecha']
+  }
+}
+
+Table detalle_orden_compra [headercolor: #4338ca, note: 'Productos y cantidades de cada orden de compra.'] {
+  id bigint [pk, increment]
+  cantidad decimal(14,3)
+  importe_total decimal(14,2)
+  metodo_pago nvarchar(13) [check: `metodo_pago IN (N'EFECTIVO', N'TARJETA', N'TRANSFERENCIA', N'YAPE', N'PLIN', N'CREDITO')`, note: 'Valores: EFECTIVO, TARJETA, TRANSFERENCIA, YAPE, PLIN, CREDITO']
+  precio_unitario decimal(14,4)
+  orden_compra_id bigint
+  producto_id bigint
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    producto_id [name: 'FK74dm3cxeca26yr4uew367wh5s']
+    orden_compra_id [name: 'FKhyqogg2gbjqnv946oqkop2dsb']
+  }
+}
+
+
+// =====================================================================
+//  7. SALIDAS Y TRASPASOS
+// =====================================================================
+
+Table salidas [headercolor: #0369a1, note: 'Despacho de mercaderia desde un almacen hacia un local o hacia otro almacen.'] {
+  id bigint [pk, increment]
+  estado nvarchar(10) [not null, default: 'PENDIENTE', check: `estado IN (N'PENDIENTE', N'CONFIRMADA', N'ANULADA')`, note: 'Valores: PENDIENTE, CONFIRMADA, ANULADA']
+  fecha datetime2(6)
+  tipo_destino nvarchar(7) [check: `tipo_destino IN (N'LOCAL', N'ALMACEN')`, note: 'Indica si va a un local o a otro almacen. Valores: LOCAL, ALMACEN']
+  almacen_destino_id bigint [note: 'Almacen de destino en un traspaso']
+  almacen_id bigint [note: 'Almacen de origen']
+  local_id bigint [note: 'Local de destino']
+  usuario_id bigint [note: 'Usuario que despacho']
+  areas_destino nvarchar(255) [note: 'Area interna del local que recibe']
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    almacen_id [name: 'FK5cks8axufty2wc92189g6yxv']
+    usuario_id [name: 'FKdmonpwpoofqmdrwpfhtxihgdd']
+    almacen_destino_id [name: 'FKivv82357g9yopx9p7o7r7sbw']
+    local_id [name: 'FKsmdh1cwywcuqmf6ajne1h156e']
+    (estado, fecha) [name: 'idx_salidas_estado_fecha']
+  }
+}
+
+Table detalle_salida [headercolor: #0369a1, note: 'Productos de cada salida. Guarda lo pedido y lo realmente despachado.'] {
+  id bigint [pk, increment]
+  cantidad_despacho decimal(14,3) [note: 'Lo que finalmente salio']
+  cantidad_pedido decimal(14,3) [note: 'Lo que se solicito']
+  producto_id bigint
+  salida_id bigint
+  lote_id bigint [note: 'Lote del que se tomo la mercaderia']
+  precio_unitario decimal(14,4)
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    lote_id [name: 'FKjn3nmely7infnkc5pvpeuqqui']
+    salida_id [name: 'FKlobr2toqx0as6islbw8px3cg7']
+    producto_id [name: 'FKn5bd3w3vman29clqlrs7kf1e9']
+  }
+}
+
+
+// =====================================================================
+//  8. MERMAS
+// =====================================================================
+
+Table motivos_merma [headercolor: #b91c1c, note: 'Razones por las que se pierde mercaderia: vencimiento, rotura, deterioro.'] {
+  id bigint [pk, increment]
+  descripcion nvarchar(255)
+  nombre nvarchar(255)
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+Table mermas [headercolor: #b91c1c, note: 'Registro de perdida de mercaderia. Descuenta del stock y queda para analisis.'] {
+  id bigint [pk, increment]
+  estado nvarchar(10) [not null, default: 'PENDIENTE', check: `estado IN (N'PENDIENTE', N'CONFIRMADA', N'ANULADA')`, note: 'Situacion de la merma: registrada, confirmada. Valores: PENDIENTE, CONFIRMADA, ANULADA']
+  fecha datetime2(6)
+  observacion nvarchar(255)
+  almacen_id bigint
+  motivo_merma_id bigint
+  usuario_id bigint [note: 'Usuario que reporto la perdida']
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    almacen_id [name: 'FK7mr062bj4hxlek7swwjwrd2dw']
+    motivo_merma_id [name: 'FKmyjymnj40r1wnd9883a1ip00e']
+    usuario_id [name: 'FKns8xuyalff7s4yb9pmr59f9sy']
+    (estado, fecha) [name: 'idx_mermas_estado_fecha']
+  }
+}
+
+Table detalle_merma [headercolor: #b91c1c, note: 'Productos y cantidades perdidas en cada merma.'] {
+  id bigint [pk, increment]
+  cantidad decimal(14,3)
+  merma_id bigint
+  producto_id bigint
+  motivo_merma_id bigint
+  precio_unitario decimal(14,4) [note: 'Permite valorizar economicamente la perdida']
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    merma_id [name: 'FKkkyp60cdpqbc336uc2bqowmn6']
+    producto_id [name: 'FKl2iitkgeb8psbgxdy2ln5scni']
+    motivo_merma_id [name: 'FKnq55xfuhik3p4w7d3i2j93l11']
+  }
+}
+
+
+// =====================================================================
+//  9. TRAZABILIDAD
+// =====================================================================
+
+Table movimientos [headercolor: #334155, note: 'Bitacora unica de todo lo que entra, sale, se pierde o se consume. Alimenta reportes e historial.'] {
+  id bigint [pk, increment]
+  cantidad decimal(14,3)
+  fecha datetime2(6)
+  tipo nvarchar(8) [not null, check: `tipo IN (N'INGRESO', N'SALIDA', N'TRASPASO', N'MERMA', N'CONSUMO', N'AJUSTE')`, note: 'INGRESO, SALIDA, TRASPASO, MERMA, CONSUMO o AJUSTE']
+  referencia_tipo nvarchar(30) [note: 'Documento externo (ej. PEDIDO). Sin llave foranea: el almacen no depende de otros modulos']
+  referencia_id bigint
+  almacen_id bigint [note: 'Almacen de origen']
+  almacen_destino_id bigint [note: 'Almacen de destino en traspasos']
+  merma_id bigint [note: 'Documento origen si fue una merma']
+  orden_compra_id bigint [note: 'Documento origen si fue un ingreso']
+  producto_id bigint
+  salida_id bigint [note: 'Documento origen si fue una salida']
+  usuario_id bigint [note: 'Responsable del movimiento']
+  areas_destino nvarchar(255)
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    producto_id [name: 'FK114r6r1i2sn7g9i8qtou9ui8s']
+    usuario_id [name: 'FK2ofduyqqwmyyf07vue5g6iv7m']
+    salida_id [name: 'FKch9pj3tdwfcqv3ylqpqgk5p7c']
+    almacen_destino_id [name: 'FKk6jx9y0sn25tnqkqfngisw8tq']
+    almacen_id [name: 'FKm2miu08yy320twoqiu99kwpor']
+    orden_compra_id [name: 'FKmtxa49ut6sgelx5wj72yuonuu']
+    merma_id [name: 'FKpw88wsme414ut7m562rkbx0la']
+    fecha [name: 'idx_movimientos_fecha']
+    (referencia_tipo, referencia_id) [name: 'idx_movimientos_referencia']
+    (tipo, fecha) [name: 'idx_movimientos_tipo_fecha']
+  }
+}
+
+Table detalle_movimiento [headercolor: #334155, note: 'Foto del stock antes y despues de cada movimiento. Sirve para auditar diferencias.'] {
+  id bigint [pk, increment]
+  cantidad decimal(14,3) [not null]
+  stock_antes_destino decimal(14,3)
+  stock_antes_origen decimal(14,3)
+  stock_despues_destino decimal(14,3)
+  stock_despues_origen decimal(14,3)
+  movimiento_id bigint [not null]
+  producto_id bigint [not null]
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    producto_id [name: 'FK2s5fpe2sowghv3janv7a1ahr4']
+    movimiento_id [name: 'FKnf3xt9br738q2o7thd6fjuhc0']
+  }
+}
+
+
+// =====================================================================
+//  10. RESTAURANTE
+// =====================================================================
+
+Table mesas_restaurante [headercolor: #9d174d, note: 'Mesas del salon con su posicion en el plano y su sede.'] {
+  id bigint [pk, increment]
+  activo bit [not null]
+  nombre nvarchar(100) [not null]
+  numero int [not null, note: 'Numero visible de la mesa']
+  posicion_x int [note: 'Ubicacion en el plano del salon']
+  posicion_y int
+  alto int
+  ancho int
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+  sede_id bigint
+
+  indexes {
+    numero [unique, name: 'UKhptoni3ak9c3m3ttg7cksw9ig']
+    sede_id [name: 'fk_mesas_sede']
+  }
+}
+
+Table carta [headercolor: #9d174d, note: 'Menu que el mozo puede enviar a cocina: platillos, bebidas y postres.'] {
+  carta_id bigint [pk, increment]
+  disponible bit [not null, note: 'Solo los disponibles aparecen en la vista de mesa']
+  nombre nvarchar(255)
+  precio decimal(12,2) [not null]
+  tipo nvarchar(8) [check: `tipo IN (N'BEBIDA', N'PLATILLO', N'POSTRE')`, note: 'Valores: BEBIDA, PLATILLO, POSTRE']
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+}
+
+Table recetas [headercolor: #9d174d, note: 'Receta de un item de la carta: une el restaurante con los insumos del almacen.'] {
+  id bigint [pk, increment]
+  carta_id bigint [not null]
+  rendimiento decimal(10,2) [not null, default: 1.00, note: 'Porciones que produce la receta']
+  preparacion nvarchar(max)
+  activo bit [not null, default: 1]
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    carta_id [unique, name: 'uk_recetas_carta']
+  }
+}
+
+Table receta_detalle [headercolor: #9d174d, note: 'Insumos de una receta con cantidad, unidad y merma de preparacion.'] {
+  id bigint [pk, increment]
+  receta_id bigint [not null]
+  producto_id bigint [not null]
+  unidad_medida_id bigint [not null, note: 'Puede diferir de la unidad del producto (G vs KG)']
+  cantidad decimal(14,3) [not null]
+  merma_porcentaje decimal(5,2) [not null, default: 0.00, note: 'Desperdicio esperado al preparar']
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    producto_id [name: 'fk_receta_det_producto']
+    unidad_medida_id [name: 'fk_receta_det_unidad']
+    (receta_id, producto_id) [unique, name: 'uk_receta_producto']
+  }
+}
+
+Table reservas [headercolor: #9d174d, note: 'Reservas de mesa por fecha, hora y cantidad de personas.'] {
+  id bigint [pk, increment]
+  sede_id bigint [not null]
+  cliente_id bigint
+  mesa_id bigint
+  nombre_contacto nvarchar(150) [not null]
+  telefono nvarchar(30)
+  fecha_hora datetime2(6) [not null]
+  personas int [not null]
+  estado nvarchar(10) [not null, default: 'PENDIENTE', check: `estado IN (N'PENDIENTE', N'CONFIRMADA', N'SENTADA', N'CANCELADA', N'NO_ASISTIO')`, note: 'Valores: PENDIENTE, CONFIRMADA, SENTADA, CANCELADA, NO_ASISTIO']
+  observacion nvarchar(250)
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    cliente_id [name: 'fk_reservas_cliente']
+    mesa_id [name: 'fk_reservas_mesa']
+    (sede_id, fecha_hora) [name: 'idx_reservas_sede_fecha']
+  }
+}
+
+
+// =====================================================================
+//  11. PUNTO DE VENTA
+// =====================================================================
+
+Table pedidos [headercolor: #15803d, note: 'Cuenta de una mesa o pedido para llevar. Nunca se borra: es el historial de ventas.'] {
+  id bigint [pk, increment]
+  sede_id bigint [not null]
+  mesa_id bigint [note: 'NULL para pedidos para llevar o delivery']
+  mozo_id bigint
+  cliente_id bigint
+  tipo nvarchar(11) [not null, default: 'MESA', check: `tipo IN (N'MESA', N'PARA_LLEVAR', N'DELIVERY')`, note: 'Valores: MESA, PARA_LLEVAR, DELIVERY']
+  estado nvarchar(7) [not null, default: 'ABIERTO', check: `estado IN (N'ABIERTO', N'CERRADO', N'ANULADO')`, note: 'Valores: ABIERTO, CERRADO, ANULADO']
+  fecha_apertura datetime2(6) [not null]
+  fecha_cierre datetime2(6)
+  subtotal decimal(12,2) [not null, default: 0.00]
+  descuento decimal(12,2) [not null, default: 0.00]
+  total decimal(12,2) [not null, default: 0.00]
+  observacion nvarchar(250)
+  motivo_anulacion nvarchar(250)
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    cliente_id [name: 'fk_pedidos_cliente']
+    sede_id [name: 'fk_pedidos_sede']
+    (estado, fecha_apertura) [name: 'idx_pedidos_estado_fecha']
+    (mesa_id, estado) [name: 'idx_pedidos_mesa_estado']
+    (mozo_id, fecha_apertura) [name: 'idx_pedidos_mozo_fecha']
+  }
+}
+
+Table pedido_detalle [headercolor: #15803d, note: 'Cada platillo de la cuenta. Es tambien la comanda del panel de cocina (estado y tiempo de espera).'] {
+  id bigint [pk, increment]
+  pedido_id bigint [not null]
+  carta_id bigint
+  nombre nvarchar(150) [not null, note: 'Copia del nombre al momento del pedido']
+  nota nvarchar(250) [note: 'Indicacion del comensal: sin aji, sin cebolla']
+  cantidad decimal(10,2) [not null, default: 1.00]
+  precio_unitario decimal(12,2) [not null, note: 'Copia del precio de la carta al momento del pedido']
+  subtotal decimal(12,2) [not null]
+  estado_cocina nvarchar(10) [not null, default: 'RECIBIDO', check: `estado_cocina IN (N'RECIBIDO', N'PREPARANDO', N'LISTO')`, note: 'Valores: RECIBIDO, PREPARANDO, LISTO']
+  fecha_envio datetime2(6) [note: 'Inicio del contador de espera del comensal']
+  fecha_listo datetime2(6) [note: 'Entrega: congela el contador']
+  anulado bit [not null, default: 0]
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    carta_id [name: 'fk_detalle_carta']
+    pedido_id [name: 'fk_detalle_pedido']
+    (estado_cocina, fecha_envio) [name: 'idx_detalle_cocina']
+  }
+}
+
+Table pagos [headercolor: #15803d, note: 'Pagos de una cuenta. Una cuenta puede pagarse con varios metodos a la vez.'] {
+  id bigint [pk, increment]
+  pedido_id bigint [not null]
+  metodo nvarchar(13) [not null, check: `metodo IN (N'EFECTIVO', N'TARJETA', N'TRANSFERENCIA', N'YAPE', N'PLIN', N'CREDITO')`, note: 'Valores: EFECTIVO, TARJETA, TRANSFERENCIA, YAPE, PLIN, CREDITO']
+  monto decimal(12,2) [not null, note: 'Parte de la cuenta que cubre este pago']
+  monto_recibido decimal(12,2) [note: 'Solo efectivo: lo que entrego el cliente']
+  vuelto decimal(12,2)
+  referencia nvarchar(100) [note: 'Numero de operacion de tarjeta, yape, etc']
+  caja_turno_id bigint
+  usuario_id bigint
+  fecha datetime2(6) [not null]
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    caja_turno_id [name: 'fk_pagos_caja']
+    pedido_id [name: 'fk_pagos_pedido']
+    usuario_id [name: 'fk_pagos_usuario']
+    (fecha, metodo) [name: 'idx_pagos_fecha_metodo']
+  }
+}
+
+Table comprobantes [headercolor: #15803d, note: 'Ticket, boleta o factura emitida al cobrar, con copia de cliente, base imponible e IGV.'] {
+  id bigint [pk, increment]
+  pedido_id bigint [not null]
+  serie_id bigint [not null]
+  tipo nvarchar(7) [not null, check: `tipo IN (N'TICKET', N'BOLETA', N'FACTURA')`, note: 'Valores: TICKET, BOLETA, FACTURA']
+  serie nvarchar(4) [not null]
+  correlativo int [not null]
+  numero nvarchar(20) [not null, note: 'Serie-correlativo. Ej.: B001-00000125']
+  cliente_id bigint
+  cliente_tipo_documento nvarchar(20)
+  cliente_documento nvarchar(15)
+  cliente_nombre nvarchar(150)
+  cliente_direccion nvarchar(200)
+  igv_porcentaje decimal(5,2) [not null]
+  op_gravada decimal(12,2) [not null, note: 'Base imponible (total / 1.18)']
+  igv decimal(12,2) [not null]
+  total decimal(12,2) [not null]
+  estado nvarchar(7) [not null, default: 'EMITIDO', check: `estado IN (N'EMITIDO', N'ANULADO')`, note: 'Valores: EMITIDO, ANULADO']
+  estado_sunat nvarchar(9) [not null, default: 'PENDIENTE', check: `estado_sunat IN (N'NO_APLICA', N'PENDIENTE', N'ACEPTADO', N'RECHAZADO')`, note: 'Valores: NO_APLICA, PENDIENTE, ACEPTADO, RECHAZADO']
+  fecha_emision datetime2(6) [not null]
+  motivo_anulacion nvarchar(250)
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    cliente_id [name: 'fk_comprobantes_cliente']
+    pedido_id [name: 'fk_comprobantes_pedido']
+    serie_id [name: 'fk_comprobantes_serie']
+    fecha_emision [name: 'idx_comprobantes_fecha']
+    numero [unique, name: 'uk_comprobantes_numero']
+  }
+}
+
+Table series_comprobante [headercolor: #15803d, note: 'Series de numeracion (T001, B001, F001) y su ultimo correlativo.'] {
+  id bigint [pk, increment]
+  sede_id bigint [not null]
+  tipo nvarchar(7) [not null, check: `tipo IN (N'TICKET', N'BOLETA', N'FACTURA')`, note: 'Valores: TICKET, BOLETA, FACTURA']
+  serie nvarchar(4) [not null]
+  ultimo_correlativo int [not null, default: 0]
+  activo bit [not null, default: 1]
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    sede_id [name: 'fk_series_sede']
+    serie [unique, name: 'uk_series_serie']
+  }
+}
+
+Table clientes [headercolor: #15803d, note: 'Clientes para boletas y facturas, con tipo y numero de documento.'] {
+  id bigint [pk, increment]
+  tipo_documento nvarchar(13) [not null, default: 'SIN_DOCUMENTO', check: `tipo_documento IN (N'SIN_DOCUMENTO', N'DNI', N'RUC', N'CE', N'PASAPORTE')`, note: 'Valores: SIN_DOCUMENTO, DNI, RUC, CE, PASAPORTE']
+  numero_documento nvarchar(15)
+  nombre nvarchar(150) [not null]
+  direccion nvarchar(200)
+  telefono nvarchar(30)
+  correo nvarchar(120)
+  activo bit [not null, default: 1]
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    nombre [name: 'idx_clientes_nombre']
+    (tipo_documento, numero_documento) [unique, name: 'uk_clientes_documento', note: 'Indice unico filtrado: WHERE numero_documento IS NOT NULL']
+  }
+}
+
+
+// =====================================================================
+//  12. CAJA Y PERSONAL
+// =====================================================================
+
+Table caja_turnos [headercolor: #a16207, note: 'Turno de caja: fondo inicial, cobros, arqueo de cierre y diferencia.'] {
+  id bigint [pk, increment]
+  sede_id bigint [not null]
+  usuario_apertura_id bigint [not null]
+  usuario_cierre_id bigint
+  fecha_apertura datetime2(6) [not null]
+  fecha_cierre datetime2(6)
+  monto_inicial decimal(12,2) [not null, default: 0.00]
+  efectivo_esperado decimal(12,2) [note: 'Fondo inicial + cobros en efectivo + ingresos - egresos']
+  monto_contado decimal(12,2) [note: 'Lo que el cajero conto fisicamente']
+  diferencia decimal(12,2) [note: 'Efectivo contado - esperado']
+  estado nvarchar(7) [not null, default: 'ABIERTA', check: `estado IN (N'ABIERTA', N'CERRADA')`, note: 'Valores: ABIERTA, CERRADA']
+  observacion nvarchar(250)
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    usuario_apertura_id [name: 'fk_caja_usuario_apertura']
+    usuario_cierre_id [name: 'fk_caja_usuario_cierre']
+    (sede_id, estado) [name: 'idx_caja_sede_estado']
+  }
+}
+
+Table caja_movimientos [headercolor: #a16207, note: 'Ingresos y egresos manuales de efectivo durante un turno.'] {
+  id bigint [pk, increment]
+  caja_turno_id bigint [not null]
+  tipo nvarchar(7) [not null, check: `tipo IN (N'INGRESO', N'EGRESO')`, note: 'Valores: INGRESO, EGRESO']
+  concepto nvarchar(150) [not null]
+  monto decimal(12,2) [not null]
+  usuario_id bigint
+  fecha datetime2(6) [not null]
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    caja_turno_id [name: 'fk_caja_mov_turno']
+    usuario_id [name: 'fk_caja_mov_usuario']
+  }
+}
+
+Table turnos_trabajo [headercolor: #a16207, note: 'Turnos programados del personal y su asistencia real.'] {
+  id bigint [pk, increment]
+  sede_id bigint [not null]
+  usuario_id bigint [not null]
+  tipo nvarchar(13) [not null, check: `tipo IN (N'MANANA', N'TARDE', N'NOCHE', N'PERSONALIZADO')`, note: 'Valores: MANANA, TARDE, NOCHE, PERSONALIZADO']
+  inicio_programado datetime2(6) [not null]
+  fin_programado datetime2(6) [not null]
+  entrada_real datetime2(6)
+  salida_real datetime2(6)
+  estado nvarchar(10) [not null, default: 'PROGRAMADO', check: `estado IN (N'PROGRAMADO', N'EN_CURSO', N'FINALIZADO', N'AUSENTE')`, note: 'Valores: PROGRAMADO, EN_CURSO, FINALIZADO, AUSENTE']
+  observacion nvarchar(250)
+  fecha_creacion datetime2(6) [note: 'Auditoria: cuando se creo']
+  fecha_actualizacion datetime2(6) [note: 'Auditoria: ultimo cambio']
+  usuario_creacion_id bigint [note: 'Auditoria: quien lo creo']
+  usuario_actualizacion_id bigint [note: 'Auditoria: quien hizo el ultimo cambio']
+
+  indexes {
+    (sede_id, inicio_programado) [name: 'idx_turnos_sede_inicio']
+    (usuario_id, inicio_programado) [name: 'idx_turnos_usuario_inicio']
+  }
+}
+
+
+// =====================================================================
+//  13. SISTEMA
+// =====================================================================
+
+Table auditoria_log [headercolor: #57534e, note: 'Quien creo, modifico o elimino cada registro, con valores anteriores y nuevos.'] {
+  id bigint [pk, increment]
+  tabla nvarchar(60) [not null]
+  entidad nvarchar(60) [not null]
+  registro_id nvarchar(40)
+  accion nvarchar(10) [not null, check: `accion IN (N'CREAR', N'ACTUALIZAR', N'ELIMINAR')`, note: 'Valores: CREAR, ACTUALIZAR, ELIMINAR']
+  usuario_id bigint
+  campos_modificados nvarchar(500)
+  datos_anteriores nvarchar(max)
+  datos_nuevos nvarchar(max)
+  ip nvarchar(45)
+  fecha datetime2(6) [not null]
+
+  indexes {
+    fecha [name: 'idx_auditoria_fecha']
+    (tabla, registro_id) [name: 'idx_auditoria_registro']
+    (usuario_id, fecha) [name: 'idx_auditoria_usuario_fecha']
+  }
+}
+
+Table notificaciones [headercolor: #57534e, note: 'Alertas persistentes (stock bajo, lotes por vencer, pedidos demorados). Se resuelven solas.'] {
+  id bigint [pk, increment]
+  tipo nvarchar(25) [not null, check: `tipo IN (N'STOCK_BAJO', N'LOTE_POR_VENCER', N'PEDIDO_URGENTE', N'STOCK_RECETA_INSUFICIENTE', N'SISTEMA')`, note: 'Valores: STOCK_BAJO, LOTE_POR_VENCER, PEDIDO_URGENTE, STOCK_RECETA_INSUFICIENTE, SISTEMA']
+  nivel nvarchar(11) [not null, check: `nivel IN (N'INFO', N'ADVERTENCIA', N'CRITICO')`, note: 'Valores: INFO, ADVERTENCIA, CRITICO']
+  titulo nvarchar(150) [not null]
+  mensaje nvarchar(500) [not null]
+  permiso_requerido nvarchar(80) [note: 'Permiso necesario para verla']
+  referencia_tipo nvarchar(30)
+  referencia_id bigint
+  resuelta bit [not null, default: 0, note: 'La condicion que la origino ya no se cumple']
+  fecha datetime2(6) [not null]
+  fecha_resolucion datetime2(6)
+
+  indexes {
+    (resuelta, fecha) [name: 'idx_notificaciones_pendientes']
+    (tipo, referencia_tipo, referencia_id) [name: 'idx_notificaciones_referencia']
+  }
+}
+
+Table notificacion_lectura [headercolor: #57534e, note: 'Que usuario leyo cada notificacion.'] {
+  notificacion_id bigint [not null]
+  usuario_id bigint [not null]
+  fecha_lectura datetime2(6) [not null]
+
+  indexes {
+    (notificacion_id, usuario_id) [pk]
+    usuario_id [name: 'fk_lectura_usuario']
+  }
+}
+
+
+// =====================================================================
+//  14. HISTORICO Y CONTROL
+// =====================================================================
+
+Table venta_legacy [headercolor: #78716c, note: 'Ventas del sistema anterior. Ya migradas a pedidos, pedido_detalle y pagos; se conservan como respaldo.'] {
+  venta_id bigint [pk, increment]
+  detalle nvarchar(255)
+  fecha datetime2(6)
+  nombre nvarchar(255)
+  numero_mesa int
+  precio decimal(38,2)
+  cocina_id int
+
+  indexes {
+    cocina_id [name: 'FKfjq1swv1qq3ad6dnji9yp5cri']
+  }
+}
+
+Table cocina_legacy [headercolor: #78716c, note: 'Comandas del sistema anterior. Ya migradas a pedido_detalle; se conservan como respaldo.'] {
+  cocina_id int [pk, increment]
+  activo bit [not null]
+  detalle nvarchar(255)
+  nombre nvarchar(255)
+  numero_mesa int
+  precio decimal(38,2) [not null]
+  estado nvarchar(10) [check: `estado IN (N'LISTO', N'PREPARANDO', N'RECIBIDO')`, note: 'Valores: LISTO, PREPARANDO, RECIBIDO']
+  fecha_envio datetime2(6)
+  fecha_listo datetime2(6)
+}
+
+Table flyway_schema_history [headercolor: #78716c, note: 'Control de versiones del esquema (Flyway). La administra la aplicacion, no se edita a mano.'] {
+  installed_rank int [pk]
+  version nvarchar(50)
+  description nvarchar(200) [not null]
+  type nvarchar(20) [not null]
+  script nvarchar(1000) [not null]
+  checksum int
+  installed_by nvarchar(100) [not null]
+  installed_on datetime2(0) [not null, default: `SYSDATETIME()`]
+  execution_time int [not null]
+  success bit [not null]
+
+  indexes {
+    success [name: 'flyway_schema_history_s_idx']
+  }
+}
+
+// =====================================================================
+//  RELACIONES (claves foraneas)
+// =====================================================================
+
+Ref fk_almacenes_sede: almacenes.sede_id > sedes.id
+Ref FKi34g1nmbglpq6769gc1na4sql: areas.local_id > locales.id
+Ref fk_caja_mov_turno: caja_movimientos.caja_turno_id > caja_turnos.id
+Ref fk_caja_mov_usuario: caja_movimientos.usuario_id > usuarios.id
+Ref fk_caja_sede: caja_turnos.sede_id > sedes.id
+Ref fk_caja_usuario_apertura: caja_turnos.usuario_apertura_id > usuarios.id
+Ref fk_caja_usuario_cierre: caja_turnos.usuario_cierre_id > usuarios.id
+Ref fk_comprobantes_cliente: comprobantes.cliente_id > clientes.id
+Ref fk_comprobantes_pedido: comprobantes.pedido_id > pedidos.id
+Ref fk_comprobantes_serie: comprobantes.serie_id > series_comprobante.id
+Ref FK387w1825obo3wbnv7d1p75l1o: consumo_lote.almacen_id > almacenes.id
+Ref FKfwk3jh67poxtk5xre3jhisbrc: consumo_lote.producto_id > productos.id
+Ref FKhdnn6d6d7oclebkf4jusbiw54: consumo_lote.lote_id > stock_lote.lote_id
+Ref fk_conversion_destino: conversiones_unidad.unidad_destino_id > unidades_medida.id
+Ref fk_conversion_origen: conversiones_unidad.unidad_origen_id > unidades_medida.id
+Ref fk_conversion_producto: conversiones_unidad.producto_id > productos.id
+Ref FKkkyp60cdpqbc336uc2bqowmn6: detalle_merma.merma_id > mermas.id
+Ref FKl2iitkgeb8psbgxdy2ln5scni: detalle_merma.producto_id > productos.id
+Ref FKnq55xfuhik3p4w7d3i2j93l11: detalle_merma.motivo_merma_id > motivos_merma.id
+Ref FK2s5fpe2sowghv3janv7a1ahr4: detalle_movimiento.producto_id > productos.id
+Ref FKnf3xt9br738q2o7thd6fjuhc0: detalle_movimiento.movimiento_id > movimientos.id
+Ref FK74dm3cxeca26yr4uew367wh5s: detalle_orden_compra.producto_id > productos.id
+Ref FKhyqogg2gbjqnv946oqkop2dsb: detalle_orden_compra.orden_compra_id > ordenes_compra.id
+Ref FKjn3nmely7infnkc5pvpeuqqui: detalle_salida.lote_id > stock_lote.lote_id
+Ref FKlobr2toqx0as6islbw8px3cg7: detalle_salida.salida_id > salidas.id
+Ref FKn5bd3w3vman29clqlrs7kf1e9: detalle_salida.producto_id > productos.id
+Ref fk_locales_sede: locales.sede_id > sedes.id
+Ref FKe14n11k9kafkrjcexdh6gr08t: locales.almacen_id > almacenes.id
+Ref FK7mr062bj4hxlek7swwjwrd2dw: mermas.almacen_id > almacenes.id
+Ref FKmyjymnj40r1wnd9883a1ip00e: mermas.motivo_merma_id > motivos_merma.id
+Ref FKns8xuyalff7s4yb9pmr59f9sy: mermas.usuario_id > usuarios.id
+Ref fk_mesas_sede: mesas_restaurante.sede_id > sedes.id
+Ref FK114r6r1i2sn7g9i8qtou9ui8s: movimientos.producto_id > productos.id
+Ref FK2ofduyqqwmyyf07vue5g6iv7m: movimientos.usuario_id > usuarios.id
+Ref FKch9pj3tdwfcqv3ylqpqgk5p7c: movimientos.salida_id > salidas.id
+Ref FKk6jx9y0sn25tnqkqfngisw8tq: movimientos.almacen_destino_id > almacenes.id
+Ref FKm2miu08yy320twoqiu99kwpor: movimientos.almacen_id > almacenes.id
+Ref FKmtxa49ut6sgelx5wj72yuonuu: movimientos.orden_compra_id > ordenes_compra.id
+Ref FKpw88wsme414ut7m562rkbx0la: movimientos.merma_id > mermas.id
+Ref fk_lectura_notificacion: notificacion_lectura.notificacion_id > notificaciones.id [delete: cascade]
+Ref fk_lectura_usuario: notificacion_lectura.usuario_id > usuarios.id
+Ref FK9iptd23jc1q24vtern9lkaesy: ordenes_compra.creado_por > usuarios.id
+Ref fk_ordenes_proveedor: ordenes_compra.proveedor_id > proveedores.id
+Ref FKcvlwm5flgimm0v419b0sf67hl: ordenes_compra.almacen_id > almacenes.id
+Ref fk_pagos_caja: pagos.caja_turno_id > caja_turnos.id
+Ref fk_pagos_pedido: pagos.pedido_id > pedidos.id
+Ref fk_pagos_usuario: pagos.usuario_id > usuarios.id
+Ref fk_detalle_carta: pedido_detalle.carta_id > carta.carta_id
+Ref fk_detalle_pedido: pedido_detalle.pedido_id > pedidos.id
+Ref fk_pedidos_cliente: pedidos.cliente_id > clientes.id
+Ref fk_pedidos_mesa: pedidos.mesa_id > mesas_restaurante.id
+Ref fk_pedidos_mozo: pedidos.mozo_id > usuarios.id
+Ref fk_pedidos_sede: pedidos.sede_id > sedes.id
+Ref fk_precio_historial_producto: producto_precio_historial.producto_id > productos.id
+Ref FK2fwq10nwymfv7fumctxt9vpgb: productos.categoria_id > categorias.id
+Ref fk_productos_unidad: productos.unidad_medida_id > unidades_medida.id
+Ref fk_prov_prod_producto: proveedor_producto.producto_id > productos.id
+Ref fk_prov_prod_proveedor: proveedor_producto.proveedor_id > proveedores.id
+Ref fk_receta_det_producto: receta_detalle.producto_id > productos.id
+Ref fk_receta_det_receta: receta_detalle.receta_id > recetas.id [delete: cascade]
+Ref fk_receta_det_unidad: receta_detalle.unidad_medida_id > unidades_medida.id
+Ref fk_recetas_carta: recetas.carta_id > carta.carta_id
+Ref fk_reservas_cliente: reservas.cliente_id > clientes.id
+Ref fk_reservas_mesa: reservas.mesa_id > mesas_restaurante.id
+Ref fk_reservas_sede: reservas.sede_id > sedes.id
+Ref FK1cuj3yod3ci90fds9hv6dfed7: rol_permiso.permiso_id > permisos.id
+Ref FKsfps2dfuosroh7vg5bihe13y1: rol_permiso.rol_id > roles.id
+Ref FK5cks8axufty2wc92189g6yxv: salidas.almacen_id > almacenes.id
+Ref FKdmonpwpoofqmdrwpfhtxihgdd: salidas.usuario_id > usuarios.id
+Ref FKivv82357g9yopx9p7o7r7sbw: salidas.almacen_destino_id > almacenes.id
+Ref FKsmdh1cwywcuqmf6ajne1h156e: salidas.local_id > locales.id
+Ref fk_sedes_empresa: sedes.empresa_id > empresa.id
+Ref fk_series_sede: series_comprobante.sede_id > sedes.id
+Ref fk_sesiones_usuario: sesiones_usuario.usuario_id > usuarios.id
+Ref FK3nvhey6kf4r07rcmg8cdshr1u: stock.almacen_id > almacenes.id
+Ref FKniulcqv2swrxamph72kfnb1mv: stock.proveedor_id > proveedores.id
+Ref FKp1b1f0ghvhgcwe4xyvjghectj: stock.producto_id > productos.id
+Ref FK9d8sk0o91trw0wo60uh1gpowf: stock_lote.producto_id > productos.id
+Ref FKt2qr9ntss8dw8p9afxrx2qu9q: stock_lote.almacen_id > almacenes.id
+Ref fk_turnos_sede: turnos_trabajo.sede_id > sedes.id
+Ref fk_turnos_usuario: turnos_trabajo.usuario_id > usuarios.id
+Ref FKgoecb5d6kdauvtiiw1fjev5lk: usuario_almacen.almacen_id > almacenes.id
+Ref FKi9sqexhbqftvvko3fafgekv6h: usuario_almacen.usuario_id > usuarios.id
+Ref FKqf5elo4jcq7qrt83oi0qmenjo: usuarios.rol_id > roles.id
+Ref FKfjq1swv1qq3ad6dnji9yp5cri: venta_legacy.cocina_id > cocina_legacy.cocina_id
+
+// =====================================================================
+//  AGRUPACION VISUAL POR MODULO
+// =====================================================================
+
+TableGroup "1. Seguridad y accesos" [color: #7a1c1c] {
+  usuarios
+  roles
+  permisos
+  rol_permiso
+  usuario_almacen
+  sesiones_usuario
+}
+
+TableGroup "2. Empresa y configuracion" [color: #475569] {
+  empresa
+  sedes
+  configuracion
+}
+
+TableGroup "3. Catalogo maestro" [color: #1d4ed8] {
+  categorias
+  productos
+  unidades_medida
+  conversiones_unidad
+  producto_precio_historial
+  proveedores
+  proveedor_producto
+}
+
+TableGroup "4. Infraestructura" [color: #0f766e] {
+  almacenes
+  locales
+  areas
+}
+
+TableGroup "5. Inventario" [color: #b45309] {
+  stock
+  stock_lote
+  consumo_lote
+}
+
+TableGroup "6. Compras (ingresos)" [color: #4338ca] {
+  ordenes_compra
+  detalle_orden_compra
+}
+
+TableGroup "7. Salidas y traspasos" [color: #0369a1] {
+  salidas
+  detalle_salida
+}
+
+TableGroup "8. Mermas" [color: #b91c1c] {
+  motivos_merma
+  mermas
+  detalle_merma
+}
+
+TableGroup "9. Trazabilidad" [color: #334155] {
+  movimientos
+  detalle_movimiento
+}
+
+TableGroup "10. Restaurante" [color: #9d174d] {
+  mesas_restaurante
+  carta
+  recetas
+  receta_detalle
+  reservas
+}
+
+TableGroup "11. Punto de venta" [color: #15803d] {
+  pedidos
+  pedido_detalle
+  pagos
+  comprobantes
+  series_comprobante
+  clientes
+}
+
+TableGroup "12. Caja y personal" [color: #a16207] {
+  caja_turnos
+  caja_movimientos
+  turnos_trabajo
+}
+
+TableGroup "13. Sistema" [color: #57534e] {
+  auditoria_log
+  notificaciones
+  notificacion_lectura
+}
+
+TableGroup "14. Historico y control" [color: #78716c] {
+  venta_legacy
+  cocina_legacy
+  flyway_schema_history
+}
+

@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Configuracion local (claves de base de datos) ###
+config/application-local.properties

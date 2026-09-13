@@ -323,7 +323,9 @@ function formatearFechaVenta(fecha) {
 
 function formatearDia(dia) {
     if (!dia) return '';
-    const d = new Date(dia);
+    // "2026-09-12" se interpreta como fecha local (new Date() la tomaria en UTC y restaria un dia en Peru)
+    const soloFecha = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dia));
+    const d = soloFecha ? new Date(+soloFecha[1], +soloFecha[2] - 1, +soloFecha[3]) : new Date(dia);
     if (isNaN(d)) return String(dia);
     return d.toLocaleDateString('es-PE', { day: '2-digit', month: 'short' });
 }

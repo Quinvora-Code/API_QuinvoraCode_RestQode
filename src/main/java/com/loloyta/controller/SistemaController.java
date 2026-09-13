@@ -56,12 +56,16 @@ public class SistemaController {
         autorizacionService.validarPermiso("AUDITORIA_VER");
         List<Map<String, Object>> filas = jdbcTemplate.queryForList(
                 "SELECT a.id, a.tabla, a.entidad, a.registro_id AS registroId, a.accion, a.usuario_id AS usuarioId, " +
-                "TRIM(CONCAT(IFNULL(u.nombre,''), ' ', IFNULL(u.apellido,''))) AS usuarioNombre, " +
-                "a.campos_modificados AS camposModificados, CAST(a.datos_anteriores AS CHAR) AS datosAnteriores, " +
-                "CAST(a.datos_nuevos AS CHAR) AS datosNuevos, a.ip, a.fecha " +
-                "FROM auditoria_log a LEFT JOIN usuarios u ON u.id = a.usuario_id WHERE a.id = ?", id);
+                "LTRIM(RTRIM(CONCAT(ISNULL(u.nombre, N''), N' ', ISNULL(u.apellido, N'')))) AS usuarioNombre, " +
+                "a.campos_modificados AS camposModificados, a.datos_anteriores AS datosAnteriores, " +
+                "a.datos_nuevos AS datosNuevos, a.ip, a.fecha " +
+                "FROM dbo.auditoria_log a LEFT JOIN dbo.usuarios u ON u.id = a.usuario_id WHERE a.id = ?", id);
         if (filas.isEmpty()) throw new IllegalStateException("El registro de auditoria no existe.");
-        return filas.get(0);
+        Map<String, Object> registro = filas.get(0);
+        // DATETIME2 llega como Timestamp: se entrega como fecha local ISO, igual que los listados
+        registro.computeIfPresent("fecha", (campo, valor) ->
+                valor instanceof java.sql.Timestamp marca ? marca.toLocalDateTime() : valor);
+        return registro;
     }
 
     // ---------------- sesiones ----------------

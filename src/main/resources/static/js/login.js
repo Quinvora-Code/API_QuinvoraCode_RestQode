@@ -36,9 +36,12 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             if (!res.ok) {
+                // El backend responde los errores de negocio como texto plano
+                // ("Usuario o contraseña incorrectos", "La cuenta esta bloqueada...")
                 throw new Error(
                     data?.message ||
                     data?.error ||
+                    (data === null && text ? text : null) ||
                     `Error ${res.status}: no se pudo iniciar sesión`
                 );
             }

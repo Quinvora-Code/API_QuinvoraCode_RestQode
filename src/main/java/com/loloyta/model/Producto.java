@@ -67,6 +67,20 @@ public class Producto extends EntidadAuditable {
     @Column(name = "precio_actual")
     private BigDecimal precioActual;
 
+    /** Dias que dura el producto antes de vencerse: limita cuanto conviene comprar de una vez. */
+    @Column(name = "vida_util_dias")
+    private Integer vidaUtilDias;
+
+    /** Presentacion de compra: caja de 12, saco de 50 kg. La sugerencia redondea a este multiplo. */
+    @Column(name = "multiplo_compra")
+    private BigDecimal multiploCompra;
+
+    public Integer getVidaUtilDias() { return vidaUtilDias; }
+    public void setVidaUtilDias(Integer vidaUtilDias) { this.vidaUtilDias = vidaUtilDias; }
+
+    public BigDecimal getMultiploCompra() { return multiploCompra; }
+    public void setMultiploCompra(BigDecimal multiploCompra) { this.multiploCompra = multiploCompra; }
+
     public Producto() {
     }
 

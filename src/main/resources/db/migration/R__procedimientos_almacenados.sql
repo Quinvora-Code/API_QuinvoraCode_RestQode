@@ -107,6 +107,10 @@ BEGIN
         pr.nombre                           AS proveedor_nombre,
         s.cantidad                          AS cantidad,
         s.ultima_actualizacion              AS ultima_actualizacion,
+        s.stock_minimo                      AS politica_minimo,
+        s.stock_maximo                      AS politica_maximo,
+        s.dias_cobertura                    AS dias_cobertura,
+        s.politica_automatica               AS politica_automatica,
         COUNT(*) OVER ()                    AS total_registros
     FROM dbo.stock s
     INNER JOIN dbo.productos   p  ON p.id  = s.producto_id

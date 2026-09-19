@@ -87,4 +87,31 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
 
     /** Evita descontar dos veces los insumos de un mismo documento externo (p. ej. un pedido). */
     boolean existsByReferenciaTipoAndReferenciaId(String referenciaTipo, Long referenciaId);
+
+    /**
+     * Consumo real por producto y dia en un almacen: base del calculo de reposicion.
+     * Cuenta lo que sale del almacen (despachos, consumo por receta y mermas).
+     */
+    @Query("SELECT m.producto.id, CAST(m.fecha AS date), SUM(m.cantidad) FROM Movimiento m " +
+           "WHERE m.almacen.id = :almacenId AND m.fecha >= :desde " +
+           "AND m.tipo IN (com.loloyta.model.enums.TipoMovimiento.SALIDA, " +
+           "               com.loloyta.model.enums.TipoMovimiento.CONSUMO, " +
+           "               com.loloyta.model.enums.TipoMovimiento.MERMA) " +
+           "GROUP BY m.producto.id, CAST(m.fecha AS date)")
+    List<Object[]> consumoDiarioPorProducto(@Param("almacenId") Long almacenId,
+                                            @Param("desde") LocalDateTime desde);
+
+    /** Valor de lo despachado en un periodo, para detectar un gasto fuera de lo normal. */
+    @Query("SELECT COALESCE(SUM(m.cantidad * COALESCE(m.producto.precioActual, 0)), 0) FROM Movimiento m " +
+           "WHERE m.tipo = com.loloyta.model.enums.TipoMovimiento.SALIDA " +
+           "AND m.fecha >= :desde AND m.fecha < :hasta")
+    java.math.BigDecimal gastoSalidasEntre(@Param("desde") LocalDateTime desde,
+                                           @Param("hasta") LocalDateTime hasta);
+
+    /** Cuantas lineas de salida se registraron en un periodo. */
+    @Query("SELECT COUNT(m) FROM Movimiento m " +
+           "WHERE m.tipo = com.loloyta.model.enums.TipoMovimiento.SALIDA " +
+           "AND m.fecha >= :desde AND m.fecha < :hasta")
+    long contarSalidasEntre(@Param("desde") LocalDateTime desde,
+                            @Param("hasta") LocalDateTime hasta);
 }

@@ -108,6 +108,37 @@ public class StockServiceImpl implements StockService {
     }
 
     @Override
+    public Stock guardarPolitica(Long productoId, Long almacenId, BigDecimal stockMinimo, BigDecimal stockMaximo,
+                                 Integer diasCobertura, Boolean automatica) {
+        Stock stock = stockRepository
+                .findByAlmacenesIdAndProductoId(almacenId, productoId)
+                .orElseThrow(() -> new RuntimeException("El producto no está asignado a este almacén"));
+
+        boolean esAutomatica = automatica == null || automatica;
+        if (!esAutomatica) {
+            if (stockMaximo == null || stockMaximo.signum() <= 0) {
+                throw new IllegalStateException("Con política manual, el stock máximo es obligatorio.");
+            }
+            if (stockMinimo != null && stockMinimo.compareTo(stockMaximo) > 0) {
+                throw new IllegalStateException("El stock mínimo no puede ser mayor que el máximo.");
+            }
+        }
+        if (stockMinimo != null && stockMinimo.signum() < 0) {
+            throw new IllegalStateException("El stock mínimo no puede ser negativo.");
+        }
+        if (diasCobertura != null && diasCobertura <= 0) {
+            throw new IllegalStateException("Los días de cobertura deben ser mayores a cero.");
+        }
+
+        stock.setPoliticaAutomatica(esAutomatica);
+        stock.setStockMinimo(stockMinimo);
+        stock.setStockMaximo(stockMaximo);
+        stock.setDiasCobertura(diasCobertura);
+
+        return stockRepository.save(stock);
+    }
+
+    @Override
     public Stock aumentarStock(Long productoId, Long almacenId, BigDecimal cantidad) {
         Stock stock = stockRepository
                 .findByAlmacenesIdAndProductoId(almacenId, productoId)

@@ -36,6 +36,13 @@ public class DetalleOrdenCompra extends EntidadAuditable {
     
     private MetodoPago metodoPago;
 
+    /** Por que se pidio esta cantidad (queda en la orden cuando viene de una sugerencia). */
+    @Column(length = 300)
+    private String justificacion;
+
+    public String getJustificacion() { return justificacion; }
+    public void setJustificacion(String justificacion) { this.justificacion = justificacion; }
+
     public DetalleOrdenCompra() {
     }
 

@@ -122,9 +122,9 @@ class FlujoRestauranteIntegracionTest {
     @Test
     void cicloCompletoDeUnaCuenta() throws Exception {
         // ---------- 1. Instalacion desde cero ----------
-        assertEquals(1, jdbc.queryForObject(
+        assertEquals(2, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history WHERE version IS NOT NULL AND success = 1", Integer.class),
-                "Debe aplicarse la migracion inicial V1 sobre la base vacia");
+                "Deben aplicarse V1 (esquema) y V2 (reposicion sugerida) sobre la base vacia");
         assertEquals(26, jdbc.queryForObject("SELECT COUNT(*) FROM sys.procedures WHERE name LIKE 'sp[_]%'", Integer.class),
                 "Deben instalarse los 26 procedimientos almacenados");
         assertEquals("Modern_Spanish_100_CI_AI", jdbc.queryForObject(
@@ -303,6 +303,42 @@ class FlujoRestauranteIntegracionTest {
         Integer conTilde = JsonPath.read(ok(get("/api/reportes/centro/ventas/datos")
                 .param("page", "0").param("size", "5").param("busqueda", "LÓMO saltado"), null), "$.totalElements");
         assertEquals(3, conTilde, "La busqueda no distingue mayusculas ni tildes");
+
+        // ---------- 16. Compra sugerida: el sistema propone y el usuario decide ----------
+        // Politica manual: maximo 20 kg. Quedan 9.560, asi que deberia sugerir 10.44
+        ok(put("/api/stock/politica"), """
+                {"productoId": %d, "almacenId": %d, "stockMinimo": 12, "stockMaximo": 20, "automatica": false}
+                """.formatted(lomo.getId(), almacen.getId()));
+
+        String sugerencia = ok(get("/api/ordenes-compra/sugerencia").param("almacenId", String.valueOf(almacen.getId())), null);
+        assertEquals(1, (Integer) JsonPath.read(sugerencia, "$.lineas"), sugerencia);
+        assertEquals("LOMO FINO", JsonPath.read(sugerencia, "$.grupos[0].items[0].productoNombre"));
+        assertEquals(0, new BigDecimal("10.440").compareTo(decimal(sugerencia, "$.grupos[0].items[0].cantidadSugerida")),
+                "Stock objetivo 20 menos las 9.560 que quedan: " + sugerencia);
+        assertTrue(String.valueOf((Object) JsonPath.read(sugerencia, "$.grupos[0].items[0].justificacion")).contains("a mano"),
+                "La sugerencia explica de donde sale el numero");
+        assertEquals("Sin proveedor asignado", JsonPath.read(sugerencia, "$.grupos[0].proveedorNombre"),
+                "El lomo no tiene proveedor: debe quedar agrupado aparte y avisado");
+
+        // La sugerencia NO crea ninguna orden: solo calcula
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM ordenes_compra", Integer.class),
+                "El sistema nunca crea la orden por su cuenta");
+
+        // Con el maximo por encima del stock deja de sugerirse
+        ok(put("/api/stock/politica"), """
+                {"productoId": %d, "almacenId": %d, "stockMinimo": 1, "stockMaximo": 5, "automatica": false}
+                """.formatted(lomo.getId(), almacen.getId()));
+        String sinFaltantes = ok(get("/api/ordenes-compra/sugerencia").param("almacenId", String.valueOf(almacen.getId())), null);
+        assertEquals(0, (Integer) JsonPath.read(sinFaltantes, "$.lineas"), sinFaltantes);
+        assertTrue(String.valueOf((Object) JsonPath.read(sinFaltantes, "$.avisos[0]"))
+                .contains("punto de reposición"), sinFaltantes);
+
+        // Politica automatica: usa el consumo real de los ultimos dias
+        ok(put("/api/stock/politica"), """
+                {"productoId": %d, "almacenId": %d, "automatica": true}
+                """.formatted(lomo.getId(), almacen.getId()));
+        String automatica = ok(get("/api/ordenes-compra/sugerencia").param("almacenId", String.valueOf(almacen.getId())), null);
+        assertTrue(((Integer) JsonPath.read(automatica, "$.productosRevisados")) >= 1, automatica);
     }
 
     // ---------------- apoyo ----------------

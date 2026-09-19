@@ -31,6 +31,22 @@ public class OrdenCompraController {
     @Autowired
     private OrdenCompraRepository ordenCompraRepository;
 
+    @Autowired
+    private com.loloyta.service.SugerenciaCompraService sugerenciaCompraService;
+
+    @Autowired
+    private com.loloyta.service.AutorizacionService autorizacionService;
+
+    /**
+     * Propone que comprar en un almacen segun el consumo real. Solo calcula: no crea
+     * ninguna orden. El usuario revisa la propuesta y decide que lleva a su lista de compra.
+     */
+    @GetMapping("/sugerencia")
+    public com.loloyta.dto.SugerenciaCompraDto sugerencia(@RequestParam Long almacenId) {
+        autorizacionService.validarPermiso("ORDENES_VER");
+        return sugerenciaCompraService.generar(almacenId);
+    }
+
     @GetMapping
     public List<OrdenCompra> listar() {
         return ordenCompraService.listar();

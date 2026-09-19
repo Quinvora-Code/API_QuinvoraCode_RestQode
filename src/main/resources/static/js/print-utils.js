@@ -191,7 +191,6 @@ function generarHtmlOrdenPorProveedorPrintable(orden) {
                 <td>${escapeHtml(item.productoNombre)}</td>
                 <td class="text-end">${formatearNumero(item.cantidad)}</td>
                 <td class="text-end">${formatearMoneda(item.precioUnitario)}</td>
-                <td class="text-end"></td>
                 <td class="text-center">${escapeHtml(item.metodoPago)}</td>
                 <td class="text-end">${formatearMoneda(item.importe)}</td>
             </tr>
@@ -208,7 +207,6 @@ function generarHtmlOrdenPorProveedorPrintable(orden) {
                                 <th>Producto</th>
                                 <th class="text-end">Cantidad</th>
                                 <th class="text-end">Precio unit.</th>
-                                <th class="text-center">Precio Nuevo</th>
                                 <th class="text-center">Método</th>
                                 <th class="text-end">Importe</th>
                             </tr>
@@ -387,7 +385,6 @@ function generarHtmlOrdenPrintable(orden, detalles) {
                 <td>${escapeHtml(item.productoNombre || item.producto?.nombre || '-')}</td>
                 <td class="text-end">${formatearNumero(cantidad)}</td>
                 <td class="text-end">${formatearMoneda(precio)}</td>
-                <td></td>
                 <td class="text-center">${escapeHtml(item.metodoPago || item.metodoPago || '-')}</td>
                 <td class="text-end">${formatearMoneda(importe)}</td>
             </tr>`;
@@ -432,7 +429,6 @@ function generarHtmlOrdenPrintable(orden, detalles) {
                             <th>Producto</th>
                             <th class="text-end">Cantidad</th>
                             <th class="text-end">Precio unit.</th>
-                            <th class="text-end">Precio nuevo</th>
                             <th class="text-center">Método</th>
                             <th class="text-end">Importe</th>
                         </tr>
@@ -440,7 +436,7 @@ function generarHtmlOrdenPrintable(orden, detalles) {
                     <tbody>
                         ${filas || `
                             <tr>
-                                <td colspan="7" class="text-center text-muted py-4">No hay productos para imprimir.</td>
+                                <td colspan="6" class="text-center text-muted py-4">No hay productos para imprimir.</td>
                             </tr>
                         `}
                     </tbody>

@@ -40,6 +40,7 @@ public class SecurityConfig {
                     "/img/**",
                     "/images/**",
                     "/favicon.ico",
+                    "/site.webmanifest",
                         "/mesas",
                         "/gestion-mesas",
                         "/mesa-atencion/**",

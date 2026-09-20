@@ -1,37 +1,108 @@
 /* =============================================================================
-   Loloyta: instalacion inicial (SQL Server / Azure SQL Database)
-   Deja el sistema listo para empezar a usarlo, SIN datos del restaurante:
-     - Los 26 permisos del sistema
-     - El rol ADMINISTRADOR con todos los permisos
+   Loloyta: datos iniciales (SQL Server / Azure SQL Database)
+   Deja el sistema listo para usarse, SIN datos del restaurante:
+     - Empresa y sede principal
+     - 18 parametros del sistema (IGV, cocina, inventario, caja, compras, alertas)
+     - 9 unidades de medida y sus conversiones (KG a G, LTS a ML)
+     - Cliente generico y series de comprobantes (T001, B001, F001)
+     - Los 26 permisos y el rol ADMINISTRADOR con todos ellos
      - El usuario administrador (usuario: admin)
 
    ANTES DE EJECUTAR
-   1. Inicia la aplicacion apuntando a esta base. Flyway crea las tablas, los
-      procedimientos y los catalogos base (empresa, sede, parametros, unidades,
-      cliente generico y series de comprobantes).
+   1. La estructura debe existir: ejecuta docs/esquema-completo.sql, o inicia la
+      aplicacion apuntando a una base vacia para que Flyway la cree.
    2. Reemplaza <<PEGAR_HASH_BCRYPT>> por el hash BCrypt de la clave que elijas.
-      Debe empezar con $2a$ o $2b$ (por ejemplo: $2a$10$....). Sin un hash valido
-      el usuario existe pero no puede iniciar sesion.
+      Empieza con $2a$, $2b$ o $2y$. Sin un hash valido el usuario no puede entrar.
+      En Mac o Linux:  htpasswd -bnBC 10 "" 'TuClave' | tr -d ':\n'
 
    COMO EJECUTARLO
    - Conectado a la base (no a master), ejecuta el archivo completo.
      DBeaver: Execute SQL Script (Alt+X). Son DOS sentencias: la carga y la verificacion.
-   - Se puede ejecutar varias veces: no duplica permisos, rol ni usuario.
+   - Se puede ejecutar varias veces: no duplica nada.
 
    DESPUES
    - Entra con el usuario admin y crea desde el sistema: almacenes, locales,
      categorias, productos, proveedores, mesas, carta y los demas usuarios.
 ============================================================================= */
 
--- 1. Instalacion (una sola sentencia)
+-- 1. Datos iniciales (una sola sentencia)
 EXEC sp_executesql N'SET NOCOUNT ON;
 SET XACT_ABORT ON;
--- 0. El esquema lo crea Flyway al iniciar la aplicacion
-IF OBJECT_ID(N''dbo.usuarios'', N''U'') IS NULL OR OBJECT_ID(N''dbo.permisos'', N''U'') IS NULL
-    THROW 50001, N''Falta el esquema. Inicia primero la aplicacion apuntando a esta base para que Flyway cree las tablas, y vuelve a ejecutar este script.'', 1;
+-- 0. La estructura debe existir (docs/esquema-completo.sql o el arranque de la aplicacion)
+IF OBJECT_ID(N''dbo.usuarios'', N''U'') IS NULL OR OBJECT_ID(N''dbo.configuracion'', N''U'') IS NULL
+    THROW 50001, N''Falta la estructura. Ejecuta primero docs/esquema-completo.sql (o inicia la aplicacion para que Flyway la cree) y vuelve a ejecutar este script.'', 1;
 BEGIN TRY
     BEGIN TRANSACTION;
-    -- 1. Permisos del sistema (Flyway ya los siembra; aqui se completan los que falten)
+    -- 1. Empresa y sede principal
+    IF NOT EXISTS (SELECT 1 FROM dbo.empresa)
+    BEGIN
+        SET IDENTITY_INSERT dbo.empresa ON;
+        INSERT INTO dbo.empresa ([id], [razon_social], [nombre_comercial], [moneda], [fecha_creacion])
+        VALUES (1, N''Loloyta'', N''Loloyta'', N''PEN'', SYSDATETIME());
+        SET IDENTITY_INSERT dbo.empresa OFF;
+    END;
+    IF NOT EXISTS (SELECT 1 FROM dbo.sedes)
+    BEGIN
+        SET IDENTITY_INSERT dbo.sedes ON;
+        INSERT INTO dbo.sedes ([id], [empresa_id], [nombre], [activo], [fecha_creacion])
+        VALUES (1, 1, N''Sede Principal'', 1, SYSDATETIME());
+        SET IDENTITY_INSERT dbo.sedes OFF;
+    END;
+    -- 2. Parametros del sistema
+    INSERT INTO dbo.configuracion ([clave], [valor], [tipo], [grupo], [descripcion], [fecha_creacion])
+    SELECT v.clave, v.valor, v.tipo, v.grupo, v.descripcion, SYSDATETIME()
+    FROM (VALUES
+        (N''general.igv_porcentaje'',             N''18'',     N''NUMERO'',   N''GENERAL'',      N''Porcentaje de IGV aplicado a los comprobantes''),
+        (N''general.sede_principal_id'',          N''1'',      N''NUMERO'',   N''GENERAL'',      N''Sede asignada por defecto a los registros nuevos''),
+        (N''kds.minutos_alerta'',                 N''15'',     N''NUMERO'',   N''COCINA'',       N''Minutos de espera para pintar un pedido en amarillo''),
+        (N''kds.minutos_critico'',                N''30'',     N''NUMERO'',   N''COCINA'',       N''Minutos de espera para pintar un pedido en rojo''),
+        (N''inventario.descontar_por_receta'',    N''false'',  N''BOOLEANO'', N''INVENTARIO'',   N''Al cobrar un pedido, descontar del almacen los insumos de cada receta''),
+        (N''inventario.almacen_restaurante_id'',  N'''',       N''NUMERO'',   N''INVENTARIO'',   N''Almacen del que se descuentan los insumos de las recetas''),
+        (N''inventario.dias_alerta_vencimiento'', N''7'',      N''NUMERO'',   N''INVENTARIO'',   N''Dias de anticipacion para avisar lotes por vencer''),
+        (N''caja.requerir_turno_abierto'',        N''false'',  N''BOOLEANO'', N''CAJA'',         N''Exigir un turno de caja abierto para poder cobrar''),
+        (N''seguridad.max_intentos_login'',       N''5'',      N''NUMERO'',   N''SEGURIDAD'',    N''Intentos fallidos antes de bloquear la cuenta''),
+        (N''seguridad.minutos_bloqueo'',          N''15'',     N''NUMERO'',   N''SEGURIDAD'',    N''Minutos que la cuenta permanece bloqueada''),
+        (N''comprobantes.tipo_por_defecto'',      N''TICKET'', N''TEXTO'',    N''COMPROBANTES'', N''Comprobante sugerido al cobrar: TICKET, BOLETA o FACTURA''),
+        (N''compras.dias_cobertura'',             N''7'',      N''NUMERO'',   N''COMPRAS'',      N''Dias de consumo que debe cubrir una compra sugerida''),
+        (N''compras.dias_historial'',             N''56'',     N''NUMERO'',   N''COMPRAS'',      N''Dias de historial que se miran para calcular el consumo diario''),
+        (N''compras.dias_entrega_defecto'',       N''2'',      N''NUMERO'',   N''COMPRAS'',      N''Dias que demora un proveedor cuando no esta registrado''),
+        (N''compras.factor_seguridad'',           N''1.65'',   N''NUMERO'',   N''COMPRAS'',      N''Colchon ante consumo irregular (1.65 cubre el 95% de los casos)''),
+        (N''alertas.ordenes_pendientes'',         N''5'',      N''NUMERO'',   N''ALERTAS'',      N''Ordenes de compra pendientes a partir de las cuales se avisa''),
+        (N''alertas.gasto_diario_factor'',        N''2'',      N''NUMERO'',   N''ALERTAS'',      N''Cuantas veces el gasto promedio diario se considera inusual''),
+        (N''alertas.salidas_dia_factor'',         N''2'',      N''NUMERO'',   N''ALERTAS'',      N''Cuantas veces el promedio de salidas diarias se considera inusual'')
+    ) AS v(clave, valor, tipo, grupo, descripcion)
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.configuracion c WHERE c.clave = v.clave);
+    -- 3. Unidades de medida y conversiones
+    INSERT INTO dbo.unidades_medida ([codigo], [nombre], [tipo], [fecha_creacion])
+    SELECT v.codigo, v.nombre, v.tipo, SYSDATETIME()
+    FROM (VALUES
+        (N''KG'', N''Kilogramo'', N''MASA''), (N''G'', N''Gramo'', N''MASA''),
+        (N''LTS'', N''Litro'', N''VOLUMEN''), (N''ML'', N''Mililitro'', N''VOLUMEN''),
+        (N''UND'', N''Unidad'', N''UNIDAD''), (N''PORC'', N''Porcion'', N''UNIDAD''),
+        (N''BOTELLA'', N''Botella'', N''UNIDAD''), (N''CAJA'', N''Caja'', N''UNIDAD''),
+        (N''PAQ'', N''Paquete'', N''UNIDAD'')
+    ) AS v(codigo, nombre, tipo)
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.unidades_medida u WHERE u.codigo = v.codigo);
+    INSERT INTO dbo.conversiones_unidad ([unidad_origen_id], [unidad_destino_id], [factor], [fecha_creacion])
+    SELECT o.id, d.id, 1000, SYSDATETIME()
+    FROM dbo.unidades_medida o
+    CROSS JOIN dbo.unidades_medida d
+    WHERE ((o.codigo = N''KG'' AND d.codigo = N''G'') OR (o.codigo = N''LTS'' AND d.codigo = N''ML''))
+      AND NOT EXISTS (SELECT 1 FROM dbo.conversiones_unidad c
+                       WHERE c.unidad_origen_id = o.id AND c.unidad_destino_id = d.id AND c.producto_id IS NULL);
+    -- 4. Cliente generico y series de comprobantes
+    IF NOT EXISTS (SELECT 1 FROM dbo.clientes)
+    BEGIN
+        SET IDENTITY_INSERT dbo.clientes ON;
+        INSERT INTO dbo.clientes ([id], [tipo_documento], [numero_documento], [nombre], [fecha_creacion])
+        VALUES (1, N''SIN_DOCUMENTO'', NULL, N''CLIENTES VARIOS'', SYSDATETIME());
+        SET IDENTITY_INSERT dbo.clientes OFF;
+    END;
+    INSERT INTO dbo.series_comprobante ([sede_id], [tipo], [serie], [fecha_creacion])
+    SELECT 1, v.tipo, v.serie, SYSDATETIME()
+    FROM (VALUES (N''TICKET'', N''T001''), (N''BOLETA'', N''B001''), (N''FACTURA'', N''F001'')) AS v(tipo, serie)
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.series_comprobante s WHERE s.serie = v.serie);
+    -- 5. Permisos del sistema
     INSERT INTO dbo.permisos ([accion], [activo], [codigo], [descripcion], [modulo], [fecha_creacion])
     SELECT v.accion, 1, v.codigo, v.descripcion, v.modulo, SYSDATETIME()
     FROM (VALUES
@@ -63,18 +134,17 @@ BEGIN TRY
         (N''VER'', N''SESIONES_VER'',        N''Ver y cerrar sesiones activas'',                        N''Sistema'')
     ) AS v(accion, codigo, descripcion, modulo)
     WHERE NOT EXISTS (SELECT 1 FROM dbo.permisos p WHERE p.codigo = v.codigo);
-    -- 2. Rol ADMINISTRADOR (acceso total)
+    -- 6. Rol ADMINISTRADOR con acceso total
     IF NOT EXISTS (SELECT 1 FROM dbo.roles WHERE nombre = N''ADMINISTRADOR'')
         INSERT INTO dbo.roles ([activo], [descripcion], [es_sistema], [fecha_creacion], [nombre])
         VALUES (1, N''Acceso total al sistema'', 1, SYSDATETIME(), N''ADMINISTRADOR'');
     DECLARE @rolAdmin BIGINT = (SELECT TOP 1 id FROM dbo.roles WHERE nombre = N''ADMINISTRADOR'');
-    -- 3. Todos los permisos al rol administrador
     INSERT INTO dbo.rol_permiso ([rol_id], [permiso_id])
     SELECT @rolAdmin, p.id
     FROM dbo.permisos p
     WHERE p.activo = 1
       AND NOT EXISTS (SELECT 1 FROM dbo.rol_permiso rp WHERE rp.rol_id = @rolAdmin AND rp.permiso_id = p.id);
-    -- 4. Usuario administrador
+    -- 7. Usuario administrador
     --    La clave va cifrada con BCrypt: reemplaza <<PEGAR_HASH_BCRYPT>> por el hash ($2a$10$...).
     IF NOT EXISTS (SELECT 1 FROM dbo.usuarios WHERE username = N''admin'')
         INSERT INTO dbo.usuarios ([activo], [apellido], [correo], [dni], [fecha_creacion], [nombre], [password],
@@ -92,13 +162,17 @@ END CATCH;';
 
 -- 2. Verificacion
 SELECT
+    (SELECT COUNT(*) FROM dbo.empresa)                                               AS empresa,
+    (SELECT COUNT(*) FROM dbo.sedes)                                                 AS sedes,
+    (SELECT COUNT(*) FROM dbo.configuracion)                                         AS parametros,
+    (SELECT COUNT(*) FROM dbo.unidades_medida)                                       AS unidades,
+    (SELECT COUNT(*) FROM dbo.conversiones_unidad)                                   AS conversiones,
+    (SELECT COUNT(*) FROM dbo.series_comprobante)                                    AS series,
     (SELECT COUNT(*) FROM dbo.permisos)                                              AS permisos,
-    (SELECT COUNT(*) FROM dbo.roles WHERE nombre = N'ADMINISTRADOR')                 AS rol_administrador,
     (SELECT COUNT(*) FROM dbo.rol_permiso rp JOIN dbo.roles r ON r.id = rp.rol_id
       WHERE r.nombre = N'ADMINISTRADOR')                                             AS permisos_del_rol,
     (SELECT COUNT(*) FROM dbo.usuarios WHERE username = N'admin')                    AS usuario_admin,
     (SELECT CASE WHEN password LIKE N'$2%' THEN N'listo' ELSE N'FALTA PEGAR EL HASH' END
        FROM dbo.usuarios WHERE username = N'admin')                                  AS clave,
-    (SELECT COUNT(*) FROM dbo.configuracion)                                         AS parametros,
-    (SELECT COUNT(*) FROM dbo.unidades_medida)                                       AS unidades,
-    (SELECT COUNT(*) FROM dbo.series_comprobante)                                    AS series;
+    (SELECT COUNT(*) FROM dbo.productos) + (SELECT COUNT(*) FROM dbo.almacenes)
+      + (SELECT COUNT(*) FROM dbo.pedidos)                                           AS datos_del_restaurante;

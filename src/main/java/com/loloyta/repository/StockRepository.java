@@ -22,9 +22,14 @@ public interface StockRepository extends JpaRepository<Stock, Long> {
     @Query("SELECT COALESCE(SUM(s.cantidad * COALESCE(s.producto.precioActual, 0)), 0) FROM Stock s WHERE s.almacenes.id = :almacenId")
     java.math.BigDecimal calcularValorTotalPorAlmacen(@Param("almacenId") Long almacenId);
 
-    @Query("SELECT s FROM Stock s WHERE s.cantidad IS NOT NULL AND s.producto.stockMinimo IS NOT NULL AND s.producto.activo = true AND s.cantidad < s.producto.stockMinimo")
+    // El minimo del almacen (politica de reposicion) manda sobre el del producto
+    @Query("SELECT s FROM Stock s WHERE s.cantidad IS NOT NULL AND s.producto.activo = true " +
+           "AND COALESCE(s.stockMinimo, s.producto.stockMinimo) IS NOT NULL " +
+           "AND s.cantidad < COALESCE(s.stockMinimo, s.producto.stockMinimo)")
     List<Stock> findByStockBajo();
 
-    @Query("SELECT s FROM Stock s WHERE s.cantidad IS NOT NULL AND s.producto.stockMinimo IS NOT NULL AND s.producto.activo = true AND s.cantidad < s.producto.stockMinimo AND s.almacenes.id = :almacenId")
+    @Query("SELECT s FROM Stock s WHERE s.cantidad IS NOT NULL AND s.producto.activo = true " +
+           "AND COALESCE(s.stockMinimo, s.producto.stockMinimo) IS NOT NULL " +
+           "AND s.cantidad < COALESCE(s.stockMinimo, s.producto.stockMinimo) AND s.almacenes.id = :almacenId")
     List<Stock> findByStockBajoPorAlmacen(@Param("almacenId") Long almacenId);
 }

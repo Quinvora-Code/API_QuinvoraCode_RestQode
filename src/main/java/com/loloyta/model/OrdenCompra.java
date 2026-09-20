@@ -50,6 +50,14 @@ public class OrdenCompra extends EntidadAuditable {
     @JoinColumn(name = "almacen_id")
     private Almacenes almacenes;
 
+    /** Si partio de una sugerencia del sistema o la armo el usuario a mano. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private com.loloyta.model.enums.OrigenOrden origen = com.loloyta.model.enums.OrigenOrden.MANUAL;
+
+    public com.loloyta.model.enums.OrigenOrden getOrigen() { return origen; }
+    public void setOrigen(com.loloyta.model.enums.OrigenOrden origen) { this.origen = origen; }
+
     public OrdenCompra() {
     }
 

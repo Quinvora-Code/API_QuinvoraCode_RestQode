@@ -29,18 +29,18 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 /**
- * Prueba de extremo a extremo del punto de venta contra MySQL real, sobre una base vacia
+ * Prueba de extremo a extremo del punto de venta contra SQL Server real, sobre una base vacia
  * (loloyta_test) que Flyway construye desde V1: valida tambien la instalacion desde cero.
  *
- * Solo corre si se pide explicitamente, porque necesita MySQL local:
- *   ./mvnw test -Dtest=FlujoRestauranteIntegracionTest -Dintegracion.mysql=true
+ * Solo corre si se pide explicitamente, porque necesita SQL Server local. La base se crea antes
+ * con la collation del sistema y la clave se toma de DB_PASSWORD (o config/application-local.properties):
+ *   CREATE DATABASE loloyta_test COLLATE Modern_Spanish_100_CI_AI;
+ *   ./mvnw test -Dtest=FlujoRestauranteIntegracionTest -Dintegracion.sqlserver=true
  */
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:mysql://localhost:3306/loloyta_test?useSSL=false&serverTimezone=UTC",
-        "spring.datasource.username=root",
-        "spring.datasource.password="
+        "spring.datasource.url=jdbc:sqlserver://${DB_HOST:localhost}:${DB_PORT:1433};databaseName=loloyta_test;encrypt=true;trustServerCertificate=true"
 })
-@EnabledIfSystemProperty(named = "integracion.mysql", matches = "true")
+@EnabledIfSystemProperty(named = "integracion.sqlserver", matches = "true")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class FlujoRestauranteIntegracionTest {
 
@@ -122,11 +122,14 @@ class FlujoRestauranteIntegracionTest {
     @Test
     void cicloCompletoDeUnaCuenta() throws Exception {
         // ---------- 1. Instalacion desde cero ----------
-        assertEquals(10, jdbc.queryForObject(
+        assertEquals(2, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history WHERE version IS NOT NULL AND success = 1", Integer.class),
-                "Deben aplicarse V1 a V10 sobre la base vacia");
-        assertTrue(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema = 'loloyta_test'",
-                Integer.class) >= 26, "Deben instalarse los procedimientos almacenados");
+                "Deben aplicarse V1 (esquema) y V2 (reposicion sugerida) sobre la base vacia");
+        assertEquals(26, jdbc.queryForObject("SELECT COUNT(*) FROM sys.procedures WHERE name LIKE 'sp[_]%'", Integer.class),
+                "Deben instalarse los 26 procedimientos almacenados");
+        assertEquals("Modern_Spanish_100_CI_AI", jdbc.queryForObject(
+                "SELECT CAST(DATABASEPROPERTYEX(DB_NAME(), 'Collation') AS NVARCHAR(128))", String.class),
+                "Collation sin distinguir mayusculas ni tildes");
 
         // ---------- 2. Configuracion: descontar insumos del almacen de cocina ----------
         parametro("inventario.descontar_por_receta", "true");
@@ -272,6 +275,82 @@ class FlujoRestauranteIntegracionTest {
                 "Lomo Gigante cuesta mas de lo que se vende");
         String resumenRentabilidad = ok(get("/api/reportes/centro/rentabilidad/resumen?busqueda=saltado"), null);
         assertEquals(1, (Integer) JsonPath.read(resumenRentabilidad, "$.platillos"), resumenRentabilidad);
+
+        // ---------- 15. Cada procedimiento almacenado responde desde su pantalla ----------
+        String[] listados = {
+                "/api/productos/paginado", "/admin/carta/paginado", "/api/stock/paginado",
+                "/api/stock/auditoria-paginada/" + almacen.getId(), "/api/locales/paginado", "/api/proveedores/paginado",
+                "/api/usuarios/paginado", "/api/clientes/paginado", "/api/caja/turnos", "/api/reservas/paginado",
+                "/api/turnos/paginado", "/api/auditoria/paginado", "/api/reportes/gastos-productos",
+                "/ventas-restaurante/paginado", "/ventas-restaurante/resumen", "/ventas-restaurante/por-dia",
+                "/ventas-restaurante/top-productos"};
+        for (String ruta : listados) {
+            ok(get(ruta).param("page", "0").param("size", "5"), null);
+        }
+        for (String tipo : new String[]{"inventario", "movimientos", "gastos", "mermas", "ventas", "pagos"}) {
+            ok(get("/api/reportes/centro/" + tipo + "/datos").param("page", "0").param("size", "5"), null);
+            ok(get("/api/reportes/centro/" + tipo + "/resumen"), null);
+        }
+
+        String productosJson = ok(get("/api/productos/paginado").param("page", "0").param("size", "5"), null);
+        assertTrue(String.valueOf((Object) JsonPath.read(productosJson, "$.content[0].fechaCreacion"))
+                .matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}.*"), "Fechas ISO locales: " + productosJson);
+        String porDia = ok(get("/ventas-restaurante/por-dia"), null);
+        assertTrue(String.valueOf((Object) JsonPath.read(porDia, "$[0].dia")).matches("\\d{4}-\\d{2}-\\d{2}"),
+                "Dia como fecha ISO sin hora: " + porDia);
+
+        // Collation Modern_Spanish_100_CI_AI: "LÓMO saltado" encuentra "Lomo Saltado" (3 platillos cobrados)
+        Integer conTilde = JsonPath.read(ok(get("/api/reportes/centro/ventas/datos")
+                .param("page", "0").param("size", "5").param("busqueda", "LÓMO saltado"), null), "$.totalElements");
+        assertEquals(3, conTilde, "La busqueda no distingue mayusculas ni tildes");
+
+        // ---------- 16. Compra sugerida: el sistema propone y el usuario decide ----------
+        // Politica manual: maximo 20 kg. Quedan 9.560, asi que deberia sugerir 10.44
+        ok(put("/api/stock/politica"), """
+                {"productoId": %d, "almacenId": %d, "stockMinimo": 12, "stockMaximo": 20, "automatica": false}
+                """.formatted(lomo.getId(), almacen.getId()));
+
+        String sugerencia = ok(get("/api/ordenes-compra/sugerencia").param("almacenId", String.valueOf(almacen.getId())), null);
+        assertEquals(1, (Integer) JsonPath.read(sugerencia, "$.lineas"), sugerencia);
+        assertEquals("LOMO FINO", JsonPath.read(sugerencia, "$.grupos[0].items[0].productoNombre"));
+        assertEquals(0, new BigDecimal("10.440").compareTo(decimal(sugerencia, "$.grupos[0].items[0].cantidadSugerida")),
+                "Stock objetivo 20 menos las 9.560 que quedan: " + sugerencia);
+        assertTrue(String.valueOf((Object) JsonPath.read(sugerencia, "$.grupos[0].items[0].justificacion")).contains("a mano"),
+                "La sugerencia explica de donde sale el numero");
+        assertEquals("Sin proveedor asignado", JsonPath.read(sugerencia, "$.grupos[0].proveedorNombre"),
+                "El lomo no tiene proveedor: debe quedar agrupado aparte y avisado");
+
+        // La sugerencia NO crea ninguna orden: solo calcula
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM ordenes_compra", Integer.class),
+                "El sistema nunca crea la orden por su cuenta");
+
+        // Un borrador sin confirmar (orden PENDIENTE) no debe tapar la sugerencia:
+        // el stock entra recien al confirmar la orden
+        jdbc.update("INSERT INTO ordenes_compra (estado, fecha, almacen_id, origen, fecha_creacion) "
+                + "VALUES ('PENDIENTE', SYSDATETIME(), ?, 'MANUAL', SYSDATETIME())", almacen.getId());
+        Long ordenBorrador = jdbc.queryForObject("SELECT MAX(id) FROM ordenes_compra", Long.class);
+        jdbc.update("INSERT INTO detalle_orden_compra (cantidad, precio_unitario, importe_total, orden_compra_id, producto_id, fecha_creacion) "
+                + "VALUES (500, 30, 15000, ?, ?, SYSDATETIME())", ordenBorrador, lomo.getId());
+
+        String conBorrador = ok(get("/api/ordenes-compra/sugerencia").param("almacenId", String.valueOf(almacen.getId())), null);
+        assertEquals(1, (Integer) JsonPath.read(conBorrador, "$.lineas"),
+                "Una orden pendiente es un borrador: no cuenta como mercadería en camino");
+
+        // Con el maximo por encima del stock deja de sugerirse
+        ok(put("/api/stock/politica"), """
+                {"productoId": %d, "almacenId": %d, "stockMinimo": 1, "stockMaximo": 5, "automatica": false}
+                """.formatted(lomo.getId(), almacen.getId()));
+        String sinFaltantes = ok(get("/api/ordenes-compra/sugerencia").param("almacenId", String.valueOf(almacen.getId())), null);
+        assertEquals(0, (Integer) JsonPath.read(sinFaltantes, "$.lineas"), sinFaltantes);
+        assertTrue(String.valueOf((Object) JsonPath.read(sinFaltantes, "$.avisos[0]"))
+                .contains("punto de reposición"), sinFaltantes);
+
+        // Politica automatica: usa el consumo real de los ultimos dias
+        ok(put("/api/stock/politica"), """
+                {"productoId": %d, "almacenId": %d, "automatica": true}
+                """.formatted(lomo.getId(), almacen.getId()));
+        String automatica = ok(get("/api/ordenes-compra/sugerencia").param("almacenId", String.valueOf(almacen.getId())), null);
+        assertTrue(((Integer) JsonPath.read(automatica, "$.productosRevisados")) >= 1, automatica);
     }
 
     // ---------------- apoyo ----------------

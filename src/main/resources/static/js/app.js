@@ -938,7 +938,11 @@ const DESTINO_NOTIFICACION = {
     STOCK_BAJO: '/ordenes',
     LOTE_POR_VENCER: '/stock',
     STOCK_RECETA_INSUFICIENTE: '/stock',
-    PEDIDO_URGENTE: '/cocina'
+    PEDIDO_URGENTE: '/cocina',
+    REPOSICION_SUGERIDA: '/ordenes',
+    ORDENES_PENDIENTES: '/ordenes',
+    GASTO_INUSUAL: '/movimientos',
+    SALIDAS_INUSUALES: '/salidas'
 };
 
 const ICONO_NOTIFICACION = {

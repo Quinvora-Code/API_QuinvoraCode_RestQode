@@ -29,6 +29,36 @@ public class StockController {
         return stockService.listar();
     }
 
+    /**
+     * Guarda la politica de reposicion de un producto en un almacen.
+     * Con automatica = true el sistema calcula minimo y maximo con el consumo real.
+     */
+    @PutMapping("/politica")
+    public Stock guardarPolitica(@RequestBody Map<String, Object> datos) {
+        return stockService.guardarPolitica(
+                numeroLargo(datos.get("productoId")),
+                numeroLargo(datos.get("almacenId")),
+                decimal(datos.get("stockMinimo")),
+                decimal(datos.get("stockMaximo")),
+                entero(datos.get("diasCobertura")),
+                datos.get("automatica") == null ? Boolean.TRUE : Boolean.valueOf(String.valueOf(datos.get("automatica"))));
+    }
+
+    private static Long numeroLargo(Object valor) {
+        if (valor == null || String.valueOf(valor).isBlank()) return null;
+        return Long.valueOf(String.valueOf(valor).trim());
+    }
+
+    private static Integer entero(Object valor) {
+        if (valor == null || String.valueOf(valor).isBlank()) return null;
+        return Integer.valueOf(String.valueOf(valor).trim());
+    }
+
+    private static BigDecimal decimal(Object valor) {
+        if (valor == null || String.valueOf(valor).isBlank()) return null;
+        return new BigDecimal(String.valueOf(valor).trim());
+    }
+
     /** Inventario actual paginado desde sp_stock_paginado. */
     @GetMapping("/paginado")
     public PaginaDto<Map<String, Object>> paginado(

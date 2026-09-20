@@ -175,7 +175,8 @@ function obtenerEstadoStock(cantidad, stockMinimo) {
 }
 
 function filaStock(s) {
-    const stockMinimo = Number(s.stockMinimo ?? 0);
+    // Si el almacén tiene su propio mínimo (política), manda ese; si no, el del producto
+    const stockMinimo = Number(s.politicaMinimo ?? s.stockMinimo ?? 0);
     const cantidad = Number(s.cantidad ?? 0);
     const estado = obtenerEstadoStock(cantidad, stockMinimo);
 
@@ -185,7 +186,12 @@ function filaStock(s) {
             <td class="fw-semibold" title="${escapeHtmlStock(s.productoNombre || "")}">${escapeHtmlStock(s.productoNombre || "N/A")}</td>
             <td title="${escapeHtmlStock(s.productoDescripcion || "")}">${escapeHtmlStock(s.productoDescripcion || "-")}</td>
             <td>${escapeHtmlStock(s.unidadMedida || "-")}</td>
-            <td>${stockMinimo}</td>
+            <td>${s.politicaMinimo ?? stockMinimo}</td>
+            <td>
+                ${s.politicaMaximo != null
+                    ? `<span class="fw-semibold">${s.politicaMaximo}</span>`
+                    : `<span class="text-muted" title="Lo calcula el sistema según el consumo">automático</span>`}
+            </td>
             <td title="${escapeHtmlStock(s.almacenNombre || "")}">${escapeHtmlStock(s.almacenNombre || "N/A")}</td>
             <td title="${escapeHtmlStock(s.proveedorNombre || "")}">${escapeHtmlStock(s.proveedorNombre || "Sin proveedor")}</td>
             <td class="td-ancho-auto">
@@ -201,6 +207,22 @@ function filaStock(s) {
                     onclick="abrirModalEditarProveedor(${s.productoId}, ${s.almacenId}, ${s.proveedorId ?? 'null'})"
                 >
                     <i class="bi bi-pencil-square"></i>
+                </button>
+                <button
+                    class="btn btn-sm btn-outline-secondary"
+                    title="Política de reposición (mínimo y máximo)"
+                    onclick='abrirModalPoliticaStock(${JSON.stringify({
+                        productoId: s.productoId,
+                        almacenId: s.almacenId,
+                        productoNombre: s.productoNombre || "",
+                        almacenNombre: s.almacenNombre || "",
+                        minimo: s.politicaMinimo ?? null,
+                        maximo: s.politicaMaximo ?? null,
+                        dias: s.diasCobertura ?? null,
+                        automatica: s.politicaAutomatica !== false
+                    })})'
+                >
+                    <i class="bi bi-sliders"></i>
                 </button>
             </td>
         </tr>
@@ -364,5 +386,86 @@ async function leerMensajeErrorStock(response) {
         return await response.text();
     } catch {
         return null;
+    }
+}
+/* =====================================================================
+ *  Politica de reposicion (stock minimo y maximo por almacen)
+ *  Alimenta la compra sugerida de la pantalla de Ingresos.
+ * ===================================================================== */
+
+let modalPoliticaStockInstance = null;
+
+function abrirModalPoliticaStock(datos) {
+    document.getElementById("politicaProductoId").value = datos.productoId;
+    document.getElementById("politicaAlmacenId").value = datos.almacenId;
+    document.getElementById("politicaMinimo").value = datos.minimo ?? "";
+    document.getElementById("politicaMaximo").value = datos.maximo ?? "";
+    document.getElementById("politicaDiasCobertura").value = datos.dias ?? "";
+    document.getElementById("politicaAutomatica").checked = datos.automatica !== false;
+
+    const subtitulo = document.getElementById("politicaStockSubtitulo");
+    if (subtitulo) subtitulo.textContent = `${datos.productoNombre} · ${datos.almacenNombre}`;
+
+    alternarPoliticaStock();
+
+    modalPoliticaStockInstance = modalPoliticaStockInstance
+        || new bootstrap.Modal(document.getElementById("modalPoliticaStock"));
+    modalPoliticaStockInstance.show();
+}
+
+/** Con politica automatica los campos quedan como referencia; con manual son obligatorios. */
+function alternarPoliticaStock() {
+    const automatica = document.getElementById("politicaAutomatica")?.checked;
+    const ayuda = document.getElementById("politicaAyuda");
+
+    ["politicaMinimo", "politicaMaximo", "politicaDiasCobertura"].forEach(id => {
+        const campo = document.getElementById(id);
+        if (campo) campo.disabled = automatica && id !== "politicaDiasCobertura";
+    });
+
+    if (ayuda) {
+        ayuda.textContent = automatica
+            ? "El sistema calcula el mínimo y el máximo con el consumo real del almacén y el tiempo de entrega del proveedor."
+            : "Se usarán exactamente el mínimo y el máximo que escribas. El stock máximo es obligatorio.";
+    }
+}
+
+async function guardarPoliticaStock() {
+    const automatica = document.getElementById("politicaAutomatica")?.checked;
+    const cuerpo = {
+        productoId: document.getElementById("politicaProductoId")?.value,
+        almacenId: document.getElementById("politicaAlmacenId")?.value,
+        stockMinimo: document.getElementById("politicaMinimo")?.value || null,
+        stockMaximo: document.getElementById("politicaMaximo")?.value || null,
+        diasCobertura: document.getElementById("politicaDiasCobertura")?.value || null,
+        automatica: automatica
+    };
+
+    if (!automatica && !cuerpo.stockMaximo) {
+        Swal.fire({ icon: "info", title: "Falta el stock máximo", text: "Con política manual el stock máximo es obligatorio.", confirmButtonColor: "#7a1c1c" });
+        return;
+    }
+
+    try {
+        mostrarCargandoStock("Guardando política...");
+        const res = await fetch("/api/stock/politica", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify(cuerpo)
+        });
+
+        const texto = await res.text();
+        if (!res.ok) throw new Error(texto || "No se pudo guardar la política.");
+
+        cerrarCargandoStock();
+        modalPoliticaStockInstance?.hide();
+        Swal.fire({ icon: "success", title: "Política guardada", timer: 1500, showConfirmButton: false });
+        await cargarStock();
+
+    } catch (error) {
+        cerrarCargandoStock();
+        console.error(error);
+        Swal.fire({ icon: "error", title: "Error", text: error.message || "No se pudo guardar la política.", confirmButtonColor: "#7a1c1c" });
     }
 }

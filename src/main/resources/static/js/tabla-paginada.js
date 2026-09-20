@@ -4,7 +4,7 @@
  *  Componente compartido por todas las vistas con listado:
  *
  *   - La paginacion la resuelve el servidor con un procedimiento almacenado
- *     (ver src/main/resources/db/procedures.sql), asi el navegador nunca
+ *     (ver src/main/resources/db/migration/R__procedimientos_almacenados.sql), asi el navegador nunca
  *     recibe mas filas de las que puede mostrar.
  *   - El alto de la tabla es FIJO: aunque la pagina traiga un solo registro,
  *     el bloque mide lo mismo y el paginador no se mueve.

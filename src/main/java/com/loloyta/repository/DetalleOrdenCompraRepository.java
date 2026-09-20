@@ -13,4 +13,5 @@ public interface DetalleOrdenCompraRepository extends JpaRepository<DetalleOrden
 
     @Transactional
     long deleteByOrdenCompraId(Long ordenId);
+
 }

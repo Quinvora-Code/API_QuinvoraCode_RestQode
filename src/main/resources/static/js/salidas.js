@@ -1,6 +1,8 @@
 
 let salidaId = null;
 let productosSalidaGlobal = [];
+let cargaProductosSalidaVersion = 0;
+let motivoSinProductosSalida = null;
 let buscadorSalidaClickRegistrado = false;
 let productoSeleccionadoTemp = null; 
 let modalLotesInstance = null;
@@ -144,12 +146,21 @@ function configurarBuscadorSalida() {
 
         if (!texto) return;
 
+        if (motivoSinProductosSalida) {
+            resultadosDiv.innerHTML = `<div class="list-group-item text-muted small">${escapeHtml(motivoSinProductosSalida)}</div>`;
+            return;
+        }
+
         const filtrados = productosSalidaGlobal
             .filter(p => p.nombre.toLowerCase().includes(texto))
             .slice(0, 8);
 
         if (filtrados.length === 0) {
-            resultadosDiv.innerHTML = `<div class="list-group-item text-muted small">No se encontraron productos.</div>`;
+            const esTraspaso = document.getElementById("tipoDestinoSalida")?.value === "ALMACEN";
+            const mensaje = esTraspaso
+                ? "Ningún producto en común entre ambos almacenes coincide con la búsqueda."
+                : "No se encontraron productos.";
+            resultadosDiv.innerHTML = `<div class="list-group-item text-muted small">${mensaje}</div>`;
             return;
         }
 
@@ -177,6 +188,9 @@ function configurarBuscadorSalida() {
                    <div class="text-end">
                        <small class="text-muted d-block ${agotado ? "producto-agotado-texto" : ""}">${escapeHtml(p.unidadMedida || "")}</small>
                        <small class="${claseStock} fw-semibold d-block">Stock: ${stockActual}</small>
+                       ${p.stockDestino !== null && p.stockDestino !== undefined
+                           ? `<small class="text-muted d-block">En destino: ${Number(p.stockDestino)}</small>`
+                           : ""}
                    </div>
                </div>
            `;
@@ -371,41 +385,58 @@ async function cargarProductosSalidaPorAlmacen() {
     const tipoDestino = document.getElementById("tipoDestinoSalida")?.value || "LOCAL";
     const almacenDestinoId = document.getElementById("almacenDestinoSalida")?.value;
 
+    // Cada carga invalida a las anteriores: si una respuesta vieja llega tarde, se descarta
+    const version = ++cargaProductosSalidaVersion;
     productosSalidaGlobal = [];
+    motivoSinProductosSalida = null;
 
     if (!almacenOrigenId) return;
 
+    // En un traspaso solo se ofrecen los productos que existen en ambos almacenes
+    if (tipoDestino === "ALMACEN" && !almacenDestinoId) {
+        motivoSinProductosSalida = "Selecciona el almacén destino para ver los productos en común.";
+        return;
+    }
+
     try {
-        const resOrigen = await fetch(`/api/stock/almacen/${almacenOrigenId}`, { credentials: "include" });
-        if (!resOrigen.ok) throw new Error();
-        const dataOrigen = await resOrigen.json();
-
-        let dataFiltrada = dataOrigen;
-
-        if (tipoDestino === "ALMACEN" && almacenDestinoId) {
-            const resDestino = await fetch(`/api/stock/almacen/${almacenDestinoId}`, { credentials: "include" });
-            if (!resDestino.ok) throw new Error();
-            const dataDestino = await resDestino.json();
-
-            const idsDestino = new Set(
-                (dataDestino || []).filter(s => s.producto && s.producto.activo !== false).map(s => String(s.producto.id))
-            );
-
-            dataFiltrada = (dataOrigen || []).filter(s =>
-                s.producto && s.producto.activo !== false && idsDestino.has(String(s.producto.id))
-            );
+        const pedidos = [fetch(`/api/stock/almacen/${almacenOrigenId}`, { credentials: "include" })];
+        if (tipoDestino === "ALMACEN") {
+            pedidos.push(fetch(`/api/stock/almacen/${almacenDestinoId}`, { credentials: "include" }));
         }
 
-        productosSalidaGlobal = dataFiltrada
-            .filter(s => s.producto && s.producto.activo !== false)
-            .map(s => ({
-                ...s.producto,
-                proveedor: s.proveedor || null,
-                stockActual: Number(s.cantidad || 0)
-            }));
+        const respuestas = await Promise.all(pedidos);
+        if (respuestas.some(r => !r.ok)) throw new Error("No se pudo cargar el stock de los almacenes");
+        const [dataOrigen, dataDestino] = await Promise.all(respuestas.map(r => r.json()));
+
+        if (version !== cargaProductosSalidaVersion) return;
+
+        const soloActivos = (lista) => (lista || []).filter(s => s.producto && s.producto.activo !== false);
+        let stockOrigen = soloActivos(dataOrigen);
+        let stockEnDestino = null;
+
+        if (tipoDestino === "ALMACEN") {
+            stockEnDestino = new Map(
+                soloActivos(dataDestino).map(s => [String(s.producto.id), Number(s.cantidad || 0)])
+            );
+            stockOrigen = stockOrigen.filter(s => stockEnDestino.has(String(s.producto.id)));
+
+            if (stockOrigen.length === 0) {
+                motivoSinProductosSalida = "Estos almacenes no tienen productos en común. "
+                    + "Asigna el producto al almacén destino desde Auditoría de Stock.";
+            }
+        }
+
+        productosSalidaGlobal = stockOrigen.map(s => ({
+            ...s.producto,
+            proveedor: s.proveedor || null,
+            stockActual: Number(s.cantidad || 0),
+            stockDestino: stockEnDestino ? stockEnDestino.get(String(s.producto.id)) : null
+        }));
 
     } catch (error) {
+        if (version !== cargaProductosSalidaVersion) return;
         console.error(error);
+        motivoSinProductosSalida = "No se pudieron cargar los productos. Intenta nuevamente.";
     }
 }
 
@@ -653,6 +684,8 @@ async function confirmarSalida() {
         const res = await fetch(`/api/salidas/${salidaId}/confirmar`, { method: 'PATCH' });
         if (!res.ok) throw new Error(await leerMensajeErrorSalida(res) || "Error al confirmar.");
 
+        await limpiarTablaSalidaTrasConfirmar();
+
         cerrarCargandoSalida();
         mostrarExitoSalida("Salida confirmada correctamente.");
         await new Promise(resolve => setTimeout(resolve, 1800));
@@ -692,6 +725,29 @@ async function cancelarSalida() {
         cerrarCargandoSalida();
         mostrarErrorSalida(error.message || "Error al cancelar.");
     }
+}
+
+/**
+ * Tras confirmar una salida deja la tabla lista para la siguiente: vacia los productos y
+ * olvida la salida ya confirmada, pero conserva el almacen, el destino y las areas elegidas.
+ * Recarga el stock para que el buscador muestre las cantidades ya descontadas.
+ */
+async function limpiarTablaSalidaTrasConfirmar() {
+    salidaId = null;
+
+    const tbody = document.querySelector("#tablaSalida tbody");
+    if (tbody) tbody.innerHTML = "";
+
+    const buscador = document.getElementById("buscadorSalida");
+    if (buscador) buscador.value = "";
+
+    const resultados = document.getElementById("resultadosSalida");
+    if (resultados) resultados.innerHTML = "";
+
+    await cargarProductosSalidaPorAlmacen();
+
+    actualizarEstadoBotonesSalida();
+    actualizarResumenSalida();
 }
 
 function limpiarFormularioSalida() {
@@ -1069,7 +1125,6 @@ async function restaurarEstadoUISalidas() {
         almacenSelect.value = state.almacen;
         await cargarLocalAutomaticoPorAlmacenSalida();
         await cargarAlmacenesDestinoSalida();
-        await cargarProductosSalidaPorAlmacen();
 
         const tipoSelect = document.getElementById("tipoDestinoSalida");
         if (tipoSelect && state.tipo) {
@@ -1100,6 +1155,8 @@ async function restaurarEstadoUISalidas() {
                 }
             }
         }
+        // Recien aqui el tipo y el almacen destino estan restaurados: se cargan los productos en comun
+        await cargarProductosSalidaPorAlmacen();
         return true;
     }
     return false;

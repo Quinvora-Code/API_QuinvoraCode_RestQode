@@ -29,7 +29,7 @@ public class Empresa extends EntidadAuditable {
     @Column(length = 120)
     private String correo;
 
-    @Column(nullable = false, columnDefinition = "char(3)")
+    @Column(nullable = false, columnDefinition = "nchar(3)")
     private String moneda = "PEN";
 
     public Long getId() { return id; }

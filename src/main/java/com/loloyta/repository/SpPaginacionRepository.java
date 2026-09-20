@@ -2,20 +2,27 @@ package com.loloyta.repository;
 
 import com.loloyta.dto.PaginaDto;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.BadSqlGrammarException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.PreparedStatementCreator;
 import org.springframework.stereotype.Repository;
 
 import java.nio.charset.StandardCharsets;
+import java.sql.CallableStatement;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Types;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Puente unico hacia los procedimientos almacenados de paginacion
- * (src/main/resources/db/procedures.sql).
+ * Puente unico hacia los procedimientos almacenados de SQL Server
+ * (src/main/resources/db/migration/R__procedimientos_almacenados.sql).
  *
  * Cada SP de listado devuelve las columnas de la pagina mas total_registros, de modo
  * que una sola llamada resuelve datos y conteo. Aqui se separa ese total, se pasan los
@@ -29,12 +36,18 @@ public class SpPaginacionRepository {
 
     private static final String COLUMNA_TOTAL = "totalRegistros";
 
+    /** Error de SQL Server "Could not find stored procedure". */
+    private static final int SP_INEXISTENTE = 2812;
+
+    /** Los nombres de SP vienen del codigo, nunca del usuario: aun asi se valida su forma. */
+    private static final Pattern NOMBRE_SP = Pattern.compile("sp_[a-z0-9_]+");
+
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
     /**
      * Ejecuta un SP de listado paginado. A los parametros indicados se les agregan,
-     * al final y en ese orden, p_limit y p_offset.
+     * al final y en ese orden, @p_limit y @p_offset.
      */
     public PaginaDto<Map<String, Object>> paginar(String procedimiento, int page, int size, Object... parametros) {
         int sizeSeguro = Math.max(1, Math.min(size, MAX_SIZE));
@@ -72,23 +85,51 @@ public class SpPaginacionRepository {
     }
 
     private List<Map<String, Object>> ejecutar(String procedimiento, Object[] parametros) {
-        String placeholders = String.join(", ", java.util.Collections.nCopies(parametros.length, "?"));
-        String sql = "CALL " + procedimiento + "(" + placeholders + ")";
+        if (!NOMBRE_SP.matcher(procedimiento).matches()) {
+            throw new IllegalArgumentException("Nombre de procedimiento no valido: " + procedimiento);
+        }
+        String placeholders = String.join(", ", Collections.nCopies(parametros.length, "?"));
+        String sql = "{call dbo." + procedimiento + "(" + placeholders + ")}";
+
+        PreparedStatementCreator llamada = conexion -> {
+            CallableStatement sentencia = conexion.prepareCall(sql);
+            for (int i = 0; i < parametros.length; i++) {
+                asignar(sentencia, i + 1, parametros[i]);
+            }
+            return sentencia;
+        };
 
         try {
-            return jdbcTemplate.query(sql, (rs, filaNum) -> {
+            return jdbcTemplate.query(llamada, (rs, filaNum) -> {
                 var meta = rs.getMetaData();
                 Map<String, Object> fila = new LinkedHashMap<>();
                 for (int i = 1; i <= meta.getColumnCount(); i++) {
                     fila.put(aCamelCase(meta.getColumnLabel(i)), normalizar(rs.getObject(i)));
                 }
                 return fila;
-            }, parametros);
+            });
 
-        } catch (BadSqlGrammarException e) {
-            throw new IllegalStateException(
-                    "El procedimiento almacenado " + procedimiento + " no esta instalado en la base de datos. "
-                            + "Ejecuta el script src/main/resources/db/procedures.sql", e);
+        } catch (DataAccessException e) {
+            if (e.getMostSpecificCause() instanceof SQLException causa && causa.getErrorCode() == SP_INEXISTENTE) {
+                throw new IllegalStateException(
+                        "El procedimiento almacenado " + procedimiento + " no esta instalado en la base de datos. "
+                                + "Flyway lo crea al iniciar la aplicacion (R__procedimientos_almacenados.sql).", e);
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * Un parametro nulo se envia como NVARCHAR nulo: SQL Server lo convierte sin problema
+     * al tipo real del parametro (DATETIME2, BIGINT, INT...).
+     */
+    private static void asignar(PreparedStatement sentencia, int indice, Object valor) throws SQLException {
+        if (valor == null) {
+            sentencia.setNull(indice, Types.NVARCHAR);
+        } else if (valor instanceof String texto) {
+            sentencia.setNString(indice, texto);
+        } else {
+            sentencia.setObject(indice, valor);
         }
     }
 
@@ -109,8 +150,14 @@ public class SpPaginacionRepository {
         return sb.toString();
     }
 
-    /** MySQL devuelve BIT(1) como byte[] en algunos drivers: lo pasamos a boolean. */
+    /**
+     * El driver de SQL Server entrega DATETIME2 como java.sql.Timestamp y DATE como
+     * java.sql.Date: se pasan a java.time para que el JSON lleve fechas ISO locales
+     * ("2026-09-12T18:30:00" y "2026-09-12"), sin conversiones de zona horaria.
+     */
     private Object normalizar(Object valor) {
+        if (valor instanceof java.sql.Timestamp marca) return marca.toLocalDateTime();
+        if (valor instanceof java.sql.Date dia) return dia.toLocalDate();
         if (valor instanceof byte[] bytes) {
             if (bytes.length == 1) return bytes[0] != 0;
             return new String(bytes, StandardCharsets.UTF_8);

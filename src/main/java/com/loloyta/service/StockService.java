@@ -29,6 +29,10 @@ public interface StockService {
 
     void guardarAuditoriaAsignacion(StockAuditoriaRequestDto request);
 
+    /** Politica de reposicion de un producto en un almacen: minimo, maximo y cobertura. */
+    Stock guardarPolitica(Long productoId, Long almacenId, BigDecimal stockMinimo, BigDecimal stockMaximo,
+                          Integer diasCobertura, Boolean automatica);
+
     List<Stock> listarStockBajo();
 
     List<Stock> listarStockBajoPorAlmacen(Long almacenId);

@@ -107,8 +107,12 @@ public class NotificacionService {
     @Transactional
     public void marcarLeida(Long notificacionId) {
         Long usuarioId = UsuarioActual.id().orElseThrow(() -> new IllegalStateException("No hay una sesion activa."));
-        jdbcTemplate.update("INSERT IGNORE INTO notificacion_lectura (notificacion_id, usuario_id, fecha_lectura) VALUES (?, ?, ?)",
-                notificacionId, usuarioId, Timestamp.valueOf(LocalDateTime.now()));
+        // Solo inserta si no la habia leido; UPDLOCK/HOLDLOCK evita duplicados con dos clics simultaneos
+        jdbcTemplate.update(
+                "INSERT INTO dbo.notificacion_lectura (notificacion_id, usuario_id, fecha_lectura) " +
+                "SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM dbo.notificacion_lectura WITH (UPDLOCK, HOLDLOCK) " +
+                "WHERE notificacion_id = ? AND usuario_id = ?)",
+                notificacionId, usuarioId, Timestamp.valueOf(LocalDateTime.now()), notificacionId, usuarioId);
     }
 
     @Transactional

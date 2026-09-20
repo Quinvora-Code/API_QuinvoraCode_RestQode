@@ -25,6 +25,20 @@ public class Proveedor extends EntidadAuditable {
 
     private Boolean activo;
 
+    /** Dias que demora en entregar; alimenta el punto de reposicion de la sugerencia de compra. */
+    @Column(name = "dias_entrega")
+    private Integer diasEntrega;
+
+    /** Compra minima que exige el proveedor: la sugerencia avisa si el pedido no la alcanza. */
+    @Column(name = "monto_minimo_pedido")
+    private java.math.BigDecimal montoMinimoPedido;
+
+    public Integer getDiasEntrega() { return diasEntrega; }
+    public void setDiasEntrega(Integer diasEntrega) { this.diasEntrega = diasEntrega; }
+
+    public java.math.BigDecimal getMontoMinimoPedido() { return montoMinimoPedido; }
+    public void setMontoMinimoPedido(java.math.BigDecimal montoMinimoPedido) { this.montoMinimoPedido = montoMinimoPedido; }
+
     public Proveedor() {
     }
 

@@ -1147,3 +1147,252 @@ function proveedorSeleccionadoOrden() {
     const valor = document.getElementById("proveedorOrdenSelect")?.value;
     return valor ? { id: Number(valor) } : null;
 }
+
+/* =====================================================================
+ *  Compra sugerida
+ *  ---------------------------------------------------------------------
+ *  El sistema propone que comprar segun el consumo real del almacen, pero
+ *  NO crea ninguna orden: el usuario revisa, ajusta y decide que agrega a
+ *  su lista de compra.
+ * ===================================================================== */
+
+let sugerenciaActual = null;
+let modalSugerenciaInstance = null;
+
+async function abrirSugerenciaCompra() {
+    const almacenId = document.getElementById("almacenSelect")?.value;
+    if (!almacenId) {
+        mostrarInfo("Selecciona primero el almacén.");
+        return;
+    }
+
+    try {
+        mostrarCargando("Calculando la compra sugerida...");
+        const res = await fetch(`/api/ordenes-compra/sugerencia?almacenId=${almacenId}`, { credentials: "include" });
+        if (!res.ok) throw new Error(await leerMensajeError(res) || "No se pudo calcular la sugerencia.");
+
+        sugerenciaActual = await res.json();
+        cerrarCargando();
+        pintarSugerencia(sugerenciaActual);
+
+        const modalEl = document.getElementById("modalSugerenciaCompra");
+        modalSugerenciaInstance = modalSugerenciaInstance || new bootstrap.Modal(modalEl);
+        modalSugerenciaInstance.show();
+
+    } catch (error) {
+        cerrarCargando();
+        console.error(error);
+        mostrarError(error.message || "No se pudo calcular la sugerencia.");
+    }
+}
+
+function pintarSugerencia(data) {
+    const subtitulo = document.getElementById("sugerenciaSubtitulo");
+    if (subtitulo) {
+        subtitulo.textContent = `${data.almacenNombre} · ${data.productosRevisados} producto(s) revisados`
+            + ` · consumo de los últimos ${data.diasHistorial} días · cobertura de ${data.diasCobertura} días`;
+    }
+
+    const avisos = document.getElementById("sugerenciaAvisos");
+    if (avisos) {
+        avisos.innerHTML = (data.avisos || [])
+            .map(a => `<div class="alert alert-warning py-2 small mb-2"><i class="bi bi-exclamation-triangle me-2"></i>${escapeHtml(a)}</div>`)
+            .join("");
+    }
+
+    const contenido = document.getElementById("sugerenciaContenido");
+    const botonAplicar = document.getElementById("btnAplicarSugerencia");
+
+    if (!data.lineas) {
+        contenido.innerHTML = `
+            <div class="text-center text-muted py-4">
+                <i class="bi bi-check2-circle fs-3 d-block mb-2"></i>
+                Ningún producto llegó a su punto de reposición.
+            </div>`;
+        if (botonAplicar) botonAplicar.disabled = true;
+        actualizarResumenSugerencia();
+        return;
+    }
+
+    if (botonAplicar) botonAplicar.disabled = false;
+
+    contenido.innerHTML = data.grupos.map(grupo => `
+        <div class="mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                <div class="fw-semibold">
+                    <i class="bi bi-truck me-2"></i>${escapeHtml(grupo.proveedorNombre)}
+                </div>
+                <div class="small ${grupo.alcanzaMinimo ? "text-muted" : "text-danger fw-semibold"}">
+                    ${formatearMoneda(grupo.total)}
+                    ${grupo.montoMinimoPedido ? ` · compra mínima ${formatearMoneda(grupo.montoMinimoPedido)}` : ""}
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="text-center">
+                        <tr>
+                            <th style="width:40px;"></th>
+                            <th class="text-start">Producto</th>
+                            <th style="width:110px;">Stock</th>
+                            <th style="width:110px;">Consumo/día</th>
+                            <th style="width:90px;">Dura</th>
+                            <th style="width:130px;">Cantidad</th>
+                            <th style="width:120px;">Importe</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${grupo.items.map(item => filaSugerencia(item, grupo)).join("")}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    `).join("");
+
+    contenido.querySelectorAll(".sugerencia-cantidad").forEach(input => {
+        input.addEventListener("input", actualizarResumenSugerencia);
+    });
+    contenido.querySelectorAll(".sugerencia-check").forEach(check => {
+        check.addEventListener("change", actualizarResumenSugerencia);
+    });
+
+    actualizarResumenSugerencia();
+}
+
+function filaSugerencia(item, grupo) {
+    const dura = item.diasRestantes === null || item.diasRestantes === undefined
+        ? `<span class="text-muted">-</span>`
+        : `<span class="badge ${item.diasRestantes <= 1 ? "bg-danger" : item.diasRestantes <= 3 ? "bg-warning text-dark" : "bg-secondary"}">${item.diasRestantes} d</span>`;
+
+    return `
+        <tr class="text-center">
+            <td>
+                <input type="checkbox" class="form-check-input sugerencia-check" checked
+                       data-id="${item.productoId}"
+                       data-nombre="${escapeHtml(item.productoNombre)}"
+                       data-precio="${item.precioUnitario}"
+                       data-proveedor="${escapeHtml(grupo.proveedorNombre)}"
+                       data-proveedor-id="${grupo.proveedorId ?? ""}">
+            </td>
+            <td class="text-start">
+                <div class="fw-semibold">${escapeHtml(item.productoNombre)}</div>
+                <small class="text-muted d-block">${escapeHtml(item.justificacion || "")}</small>
+                ${item.aviso ? `<small class="text-warning-emphasis d-block"><i class="bi bi-info-circle me-1"></i>${escapeHtml(item.aviso)}</small>` : ""}
+                ${item.politicaManual ? `<small class="text-muted d-block"><i class="bi bi-pin-angle me-1"></i>mínimo y máximo fijados a mano</small>` : ""}
+            </td>
+            <td>${item.stockActual} ${escapeHtml(item.unidadMedida || "")}</td>
+            <td>${item.consumoDiario}</td>
+            <td>${dura}</td>
+            <td>
+                <input type="number" class="form-control form-control-sm text-end sugerencia-cantidad"
+                       min="0" step="0.01" value="${item.cantidadSugerida}">
+            </td>
+            <td class="text-end sugerencia-importe">${formatearMoneda(item.importe)}</td>
+        </tr>
+    `;
+}
+
+function actualizarResumenSugerencia() {
+    const filas = document.querySelectorAll("#sugerenciaContenido tbody tr");
+    let total = 0;
+    let seleccionados = 0;
+
+    filas.forEach(fila => {
+        const check = fila.querySelector(".sugerencia-check");
+        const cantidad = Number(fila.querySelector(".sugerencia-cantidad")?.value || 0);
+        const precio = Number(check?.dataset.precio || 0);
+        const importe = cantidad * precio;
+
+        const celda = fila.querySelector(".sugerencia-importe");
+        if (celda) celda.textContent = formatearMoneda(importe);
+
+        if (check?.checked && cantidad > 0) {
+            total += importe;
+            seleccionados++;
+        }
+    });
+
+    const resumen = document.getElementById("sugerenciaResumen");
+    if (resumen) {
+        resumen.innerHTML = seleccionados
+            ? `${seleccionados} producto(s) seleccionados · Total ${formatearMoneda(total)}`
+            : `<span class="text-muted">Ningún producto seleccionado</span>`;
+    }
+
+    const boton = document.getElementById("btnAplicarSugerencia");
+    if (boton) boton.disabled = seleccionados === 0;
+}
+
+function aplicarSugerenciaCompra() {
+    const filas = [...document.querySelectorAll("#sugerenciaContenido tbody tr")];
+    const elegidos = filas
+        .map(fila => {
+            const check = fila.querySelector(".sugerencia-check");
+            const cantidad = Number(fila.querySelector(".sugerencia-cantidad")?.value || 0);
+            if (!check?.checked || cantidad <= 0) return null;
+            return {
+                id: Number(check.dataset.id),
+                nombre: check.dataset.nombre,
+                cantidad: cantidad,
+                precio: Number(check.dataset.precio || 0),
+                proveedorNombre: check.dataset.proveedor,
+                proveedorId: check.dataset.proveedorId || ""
+            };
+        })
+        .filter(Boolean);
+
+    if (elegidos.length === 0) {
+        mostrarInfo("Selecciona al menos un producto.");
+        return;
+    }
+
+    const tbody = document.querySelector("#tablaProductos tbody");
+    const yaEnLista = new Set([...tbody.querySelectorAll("td[data-id]")].map(td => String(td.dataset.id)));
+
+    let agregados = 0;
+    let repetidos = 0;
+
+    elegidos.forEach(item => {
+        if (yaEnLista.has(String(item.id))) {
+            repetidos++;
+            return;
+        }
+
+        agregarProductoTabla({
+            id: item.id,
+            nombre: item.nombre,
+            precioActual: item.precio,
+            proveedor: item.proveedorNombre ? { nombre: item.proveedorNombre } : null
+        });
+
+        const fila = [...tbody.querySelectorAll("tr")].find(
+            tr => String(tr.querySelector("td[data-id]")?.dataset.id) === String(item.id));
+        if (!fila) return;
+
+        const cantidadInput = fila.querySelector(".cantidad-item");
+        const precioInput = fila.querySelector(".precio-item");
+        if (cantidadInput) cantidadInput.value = item.cantidad;
+        if (precioInput) precioInput.value = item.precio;
+
+        recalcularFila(fila);
+        agregados++;
+    });
+
+    // Si todo lo agregado es de un mismo proveedor, se deja seleccionado arriba
+    const proveedores = new Set(elegidos.map(e => e.proveedorId).filter(Boolean));
+    const selectProveedor = document.getElementById("proveedorOrdenSelect");
+    if (selectProveedor && proveedores.size === 1) {
+        const unico = [...proveedores][0];
+        if ([...selectProveedor.options].some(o => String(o.value) === String(unico))) {
+            selectProveedor.value = unico;
+        }
+    }
+
+    actualizarResumenOrden();
+    renderizarEstadoOrden();
+    guardarOrdenInmediata();
+
+    modalSugerenciaInstance?.hide();
+    mostrarExito(`${agregados} producto(s) agregados a la lista`
+        + (repetidos ? ` · ${repetidos} ya estaban` : ""));
+}

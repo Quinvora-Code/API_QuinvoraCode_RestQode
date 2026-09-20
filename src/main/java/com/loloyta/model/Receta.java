@@ -20,7 +20,7 @@ public class Receta extends EntidadAuditable {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal rendimiento = BigDecimal.ONE;
 
-    @Column(columnDefinition = "text")
+    @Column(columnDefinition = "nvarchar(max)")
     private String preparacion;
 
     @Column(nullable = false)

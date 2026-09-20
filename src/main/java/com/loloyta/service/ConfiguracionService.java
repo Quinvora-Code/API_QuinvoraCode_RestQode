@@ -30,6 +30,13 @@ public class ConfiguracionService {
     public static final String MAX_INTENTOS_LOGIN = "seguridad.max_intentos_login";
     public static final String MINUTOS_BLOQUEO = "seguridad.minutos_bloqueo";
     public static final String COMPROBANTE_POR_DEFECTO = "comprobantes.tipo_por_defecto";
+    public static final String COMPRAS_DIAS_COBERTURA = "compras.dias_cobertura";
+    public static final String COMPRAS_DIAS_HISTORIAL = "compras.dias_historial";
+    public static final String COMPRAS_DIAS_ENTREGA = "compras.dias_entrega_defecto";
+    public static final String COMPRAS_FACTOR_SEGURIDAD = "compras.factor_seguridad";
+    public static final String ALERTAS_ORDENES_PENDIENTES = "alertas.ordenes_pendientes";
+    public static final String ALERTAS_GASTO_FACTOR = "alertas.gasto_diario_factor";
+    public static final String ALERTAS_SALIDAS_FACTOR = "alertas.salidas_dia_factor";
 
     /** ConcurrentHashMap no admite null: un parametro sin valor se guarda como "". */
     private final Map<String, String> cache = new ConcurrentHashMap<>();

@@ -35,6 +35,35 @@ public class Stock extends EntidadAuditable {
     @Column(name = "ultima_actualizacion")
     private LocalDateTime ultimaActualizacion;
 
+    /* ---------------- Politica de reposicion (por producto y almacen) ----------------
+       Con politicaAutomatica = true el sistema calcula minimo y maximo desde el consumo
+       real; con false manda lo que el almacenero escribio a mano.                      */
+
+    @Column(name = "stock_minimo")
+    private BigDecimal stockMinimo;
+
+    @Column(name = "stock_maximo")
+    private BigDecimal stockMaximo;
+
+    /** Dias de consumo que debe cubrir una compra; si es null se usa el parametro general. */
+    @Column(name = "dias_cobertura")
+    private Integer diasCobertura;
+
+    @Column(name = "politica_automatica", nullable = false)
+    private Boolean politicaAutomatica = true;
+
+    public BigDecimal getStockMinimo() { return stockMinimo; }
+    public void setStockMinimo(BigDecimal stockMinimo) { this.stockMinimo = stockMinimo; }
+
+    public BigDecimal getStockMaximo() { return stockMaximo; }
+    public void setStockMaximo(BigDecimal stockMaximo) { this.stockMaximo = stockMaximo; }
+
+    public Integer getDiasCobertura() { return diasCobertura; }
+    public void setDiasCobertura(Integer diasCobertura) { this.diasCobertura = diasCobertura; }
+
+    public Boolean getPoliticaAutomatica() { return politicaAutomatica; }
+    public void setPoliticaAutomatica(Boolean politicaAutomatica) { this.politicaAutomatica = politicaAutomatica; }
+
     public Stock() {
     }
 

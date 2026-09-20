@@ -175,7 +175,8 @@ function obtenerEstadoStock(cantidad, stockMinimo) {
 }
 
 function filaStock(s) {
-    const stockMinimo = Number(s.stockMinimo ?? 0);
+    // Si el almacén tiene su propio mínimo (política), manda ese; si no, el del producto
+    const stockMinimo = Number(s.politicaMinimo ?? s.stockMinimo ?? 0);
     const cantidad = Number(s.cantidad ?? 0);
     const estado = obtenerEstadoStock(cantidad, stockMinimo);
 

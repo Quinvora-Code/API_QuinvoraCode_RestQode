@@ -7,7 +7,6 @@ import com.loloyta.model.Proveedor;
 import com.loloyta.model.ProveedorProducto;
 import com.loloyta.model.Stock;
 import com.loloyta.repository.AlmacenesRepository;
-import com.loloyta.repository.DetalleOrdenCompraRepository;
 import com.loloyta.repository.MovimientoRepository;
 import com.loloyta.repository.ProveedorProductoRepository;
 import com.loloyta.repository.ProveedorRepository;
@@ -34,9 +33,10 @@ import java.util.Optional;
  *   stock seguridad  = colchon segun que tan irregular es ese consumo
  *   punto de pedido  = consumo diario x dias de entrega + stock seguridad
  *   stock objetivo   = consumo diario x (dias de entrega + dias de cobertura) + stock seguridad
- *   cantidad         = stock objetivo - stock actual - lo que ya viene en camino
+ *   cantidad         = stock objetivo - stock actual
  *
- * Se sugiere cuando (stock actual + en camino) <= punto de pedido.
+ * Se sugiere cuando el stock actual <= punto de pedido. Las ordenes en estado pendiente
+ * son borradores sin confirmar (el stock entra al confirmarlas), asi que no se descuentan.
  *
  * Este servicio SOLO calcula y devuelve la propuesta: nunca crea ni modifica ordenes.
  */
@@ -48,20 +48,17 @@ public class SugerenciaCompraService {
 
     private final StockRepository stockRepository;
     private final MovimientoRepository movimientoRepository;
-    private final DetalleOrdenCompraRepository detalleOrdenRepository;
     private final ProveedorProductoRepository proveedorProductoRepository;
     private final ProveedorRepository proveedorRepository;
     private final AlmacenesRepository almacenesRepository;
     private final ConfiguracionService configuracionService;
 
     public SugerenciaCompraService(StockRepository stockRepository, MovimientoRepository movimientoRepository,
-                                   DetalleOrdenCompraRepository detalleOrdenRepository,
                                    ProveedorProductoRepository proveedorProductoRepository,
                                    ProveedorRepository proveedorRepository, AlmacenesRepository almacenesRepository,
                                    ConfiguracionService configuracionService) {
         this.stockRepository = stockRepository;
         this.movimientoRepository = movimientoRepository;
-        this.detalleOrdenRepository = detalleOrdenRepository;
         this.proveedorProductoRepository = proveedorProductoRepository;
         this.proveedorRepository = proveedorRepository;
         this.almacenesRepository = almacenesRepository;
@@ -95,7 +92,6 @@ public class SugerenciaCompraService {
                 new BigDecimal("1.65")).doubleValue();
 
         Map<Long, Consumo> consumos = consumoPorProducto(almacenId, diasHistorial);
-        Map<Long, BigDecimal> enCamino = pendientePorProducto(almacenId);
         Map<Long, Proveedor> proveedores = new HashMap<>();
         proveedorRepository.findAll().forEach(p -> proveedores.put(p.getId(), p));
 
@@ -109,9 +105,10 @@ public class SugerenciaCompraService {
             if (producto == null || Boolean.FALSE.equals(producto.getActivo())) continue;
             revisados++;
 
+            // Una orden pendiente es un borrador todavia sin confirmar: el stock entra recien
+            // al confirmarla, asi que no cuenta como mercaderia en camino.
             BigDecimal stockActual = fila.getCantidad() == null ? BigDecimal.ZERO : fila.getCantidad();
-            BigDecimal pendiente = enCamino.getOrDefault(producto.getId(), BigDecimal.ZERO);
-            BigDecimal disponible = stockActual.add(pendiente);
+            BigDecimal disponible = stockActual;
 
             ProveedorProducto acuerdo = mejorAcuerdo(producto.getId());
             Proveedor proveedor = proveedorDe(fila, acuerdo, proveedores);
@@ -183,14 +180,13 @@ public class SugerenciaCompraService {
                     ? (int) Math.floor(stockActual.doubleValue() / consumoDiario) : null;
 
             String justificacion = "Quedan " + texto(stockActual) + " " + unidad(producto)
-                    + (pendiente.signum() > 0 ? " (+" + texto(pendiente) + " en camino)" : "")
                     + (diasRestantes != null ? " para " + diasRestantes + " día(s)" : "")
                     + " · " + detalleCalculo;
 
             porProveedor.computeIfAbsent(claveProveedor, k -> new ArrayList<>())
                     .add(new SugerenciaCompraDto.Linea(
                             producto.getId(), producto.getNombre(), unidad(producto),
-                            stockActual, pendiente, decimal(consumoDiario), punto, objetivo,
+                            stockActual, decimal(consumoDiario), punto, objetivo,
                             cantidad, precio, cantidad.multiply(precio).setScale(2, RoundingMode.HALF_UP),
                             diasRestantes, manual, justificacion,
                             notas.isEmpty() ? null : String.join(" · ", notas)));
@@ -259,16 +255,6 @@ public class SugerenciaCompraService {
                     actual.sumaCuadrados() + cantidad * cantidad));
         }
         return consumos;
-    }
-
-    private Map<Long, BigDecimal> pendientePorProducto(Long almacenId) {
-        Map<Long, BigDecimal> pendientes = new HashMap<>();
-        for (Object[] fila : detalleOrdenRepository.cantidadesPendientesPorAlmacen(almacenId)) {
-            if (fila[0] == null) continue;
-            pendientes.put(((Number) fila[0]).longValue(),
-                    fila[1] == null ? BigDecimal.ZERO : (BigDecimal) fila[1]);
-        }
-        return pendientes;
     }
 
     /** El proveedor preferido del producto; si no hay, el mas barato de los registrados. */

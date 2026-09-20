@@ -38,7 +38,6 @@ public record SugerenciaCompraDto(
             String productoNombre,
             String unidadMedida,
             BigDecimal stockActual,
-            BigDecimal enCamino,
             BigDecimal consumoDiario,
             BigDecimal puntoReposicion,
             BigDecimal stockObjetivo,

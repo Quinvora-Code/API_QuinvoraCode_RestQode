@@ -79,7 +79,9 @@ public class AlertasProgramadas {
                         agotado ? NivelNotificacion.CRITICO : NivelNotificacion.ADVERTENCIA,
                         (agotado ? "Sin stock: " : "Stock bajo: ") + s.getProducto().getNombre(),
                         s.getAlmacenes().getNombre() + " · quedan " + s.getCantidad().stripTrailingZeros().toPlainString()
-                                + " " + s.getProducto().getUnidadMedida() + " (mínimo " + s.getProducto().getStockMinimo().stripTrailingZeros().toPlainString() + ")",
+                                + " " + s.getProducto().getUnidadMedida() + " (mínimo "
+                                + (s.getStockMinimo() != null ? s.getStockMinimo() : s.getProducto().getStockMinimo())
+                                        .stripTrailingZeros().toPlainString() + ")",
                         "STOCK_VER", "STOCK", s.getId());
             }
             notificacionService.resolverAusentes(TipoNotificacion.STOCK_BAJO, stockVigente);

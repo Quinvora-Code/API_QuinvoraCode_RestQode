@@ -324,6 +324,18 @@ class FlujoRestauranteIntegracionTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM ordenes_compra", Integer.class),
                 "El sistema nunca crea la orden por su cuenta");
 
+        // Un borrador sin confirmar (orden PENDIENTE) no debe tapar la sugerencia:
+        // el stock entra recien al confirmar la orden
+        jdbc.update("INSERT INTO ordenes_compra (estado, fecha, almacen_id, origen, fecha_creacion) "
+                + "VALUES ('PENDIENTE', SYSDATETIME(), ?, 'MANUAL', SYSDATETIME())", almacen.getId());
+        Long ordenBorrador = jdbc.queryForObject("SELECT MAX(id) FROM ordenes_compra", Long.class);
+        jdbc.update("INSERT INTO detalle_orden_compra (cantidad, precio_unitario, importe_total, orden_compra_id, producto_id, fecha_creacion) "
+                + "VALUES (500, 30, 15000, ?, ?, SYSDATETIME())", ordenBorrador, lomo.getId());
+
+        String conBorrador = ok(get("/api/ordenes-compra/sugerencia").param("almacenId", String.valueOf(almacen.getId())), null);
+        assertEquals(1, (Integer) JsonPath.read(conBorrador, "$.lineas"),
+                "Una orden pendiente es un borrador: no cuenta como mercadería en camino");
+
         // Con el maximo por encima del stock deja de sugerirse
         ok(put("/api/stock/politica"), """
                 {"productoId": %d, "almacenId": %d, "stockMinimo": 1, "stockMaximo": 5, "automatica": false}

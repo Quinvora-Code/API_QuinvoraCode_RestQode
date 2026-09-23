@@ -1,14 +1,17 @@
 let productosCrud = [];          // solo la pagina visible
 let modalProducto = null;
+let modalCategoria = null;
 let categoriasCrud = [];
 let guardandoProducto = false;
 let paginadorProductos = null;
 
 function initProductos() {
     const modalElement = document.getElementById('modalProducto');
+    const modalCategoriaElement = document.getElementById('modalCategoria');
     if (!modalElement) return;
 
     modalProducto = new bootstrap.Modal(modalElement);
+    modalCategoria = modalCategoriaElement ? new bootstrap.Modal(modalCategoriaElement) : null;
 
     cargarCategorias();
     cargarUnidadesProducto();
@@ -56,7 +59,28 @@ function initEventosProducto() {
 		        mostrarDropdownCategorias();
 		    });
 
+		document.getElementById("btnAgregarCategoria")
+		    ?.addEventListener("click", () => abrirModalCategoria());
+
+		document.getElementById("btnEditarCategoria")
+		    ?.addEventListener("click", () => {
+		        const id = document.getElementById("categoria")?.value;
+		        const categoria = categoriasCrud.find(c => String(c.id) === String(id));
+		        if (categoria) abrirModalCategoria(categoria);
+		    });
+
+		document.getElementById("btnGuardarCategoria")
+		    ?.addEventListener("click", guardarCategoria);
+
 		document.addEventListener("click", function(e) {
+		    const chipButton = e.target.closest(".selected-category-chip button");
+		    if (chipButton) {
+		        e.preventDefault();
+		        e.stopPropagation();
+		        limpiarBusquedaCategoria();
+		        return;
+		    }
+
 		    const wrapper = document.querySelector(".category-search-wrapper");
 		    const dropdown = document.getElementById("categoriaDropdown");
 
@@ -202,15 +226,25 @@ function editarProducto(p) {
     limpiarErroresProducto();
     ocultarAlertaFormulario();
 
-    document.getElementById("productoId").value = p.id || "";
-    document.getElementById("nombre").value = p.nombre || "";
-    document.getElementById("descripcion").value = p.descripcion || "";
-    document.getElementById("categoria").value = p.categoria?.id || "";
-    document.getElementById("categoriaBusqueda").value = p.categoria?.nombre || "";
-    document.getElementById("unidad").value = p.unidadMedida || "";
-    document.getElementById("stockMinimo").value = p.stockMinimo ?? "";
-    document.getElementById("activo").value = String(p.activo);
-	document.getElementById("precioActual").value = p.precioActual ?? "";
+    const productoId = document.getElementById("productoId");
+    const nombre = document.getElementById("nombre");
+    const descripcion = document.getElementById("descripcion");
+    const categoria = document.getElementById("categoria");
+    const categoriaBusqueda = document.getElementById("categoriaBusqueda");
+    const unidad = document.getElementById("unidad");
+    const stockMinimo = document.getElementById("stockMinimo");
+    const activo = document.getElementById("activo");
+    const precioActual = document.getElementById("precioActual");
+
+    if (productoId) productoId.value = p.id || "";
+    if (nombre) nombre.value = p.nombre || "";
+    if (descripcion) descripcion.value = p.descripcion || "";
+    if (categoria) categoria.value = p.categoria?.id || "";
+    if (categoriaBusqueda) categoriaBusqueda.value = p.categoria?.nombre || "";
+    if (unidad) unidad.value = p.unidadMedida || "";
+    if (stockMinimo) stockMinimo.value = p.stockMinimo ?? "";
+    if (activo) activo.value = String(p.activo);
+    if (precioActual) precioActual.value = p.precioActual ?? "";
 
     const visual = document.getElementById("categoriaSeleccionadaVisual");
     if (visual && p.categoria?.nombre) {
@@ -230,16 +264,27 @@ function editarProducto(p) {
 }
 
 function limpiarFormularioProducto() {
-    document.getElementById("productoId").value = "";
-    document.getElementById("nombre").value = "";
-    document.getElementById("descripcion").value = "";
-    document.getElementById("categoria").value = "";
-    document.getElementById("categoriaBusqueda").value = "";
-    document.getElementById("categoriaSeleccionadaVisual").innerHTML = "";
-    document.getElementById("unidad").value = "";
-    document.getElementById("stockMinimo").value = "";
-    document.getElementById("activo").value = "true";
-	document.getElementById("precioActual").value = "";
+    const productoId = document.getElementById("productoId");
+    const nombre = document.getElementById("nombre");
+    const descripcion = document.getElementById("descripcion");
+    const categoria = document.getElementById("categoria");
+    const categoriaBusqueda = document.getElementById("categoriaBusqueda");
+    const categoriaSeleccionadaVisual = document.getElementById("categoriaSeleccionadaVisual");
+    const unidad = document.getElementById("unidad");
+    const stockMinimo = document.getElementById("stockMinimo");
+    const activo = document.getElementById("activo");
+    const precioActual = document.getElementById("precioActual");
+
+    if (productoId) productoId.value = "";
+    if (nombre) nombre.value = "";
+    if (descripcion) descripcion.value = "";
+    if (categoria) categoria.value = "";
+    if (categoriaBusqueda) categoriaBusqueda.value = "";
+    if (categoriaSeleccionadaVisual) categoriaSeleccionadaVisual.innerHTML = "";
+    if (unidad) unidad.value = "";
+    if (stockMinimo) stockMinimo.value = "";
+    if (activo) activo.value = "true";
+    if (precioActual) precioActual.value = "";
 
     actualizarBotonLimpiarBusquedaCategoria();
 }
@@ -402,6 +447,7 @@ function limpiarBusquedaCategoria() {
     if (dropdown) dropdown.classList.add("d-none");
 
     actualizarBotonLimpiarBusquedaCategoria();
+    actualizarBotonEditarCategoria();
     limpiarErrorCategoriaVisual();
     input?.focus();
 }
@@ -413,10 +459,9 @@ function mostrarDropdownCategorias() {
 
     const texto = normalizarTexto(input.value || "");
 
-    const categoriasFiltradas = categoriasCrud.filter(c =>
-        c.activo !== false &&
-        normalizarTexto(c.nombre || "").includes(texto)
-    );
+    const categoriasFiltradas = [...categoriasCrud]
+        .filter(c => normalizarTexto(c.nombre || "").includes(texto))
+        .sort((a, b) => Number(b.activo === false) - Number(a.activo === false));
 
     if (categoriasFiltradas.length === 0) {
         dropdown.innerHTML = `<div class="category-empty">No se encontraron categorías.</div>`;
@@ -424,13 +469,52 @@ function mostrarDropdownCategorias() {
         return;
     }
 
-    dropdown.innerHTML = categoriasFiltradas.map(c => `
-        <div class="category-option" onclick="seleccionarCategoria(${c.id})">
-            ${escapeHtml(c.nombre)}
-        </div>
-    `).join("");
+    dropdown.innerHTML = categoriasFiltradas.map(c => {
+        const inactiva = c.activo === false;
+        const contenido = `
+            <span class="${inactiva ? 'category-name-inactive' : ''}">${escapeHtml(c.nombre)}</span>
+            ${inactiva ? `<button type="button" class="category-activate-btn" onclick="event.stopPropagation(); activarCategoriaDesdeDropdown(${c.id});">Activar</button>` : ''}
+        `;
+
+        return `
+            <div class="category-option ${inactiva ? 'category-option-inactive' : ''} ${inactiva ? '' : 'cursor-pointer'}" ${inactiva ? '' : `onclick="seleccionarCategoria(${c.id})"`}>
+                ${contenido}
+            </div>
+        `;
+    }).join("");
 
     dropdown.classList.remove("d-none");
+}
+
+async function activarCategoriaDesdeDropdown(id) {
+    const categoria = categoriasCrud.find(c => String(c.id) === String(id));
+    if (!categoria) return;
+
+    try {
+        const res = await fetch(`/api/categorias/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                nombre: categoria.nombre,
+                descripcion: categoria.descripcion || "",
+                activo: true
+            })
+        });
+
+        if (!res.ok) {
+            const texto = await res.text();
+            throw new Error(texto || 'No se pudo activar la categoría.');
+        }
+
+        await cargarCategorias();
+        const input = document.getElementById('categoriaBusqueda');
+        if (input) input.value = categoria.nombre;
+        seleccionarCategoria(id);
+        mostrarToast('Categoría activada correctamente.', 'success');
+    } catch (error) {
+        console.error('Error activando categoría:', error);
+        mostrarToast('No se pudo activar la categoría.', 'danger');
+    }
 }
 
 function seleccionarCategoria(id) {
@@ -460,7 +544,17 @@ function seleccionarCategoria(id) {
     if (dropdown) dropdown.classList.add("d-none");
 
     actualizarBotonLimpiarBusquedaCategoria();
+    actualizarBotonEditarCategoria();
     validarCampo("categoria");
+}
+
+function actualizarBotonEditarCategoria() {
+    const btn = document.getElementById("btnEditarCategoria");
+    const categoriaId = document.getElementById("categoria")?.value || "";
+    if (!btn) return;
+
+    const categoriaExiste = !!categoriaId && !!categoriasCrud.find(c => String(c.id) === String(categoriaId));
+    btn.classList.toggle("d-none", !categoriaExiste);
 }
 
 function limpiarErrorCategoriaVisual() {
@@ -620,27 +714,120 @@ async function toggleActivo(id, estadoActual) {
 }
 
 async function cargarCategorias() {
-    let res = await fetch('/api/categorias');
-    let data = await res.json();
+    try {
+        let res = await fetch('/api/categorias');
+        let data = await res.json();
 
-    if (!res.ok || !Array.isArray(data)) {
-        console.error("Error cargando categorías:", data);
+        if (!res.ok || !Array.isArray(data)) {
+            console.error("Error cargando categorías:", data);
+            mostrarToast("No se pudieron cargar las categorías.", "warning");
+            return;
+        }
+
+        categoriasCrud = data;
+
+        let select = document.getElementById("categoria");
+        if (select) {
+            select.innerHTML = `<option value="">Seleccione una categoría</option>`;
+            data.forEach(c => {
+                const text = c.activo === false ? `${c.nombre} (inactiva)` : c.nombre;
+                select.innerHTML += `<option value="${c.id}">${escapeHtml(text)}</option>`;
+            });
+        }
+
+        const btnEditarCategoria = document.getElementById("btnEditarCategoria");
+        const categoriaId = document.getElementById("categoria")?.value || "";
+        if (btnEditarCategoria) {
+            const editarVisible = !!categoriaId && !!categoriasCrud.find(c => String(c.id) === String(categoriaId));
+            btnEditarCategoria.classList.toggle("d-none", !editarVisible);
+        }
+    } catch (error) {
+        console.error("Error cargando categorías:", error);
         mostrarToast("No se pudieron cargar las categorías.", "warning");
-        return;
+    }
+}
+
+function abrirModalCategoria(categoria = null) {
+    if (!modalCategoria) return;
+
+    const id = categoria?.id || "";
+    const nombre = categoria?.nombre || "";
+    const descripcion = categoria?.descripcion || "";
+    const activo = categoria?.activo !== false;
+
+    document.getElementById("categoriaIdForm").value = id;
+    document.getElementById("categoriaNombre").value = nombre;
+    document.getElementById("categoriaDescripcion").value = descripcion;
+    document.getElementById("categoriaActivo").value = String(activo);
+    document.getElementById("categoriaNombreError").textContent = "";
+    document.getElementById("categoriaNombre").classList.remove("is-invalid");
+
+    modalCategoria.show();
+}
+
+function validarCategoriaFormulario() {
+    const nombreInput = document.getElementById("categoriaNombre");
+    const error = document.getElementById("categoriaNombreError");
+    const nombre = sanitizarTexto(nombreInput?.value || "");
+
+    if (!nombre) {
+        nombreInput?.classList.add("is-invalid");
+        if (error) error.textContent = "El nombre es obligatorio.";
+        return false;
     }
 
-    categoriasCrud = data;
+    if (nombre.length < 2 || nombre.length > 60) {
+        nombreInput?.classList.add("is-invalid");
+        if (error) error.textContent = "Debe tener entre 2 y 60 caracteres.";
+        return false;
+    }
 
-    let select = document.getElementById("categoria");
-    if (!select) return;
+    nombreInput?.classList.remove("is-invalid");
+    if (error) error.textContent = "";
+    return true;
+}
 
-    select.innerHTML = `<option value="">Seleccione una categoría</option>`;
+async function guardarCategoria() {
+    if (!validarCategoriaFormulario()) return;
 
-    data
-        .filter(c => c.activo !== false)
-        .forEach(c => {
-            select.innerHTML += `<option value="${c.id}">${escapeHtml(c.nombre)}</option>`;
+    const id = document.getElementById("categoriaIdForm")?.value || "";
+    const payload = {
+        nombre: sanitizarTexto(document.getElementById("categoriaNombre")?.value || ""),
+        descripcion: sanitizarTexto(document.getElementById("categoriaDescripcion")?.value || ""),
+        activo: document.getElementById("categoriaActivo")?.value === "true"
+    };
+
+    try {
+        const url = id ? `/api/categorias/${id}` : "/api/categorias/create";
+        const method = id ? "PUT" : "POST";
+
+        const res = await fetch(url, {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
         });
+
+        if (!res.ok) {
+            const texto = await res.text();
+            throw new Error(texto || "No se pudo guardar la categoría.");
+        }
+
+        const data = await res.json();
+        modalCategoria?.hide();
+        await cargarCategorias();
+
+        const categoriaSeleccionada = categoriasCrud.find(c => String(c.id) === String(data.id));
+        if (categoriaSeleccionada) {
+            seleccionarCategoria(categoriaSeleccionada.id);
+        }
+
+        mostrarToast(id ? "Categoría actualizada correctamente." : "Categoría creada correctamente.", "success");
+    } catch (error) {
+        console.error("Error guardando categoría:", error);
+        const errorEl = document.getElementById("categoriaNombreError");
+        if (errorEl) errorEl.textContent = "No se pudo guardar la categoría. Revisa los datos.";
+        mostrarToast("No se pudo guardar la categoría.", "danger");
+    }
 }
 
 function sanitizarTexto(valor) {

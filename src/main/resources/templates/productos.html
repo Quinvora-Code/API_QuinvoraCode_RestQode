@@ -133,34 +133,39 @@
 								<div id="categoriaSeleccionadaVisual"></div>
 						    </div>
 
-						    <div class="form-text">Busca y selecciona una categoría.</div>
-						    <div class="invalid-feedback d-block" id="categoriaError"></div>
-						</div>
+							    <div class="d-flex gap-2 mt-2">
+							        <button type="button" id="btnAgregarCategoria" class="btn btn-sm btn-outline-primary">
+							            <i class="bi bi-plus-lg"></i> Agregar
+							        </button>
+							        <button type="button" id="btnEditarCategoria" class="btn btn-sm btn-outline-secondary d-none">
+							            <i class="bi bi-pencil-square"></i> Editar
+							        </button>
+							    </div>
 
-                        <div class="col-md-12">
-                            <label class="form-label">Descripción</label>
-                            <input
-                                type="text"
-                                id="descripcion"
-                                class="form-control"
-                                maxlength="180"
-                                autocomplete="off"
-                            >
-                            <div class="form-text">
-                                Opcional, hasta 180 caracteres.
-                            </div>
-                            <div class="invalid-feedback"></div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <label class="form-label">Unidad Medida</label>
-                            <select id="unidad" class="form-select" required>
-                                <option value="">Seleccione unidad</option>
-                            </select>
-                            <div class="form-text">Catálogo en Unidades de medida.</div>
                             <div class="invalid-feedback"></div>
                         </div>
 						
+						<div class="col-md-6">
+						    <label class="form-label">Descripción</label>
+						    <textarea
+						        id="descripcion"
+						        class="form-control"
+						        rows="2"
+						        maxlength="180"
+						        placeholder="Opcional"
+						    ></textarea>
+						    <div class="form-text">Opcional, hasta 180 caracteres.</div>
+						    <div class="invalid-feedback"></div>
+						</div>
+
+						<div class="col-md-6">
+						    <label class="form-label">Unidad</label>
+						    <select id="unidad" class="form-select" required>
+						        <option value="">Seleccione unidad</option>
+						    </select>
+						    <div class="invalid-feedback"></div>
+						</div>
+
 						<div class="col-md-4">
 						    <label class="form-label">Precio</label>
 						    <input
@@ -208,6 +213,48 @@
                 </button>
             </div>
 
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalCategoria" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title mb-0">Categoría</h5>
+                    <small class="text-muted">Crea o edita una categoría para tus productos.</small>
+                </div>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="categoriaIdForm">
+                <form id="formCategoria" novalidate>
+                    <div class="mb-3">
+                        <label class="form-label">Nombre</label>
+                        <input type="text" id="categoriaNombre" class="form-control" maxlength="60" required>
+                        <div class="invalid-feedback d-block" id="categoriaNombreError"></div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Descripción</label>
+                        <input type="text" id="categoriaDescripcion" class="form-control" maxlength="180">
+                        <div class="form-text">Opcional, hasta 180 caracteres.</div>
+                    </div>
+
+                    <div>
+                        <label class="form-label">Estado</label>
+                        <select id="categoriaActivo" class="form-select">
+                            <option value="true">Activo</option>
+                            <option value="false">Inactivo</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button id="btnGuardarCategoria" class="btn btn-primary" type="button">Guardar</button>
+            </div>
         </div>
     </div>
 </div>

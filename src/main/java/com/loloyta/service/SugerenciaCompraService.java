@@ -4,12 +4,9 @@ import com.loloyta.dto.SugerenciaCompraDto;
 import com.loloyta.model.Almacenes;
 import com.loloyta.model.Producto;
 import com.loloyta.model.Proveedor;
-import com.loloyta.model.ProveedorProducto;
 import com.loloyta.model.Stock;
 import com.loloyta.repository.AlmacenesRepository;
 import com.loloyta.repository.MovimientoRepository;
-import com.loloyta.repository.ProveedorProductoRepository;
-import com.loloyta.repository.ProveedorRepository;
 import com.loloyta.repository.StockRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +20,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * Propone que comprar en un almacen, a partir del consumo real y de lo que demora cada proveedor.
@@ -48,19 +44,14 @@ public class SugerenciaCompraService {
 
     private final StockRepository stockRepository;
     private final MovimientoRepository movimientoRepository;
-    private final ProveedorProductoRepository proveedorProductoRepository;
-    private final ProveedorRepository proveedorRepository;
     private final AlmacenesRepository almacenesRepository;
     private final ConfiguracionService configuracionService;
 
     public SugerenciaCompraService(StockRepository stockRepository, MovimientoRepository movimientoRepository,
-                                   ProveedorProductoRepository proveedorProductoRepository,
-                                   ProveedorRepository proveedorRepository, AlmacenesRepository almacenesRepository,
+                                   AlmacenesRepository almacenesRepository,
                                    ConfiguracionService configuracionService) {
         this.stockRepository = stockRepository;
         this.movimientoRepository = movimientoRepository;
-        this.proveedorProductoRepository = proveedorProductoRepository;
-        this.proveedorRepository = proveedorRepository;
         this.almacenesRepository = almacenesRepository;
         this.configuracionService = configuracionService;
     }
@@ -92,8 +83,6 @@ public class SugerenciaCompraService {
                 new BigDecimal("1.65")).doubleValue();
 
         Map<Long, Consumo> consumos = consumoPorProducto(almacenId, diasHistorial);
-        Map<Long, Proveedor> proveedores = new HashMap<>();
-        proveedorRepository.findAll().forEach(p -> proveedores.put(p.getId(), p));
 
         List<String> avisos = new ArrayList<>();
         Map<String, List<SugerenciaCompraDto.Linea>> porProveedor = new LinkedHashMap<>();
@@ -110,9 +99,11 @@ public class SugerenciaCompraService {
             BigDecimal stockActual = fila.getCantidad() == null ? BigDecimal.ZERO : fila.getCantidad();
             BigDecimal disponible = stockActual;
 
-            ProveedorProducto acuerdo = mejorAcuerdo(producto.getId());
-            Proveedor proveedor = proveedorDe(fila, acuerdo, proveedores);
-            int diasEntrega = diasEntrega(acuerdo, proveedor, diasEntregaDefecto);
+            // El proveedor sale de Auditoria de Stock, que es el unico lugar donde
+            // se configura, y se mantiene al dia solo: al confirmar una compra el
+            // sistema deja ahi al proveedor al que realmente se le compro.
+            Proveedor proveedor = fila.getProveedor();
+            int diasEntrega = diasEntrega(proveedor, diasEntregaDefecto);
 
             Consumo consumo = consumos.get(producto.getId());
             double consumoDiario = consumo == null ? 0 : consumo.promedioDiario(diasHistorial);
@@ -168,7 +159,7 @@ public class SugerenciaCompraService {
                 notas.add("redondeado a presentaciones de " + texto(multiplo));
             }
 
-            BigDecimal precio = precioDe(acuerdo, producto);
+            BigDecimal precio = precioDe(producto);
             String claveProveedor = proveedor != null ? proveedor.getNombre() : SIN_PROVEEDOR;
             if (proveedor == null) {
                 notas.add("sin proveedor asignado");
@@ -257,43 +248,15 @@ public class SugerenciaCompraService {
         return consumos;
     }
 
-    /** El proveedor preferido del producto; si no hay, el mas barato de los registrados. */
-    private ProveedorProducto mejorAcuerdo(Long productoId) {
-        List<ProveedorProducto> acuerdos = proveedorProductoRepository.findByProductoIdAndActivoTrue(productoId);
-        if (acuerdos.isEmpty()) return null;
-
-        Optional<ProveedorProducto> preferido = acuerdos.stream()
-                .filter(a -> Boolean.TRUE.equals(a.getPreferido()))
-                .findFirst();
-        if (preferido.isPresent()) return preferido.get();
-
-        return acuerdos.stream()
-                .filter(a -> a.getPrecioReferencial() != null)
-                .min(Comparator.comparing(ProveedorProducto::getPrecioReferencial))
-                .orElse(acuerdos.get(0));
-    }
-
-    private Proveedor proveedorDe(Stock fila, ProveedorProducto acuerdo, Map<Long, Proveedor> proveedores) {
-        if (acuerdo != null && proveedores.containsKey(acuerdo.getProveedorId())) {
-            return proveedores.get(acuerdo.getProveedorId());
-        }
-        return fila.getProveedor();
-    }
-
-    private int diasEntrega(ProveedorProducto acuerdo, Proveedor proveedor, int porDefecto) {
-        if (acuerdo != null && acuerdo.getTiempoEntregaDias() != null && acuerdo.getTiempoEntregaDias() > 0) {
-            return acuerdo.getTiempoEntregaDias();
-        }
+    private int diasEntrega(Proveedor proveedor, int porDefecto) {
         if (proveedor != null && proveedor.getDiasEntrega() != null && proveedor.getDiasEntrega() > 0) {
             return proveedor.getDiasEntrega();
         }
         return porDefecto;
     }
 
-    private BigDecimal precioDe(ProveedorProducto acuerdo, Producto producto) {
-        if (acuerdo != null && acuerdo.getPrecioReferencial() != null && acuerdo.getPrecioReferencial().signum() > 0) {
-            return acuerdo.getPrecioReferencial();
-        }
+    /** El ultimo precio pagado, que es el que la orden de compra deja en el producto. */
+    private BigDecimal precioDe(Producto producto) {
         return producto.getPrecioActual() == null ? BigDecimal.ZERO : producto.getPrecioActual();
     }
 

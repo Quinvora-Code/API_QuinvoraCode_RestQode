@@ -66,7 +66,19 @@ public class Movimiento extends EntidadAuditable {
     @JoinColumn(name = "usuario_id")
     private Usuario usuario;
 
+    /**
+     * Proveedor al que se le compro, copiado de la linea de la orden al
+     * confirmarla. Queda congelado a proposito: si despues se cambia el
+     * proveedor del producto, esta compra sigue diciendo la verdad.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "proveedor_id")
+    private Proveedor proveedor;
+
     public Movimiento() {}
+
+    public Proveedor getProveedor() { return proveedor; }
+    public void setProveedor(Proveedor proveedor) { this.proveedor = proveedor; }
 
     public String getReferenciaTipo() { return referenciaTipo; }
     public void setReferenciaTipo(String referenciaTipo) { this.referenciaTipo = referenciaTipo; }

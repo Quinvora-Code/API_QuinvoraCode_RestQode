@@ -153,10 +153,11 @@ public class OrdenCompraServiceImpl implements OrdenCompraService {
 
         for (DetalleOrdenCompra d : detalles) {
             Producto producto = d.getProducto();
-            
-            
 
-
+            // El proveedor de la linea manda; si esa linea no trae ninguno se
+            // usa el de la cabecera, que es lo unico que habia antes.
+            com.loloyta.model.Proveedor proveedorCompra =
+                    d.getProveedor() != null ? d.getProveedor() : orden.getProveedor();
 
             if (producto != null && d.getPrecioUnitario() != null) {
                 java.math.BigDecimal precioAnterior = producto.getPrecioActual();
@@ -184,6 +185,12 @@ public class OrdenCompraServiceImpl implements OrdenCompraService {
                 stock.setCantidad(BigDecimal.ZERO);
             }
 
+            // A quien le compramos hoy pasa a ser el proveedor del producto en
+            // este almacen, que es lo que muestra Auditoria de Stock.
+            if (proveedorCompra != null) {
+                stock.setProveedor(proveedorCompra);
+            }
+
             stock.setCantidad(stock.getCantidad().add(d.getCantidad()));
             stock.setUltimaActualizacion(LocalDateTime.now());
             stockRepository.save(stock);
@@ -204,6 +211,7 @@ public class OrdenCompraServiceImpl implements OrdenCompraService {
             mov.setUsuario(authService.obtenerUsuarioAutenticado());
             mov.setAlmacen(orden.getAlmacenes());
             mov.setProducto(d.getProducto());
+            mov.setProveedor(proveedorCompra);
 
             movimientoRepository.save(mov);
         }

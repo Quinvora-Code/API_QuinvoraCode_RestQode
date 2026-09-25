@@ -15,6 +15,25 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
 
     List<Movimiento> findByOrdenCompraId(Long ordenId);
 
+    /**
+     * Ultima compra de cada producto por almacen, quedandose solo con las que se
+     * le hicieron a este proveedor. Responde "que le estoy comprando hoy a este
+     * proveedor" segun el historico, no segun una configuracion aparte.
+     */
+    @Query("SELECT m FROM Movimiento m " +
+            "WHERE m.tipo = com.loloyta.model.enums.TipoMovimiento.INGRESO " +
+            "AND m.ordenCompra IS NOT NULL " +
+            "AND m.proveedor.id = :proveedorId " +
+            "AND (:almacenId IS NULL OR m.almacen.id = :almacenId) " +
+            "AND m.id = (SELECT MAX(m2.id) FROM Movimiento m2 " +
+            "            WHERE m2.tipo = com.loloyta.model.enums.TipoMovimiento.INGRESO " +
+            "            AND m2.ordenCompra IS NOT NULL " +
+            "            AND m2.producto.id = m.producto.id " +
+            "            AND m2.almacen.id = m.almacen.id) " +
+            "ORDER BY m.fecha DESC")
+    List<Movimiento> findUltimasComprasPorProveedor(@Param("proveedorId") Long proveedorId,
+                                                    @Param("almacenId") Long almacenId);
+
     List<Movimiento> findBySalidaId(Long salidaId);
 
     List<Movimiento> findByMermaId(Long mermaId);

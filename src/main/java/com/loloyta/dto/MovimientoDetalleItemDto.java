@@ -15,6 +15,8 @@ public class MovimientoDetalleItemDto {
     private BigDecimal cantidad;
     private BigDecimal importe;
     private String metodoPago;
+    /** Proveedor al que se le compro esta linea, tal como quedo en la orden. */
+    private String proveedorNombre;
     private String motivoMermaNombre;
     private String motivoMermaDescripcion;
     private BigDecimal stockAntesOrigen;
@@ -176,4 +178,7 @@ public class MovimientoDetalleItemDto {
     public void setStockDespuesDestino(BigDecimal stockDespuesDestino) {
         this.stockDespuesDestino = stockDespuesDestino;
     }
+
+    public String getProveedorNombre() { return proveedorNombre; }
+    public void setProveedorNombre(String proveedorNombre) { this.proveedorNombre = proveedorNombre; }
 }

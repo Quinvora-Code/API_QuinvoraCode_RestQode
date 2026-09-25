@@ -9,7 +9,7 @@ let modalLoadingOrdenInstance = null;
 let accionPendienteOrden = null;
 
 async function initOrdenes() {
-    cargarProveedoresOrden();
+    await cargarProveedoresOrden();
     await cargarAlmacenesOrden();
     configurarBuscador();
     renderizarEstadoOrden();
@@ -244,11 +244,11 @@ function agregarProductoTabla(producto) {
     }
 
     const fila = document.createElement("tr");
-    fila.dataset.proveedor = escapeHtml(producto.proveedor?.nombre || "");
     const precioInicial = Number(producto.precioActual || 0);
 
     fila.innerHTML = `
         <td data-id="${producto.id}">${escapeHtml(producto.nombre)}</td>
+        ${celdaProveedorFila(proveedorDelProducto(producto))}
         <td>
             <input type="number" class="form-control cantidad-item" min="0.01" step="0.01" value="1">
         </td>
@@ -273,6 +273,7 @@ function agregarProductoTabla(producto) {
     const precioInput = fila.querySelector(".precio-item");
     const metodoSelect = fila.querySelector(".metodo-pago-item");
 
+    conectarProveedorFila(fila, () => guardarOrdenInmediata());
 
     cantidadInput.addEventListener("change", () => {
         recalcularFila(fila);
@@ -314,6 +315,46 @@ function recalcularFila(fila) {
     }
 }
 
+/* ---------------------------------------------------------------------
+ *  Proveedor por producto
+ *  Cada linea de la orden lleva el suyo: viene precargado con el que tiene
+ *  el producto en Auditoria de Stock, y el usuario lo puede cambiar. Al
+ *  confirmar, ese proveedor queda congelado en el movimiento historico.
+ * ------------------------------------------------------------------- */
+
+let proveedoresOrdenGlobal = [];
+
+function celdaProveedorFila(proveedorId) {
+    const opciones = ['<option value="">Sin proveedor</option>']
+        .concat(proveedoresOrdenGlobal.map(p =>
+            `<option value="${p.id}" ${String(p.id) === String(proveedorId ?? "") ? "selected" : ""}>${escapeHtml(p.nombre)}</option>`))
+        .join("");
+    return `<td><select class="form-select form-select-sm proveedor-item">${opciones}</select></td>`;
+}
+
+/** Deja el nombre del proveedor en la fila: de ahi lo lee el reporte agrupado. */
+function sincronizarProveedorFila(fila) {
+    const select = fila.querySelector(".proveedor-item");
+    if (!select) return;
+    const elegido = proveedoresOrdenGlobal.find(p => String(p.id) === String(select.value));
+    fila.dataset.proveedorId = select.value || "";
+    fila.dataset.proveedor = elegido ? elegido.nombre : "";
+}
+
+function conectarProveedorFila(fila, alCambiar) {
+    const select = fila.querySelector(".proveedor-item");
+    if (!select) return;
+    sincronizarProveedorFila(fila);
+    select.addEventListener("change", () => {
+        sincronizarProveedorFila(fila);
+        if (typeof alCambiar === "function") alCambiar();
+    });
+}
+
+function proveedorDelProducto(producto, item) {
+    return item?.proveedorId ?? item?.proveedor?.id ?? producto?.proveedor?.id ?? "";
+}
+
 function obtenerProductosEnTabla() {
     const filas = document.querySelectorAll("#tablaProductos tbody tr");
 
@@ -323,13 +364,15 @@ function obtenerProductosEnTabla() {
         const cantidad = fila.querySelector(".cantidad-item")?.value;
         const precioUnitario = fila.querySelector(".precio-item")?.value;
         const metodoPago = fila.querySelector(".metodo-pago-item")?.value;
+        const proveedorId = fila.querySelector(".proveedor-item")?.value;
 
         return {
             productoId,
             productoNombre,
             cantidad,
             precioUnitario,
-            metodoPago
+            metodoPago,
+            proveedorId
         };
     });
 }
@@ -589,7 +632,8 @@ async function sobrescribirDetallesOrden() {
                 producto: { id: Number(item.productoId) },
                 cantidad: item.cantidad,
                 precioUnitario: item.precioUnitario,
-                metodoPago: item.metodoPago
+                metodoPago: item.metodoPago,
+                proveedor: item.proveedorId ? { id: Number(item.proveedorId) } : null
             })
         });
 
@@ -974,7 +1018,6 @@ async function cargarBorradorRemoto() {
                 }
 
                 const fila = document.createElement("tr");
-                fila.dataset.proveedor = escapeHtml(producto.proveedor?.nombre || "");
 
                 const cantidad = item.cantidad || 1;
                 const precioUnitario = item.precioUnitario || producto.precioActual || 0;
@@ -982,6 +1025,7 @@ async function cargarBorradorRemoto() {
 
                 fila.innerHTML = `
                     <td data-id="${producto.id}">${escapeHtml(producto.nombre)}</td>
+                    ${celdaProveedorFila(proveedorDelProducto(producto, item))}
                     <td><input type="number" class="form-control cantidad-item" min="0.01" step="0.01" value="${cantidad}"></td>
                     <td><input type="number" class="form-control precio-item" min="0" step="0.01" value="${precioUnitario}"></td>
                     <td>
@@ -1000,6 +1044,7 @@ async function cargarBorradorRemoto() {
                 const precioInput = fila.querySelector(".precio-item");
                 const metodoSelect = fila.querySelector(".metodo-pago-item");
 
+                conectarProveedorFila(fila, () => guardarOrdenInmediata());
                 cantidadInput.addEventListener("change", () => { recalcularFila(fila); actualizarResumenOrden(); guardarOrdenInmediata(); });
                 precioInput.addEventListener("change", () => { recalcularFila(fila); actualizarResumenOrden(); guardarOrdenInmediata(); });
                 metodoSelect.addEventListener("change", () => guardarOrdenInmediata());
@@ -1065,7 +1110,6 @@ async function cargarUltimaOrdenConfirmada() {
             if (!producto) return; // Si el producto ya no existe en el catálogo, lo saltamos
 
             const fila = document.createElement("tr");
-            fila.dataset.proveedor = escapeHtml(producto.proveedor?.nombre || "");
 
             const cantidad = item.cantidad || 1;
             const precioUnitario = item.precioUnitario || producto.precioActual || 0;
@@ -1073,6 +1117,7 @@ async function cargarUltimaOrdenConfirmada() {
 
             fila.innerHTML = `
                 <td data-id="${producto.id}">${escapeHtml(producto.nombre)}</td>
+                ${celdaProveedorFila(proveedorDelProducto(producto, item))}
                 <td><input type="number" class="form-control cantidad-item" min="0.01" step="0.01" value="${cantidad}"></td>
                 <td><input type="number" class="form-control precio-item" min="0" step="0.01" value="${precioUnitario}"></td>
                 <td>
@@ -1091,6 +1136,7 @@ async function cargarUltimaOrdenConfirmada() {
             const precioInput = fila.querySelector(".precio-item");
             const metodoSelect = fila.querySelector(".metodo-pago-item");
 
+            conectarProveedorFila(fila, () => guardarOrdenInmediata());
             cantidadInput.addEventListener("change", () => { recalcularFila(fila); actualizarResumenOrden(); guardarOrdenInmediata(); });
             precioInput.addEventListener("change", () => { recalcularFila(fila); actualizarResumenOrden(); guardarOrdenInmediata(); });
             metodoSelect.addEventListener("change", () => guardarOrdenInmediata());
@@ -1117,30 +1163,31 @@ async function cargarUltimaOrdenConfirmada() {
 // ---------------- Proveedor de la orden ----------------
 
 async function cargarProveedoresOrden() {
-    const select = document.getElementById("proveedorOrdenSelect");
-    if (!select) return;
-
     try {
         const res = await fetch("/api/proveedores", { credentials: "include" });
         const proveedores = res.ok ? await res.json() : [];
-
-        select.innerHTML = '<option value="">Sin proveedor</option>';
-        proveedores
-            .filter(p => p.activo !== false)
-            .forEach(p => {
-                const opcion = document.createElement("option");
-                opcion.value = p.id;
-                opcion.textContent = p.ruc ? `${p.nombre} (${p.ruc})` : p.nombre;
-                select.appendChild(opcion);
-            });
-
-        // Si la orden pendiente se guarda al cambiar de proveedor, se mantiene sincronizada
-        select.addEventListener("change", () => {
-            if (typeof ordenId !== "undefined" && ordenId) actualizarCabeceraOrden().catch(console.error);
-        });
+        // La misma lista alimenta la cabecera y el desplegable de cada linea.
+        proveedoresOrdenGlobal = proveedores.filter(p => p.activo !== false);
     } catch (error) {
         console.error("No se pudieron cargar los proveedores:", error);
+        proveedoresOrdenGlobal = [];
     }
+
+    const select = document.getElementById("proveedorOrdenSelect");
+    if (!select) return;
+
+    select.innerHTML = '<option value="">Sin proveedor</option>';
+    proveedoresOrdenGlobal.forEach(p => {
+        const opcion = document.createElement("option");
+        opcion.value = p.id;
+        opcion.textContent = p.ruc ? `${p.nombre} (${p.ruc})` : p.nombre;
+        select.appendChild(opcion);
+    });
+
+    // Si la orden pendiente se guarda al cambiar de proveedor, se mantiene sincronizada
+    select.addEventListener("change", () => {
+        if (typeof ordenId !== "undefined" && ordenId) actualizarCabeceraOrden().catch(console.error);
+    });
 }
 
 function proveedorSeleccionadoOrden() {
@@ -1362,7 +1409,9 @@ function aplicarSugerenciaCompra() {
             id: item.id,
             nombre: item.nombre,
             precioActual: item.precio,
-            proveedor: item.proveedorNombre ? { nombre: item.proveedorNombre } : null
+            proveedor: item.proveedorId
+                ? { id: Number(item.proveedorId), nombre: item.proveedorNombre }
+                : null
         });
 
         const fila = [...tbody.querySelectorAll("tr")].find(

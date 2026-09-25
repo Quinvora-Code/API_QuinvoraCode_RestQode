@@ -102,6 +102,7 @@ public class OrdenCompraController {
             item.put("cantidad", d.getCantidad());
             item.put("precioUnitario", d.getPrecioUnitario());
             item.put("metodoPago", d.getMetodoPago());
+            item.put("proveedorId", d.getProveedor() != null ? d.getProveedor().getId() : null);
             items.add(item);
         }
         respuesta.put("detalles", items);
@@ -132,6 +133,7 @@ public class OrdenCompraController {
             item.put("cantidad", d.getCantidad());
             item.put("precioUnitario", d.getPrecioUnitario());
             item.put("metodoPago", d.getMetodoPago());
+            item.put("proveedorId", d.getProveedor() != null ? d.getProveedor().getId() : null);
             items.add(item);
         }
         respuesta.put("detalles", items);

@@ -245,6 +245,7 @@ body {
         }
 
 		.badge-soft-success,
+		.badge-soft-warning,
 		.badge-soft-danger {
 		    display: inline-flex !important;
 		    align-items: center !important;
@@ -261,6 +262,12 @@ body {
 		    background-color: #dcfce7 !important;
 		    color: #166534 !important;
 		    border: 1px solid #86efac !important;
+		}
+
+		.badge-soft-warning {
+		    background-color: #fef3c7 !important;
+		    color: #92400e !important;
+		    border: 1px solid #fcd34d !important;
 		}
 
 		.badge-soft-danger {

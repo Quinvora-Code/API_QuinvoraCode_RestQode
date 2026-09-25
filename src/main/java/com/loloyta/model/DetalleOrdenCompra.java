@@ -40,8 +40,20 @@ public class DetalleOrdenCompra extends EntidadAuditable {
     @Column(length = 300)
     private String justificacion;
 
+    /**
+     * A quien se le compra este producto en particular. Una misma orden puede
+     * repartirse entre varios proveedores, por eso va en la linea y no solo en
+     * la cabecera.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "proveedor_id")
+    private Proveedor proveedor;
+
     public String getJustificacion() { return justificacion; }
     public void setJustificacion(String justificacion) { this.justificacion = justificacion; }
+
+    public Proveedor getProveedor() { return proveedor; }
+    public void setProveedor(Proveedor proveedor) { this.proveedor = proveedor; }
 
     public DetalleOrdenCompra() {
     }

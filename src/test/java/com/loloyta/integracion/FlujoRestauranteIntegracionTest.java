@@ -122,9 +122,9 @@ class FlujoRestauranteIntegracionTest {
     @Test
     void cicloCompletoDeUnaCuenta() throws Exception {
         // ---------- 1. Instalacion desde cero ----------
-        assertEquals(2, jdbc.queryForObject(
+        assertEquals(3, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history WHERE version IS NOT NULL AND success = 1", Integer.class),
-                "Deben aplicarse V1 (esquema) y V2 (reposicion sugerida) sobre la base vacia");
+                "Deben aplicarse V1 (esquema), V2 (reposicion sugerida) y V3 (proveedor por producto) sobre la base vacia");
         assertEquals(26, jdbc.queryForObject("SELECT COUNT(*) FROM sys.procedures WHERE name LIKE 'sp[_]%'", Integer.class),
                 "Deben instalarse los 26 procedimientos almacenados");
         assertEquals("Modern_Spanish_100_CI_AI", jdbc.queryForObject(
@@ -351,6 +351,72 @@ class FlujoRestauranteIntegracionTest {
                 """.formatted(lomo.getId(), almacen.getId()));
         String automatica = ok(get("/api/ordenes-compra/sugerencia").param("almacenId", String.valueOf(almacen.getId())), null);
         assertTrue(((Integer) JsonPath.read(automatica, "$.productosRevisados")) >= 1, automatica);
+
+        // ---------- 17. Proveedor por producto: se elige en la orden y queda congelado ----------
+        jdbc.update("INSERT INTO proveedores (nombre, ruc, activo, fecha_creacion) VALUES ('Carnes del Norte', '20100000001', 1, SYSDATETIME())");
+        Long carnesDelNorte = jdbc.queryForObject("SELECT id FROM proveedores WHERE ruc = '20100000001'", Long.class);
+        jdbc.update("INSERT INTO proveedores (nombre, ruc, activo, fecha_creacion) VALUES ('Friaje SAC', '20100000002', 1, SYSDATETIME())");
+        Long friaje = jdbc.queryForObject("SELECT id FROM proveedores WHERE ruc = '20100000002'", Long.class);
+
+        // El almacenero arma la orden y le pone proveedor a la linea, no a la cabecera
+        String cabecera = ok(post("/api/ordenes-compra"), """
+                {"estado": "PENDIENTE", "almacenes": {"id": %d}}
+                """.formatted(almacen.getId()));
+        Integer ordenConProveedor = JsonPath.read(cabecera, "$.id");
+
+        ok(post("/api/detalle-orden-compra"), """
+                {"ordenCompra": {"id": %d}, "producto": {"id": %d}, "cantidad": 5,
+                 "precioUnitario": 32.50, "metodoPago": "EFECTIVO", "proveedor": {"id": %d}}
+                """.formatted(ordenConProveedor, lomo.getId(), carnesDelNorte));
+
+        ok(patch("/api/ordenes-compra/" + ordenConProveedor + "/estado").param("estado", "CONFIRMADA"), null);
+
+        assertEquals(carnesDelNorte, jdbc.queryForObject(
+                "SELECT proveedor_id FROM movimientos WHERE orden_compra_id = ? AND tipo = 'INGRESO'",
+                Long.class, ordenConProveedor),
+                "El proveedor de la linea queda congelado en el movimiento");
+        assertEquals(carnesDelNorte, jdbc.queryForObject(
+                "SELECT proveedor_id FROM stock WHERE almacen_id = ? AND producto_id = ?",
+                Long.class, almacen.getId(), lomo.getId()),
+                "Auditoria de Stock se queda con el proveedor al que realmente se le compro");
+
+        // "Productos que ofrece" sale del historico, no de una configuracion aparte
+        String ofrece = ok(get("/api/proveedores/" + carnesDelNorte + "/productos")
+                .param("almacenId", String.valueOf(almacen.getId())), null);
+        assertEquals("LOMO FINO", JsonPath.read(ofrece, "$[0].productoNombre"), ofrece);
+        assertEquals(0, new BigDecimal("32.5000").compareTo(decimal(ofrece, "$[0].precioUnitario")),
+                "Muestra el precio que se pago en esa compra: " + ofrece);
+        assertTrue((Boolean) JsonPath.read(ofrece, "$[0].asignadoCoincide"), ofrece);
+
+        // Filtrado por un almacen donde no se compro nada: la tabla sale vacia
+        Almacenes barra = new Almacenes("Almacen Barra", LocalDateTime.now(), true, "Local");
+        barra.setSedeId(1L);
+        Long otroAlmacen = almacenesRepository.save(barra).getId();
+        assertEquals(0, ((java.util.List<?>) JsonPath.read(
+                ok(get("/api/proveedores/" + carnesDelNorte + "/productos")
+                        .param("almacenId", String.valueOf(otroAlmacen)), null), "$")).size(),
+                "El filtro por almacen separa lo que se compro en cada uno");
+
+        // Se le compra el mismo producto a otro proveedor: el historico viejo no se toca
+        String segunda = ok(post("/api/ordenes-compra"), """
+                {"estado": "PENDIENTE", "almacenes": {"id": %d}}
+                """.formatted(almacen.getId()));
+        Integer ordenSegunda = JsonPath.read(segunda, "$.id");
+        ok(post("/api/detalle-orden-compra"), """
+                {"ordenCompra": {"id": %d}, "producto": {"id": %d}, "cantidad": 3,
+                 "precioUnitario": 41.00, "metodoPago": "EFECTIVO", "proveedor": {"id": %d}}
+                """.formatted(ordenSegunda, lomo.getId(), friaje));
+        ok(patch("/api/ordenes-compra/" + ordenSegunda + "/estado").param("estado", "CONFIRMADA"), null);
+
+        assertEquals(carnesDelNorte, jdbc.queryForObject(
+                "SELECT proveedor_id FROM movimientos WHERE orden_compra_id = ?", Long.class, ordenConProveedor),
+                "La compra vieja sigue diciendo a quien se le compro entonces");
+        assertEquals(0, ((java.util.List<?>) JsonPath.read(
+                ok(get("/api/proveedores/" + carnesDelNorte + "/productos"), null), "$")).size(),
+                "El lomo ya no lo surte Carnes del Norte: su ultima compra fue a otro");
+        assertEquals("LOMO FINO", JsonPath.read(
+                ok(get("/api/proveedores/" + friaje + "/productos"), null), "$[0].productoNombre"),
+                "Ahora aparece en la lista del proveedor nuevo");
     }
 
     // ---------------- apoyo ----------------

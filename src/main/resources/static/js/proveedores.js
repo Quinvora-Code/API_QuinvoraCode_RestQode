@@ -492,87 +492,77 @@ async function leerMensajeErrorProveedor(response) {
     }
 }
 
-// ---------------- Productos por proveedor ----------------
+// ---------------- Productos que ofrece (leido del historico de compras) ----------------
+//
+// Esta pantalla no configura nada: un producto aparece en la lista de un
+// proveedor cuando su ultima compra en ese almacen se le hizo a el. Quien
+// define el proveedor de cada producto es Auditoria de Stock, y la orden de
+// compra lo confirma al cerrarse.
 
 let proveedorProductosId = null;
-let catalogoProductosProveedor = [];
+let almacenesProveedorCache = [];
 
 async function abrirProductosProveedor(proveedorId, nombre) {
     proveedorProductosId = proveedorId;
     document.getElementById("proveedorProductosNombre").textContent = nombre;
-    limpiarFormProductoProveedor();
 
-    if (!catalogoProductosProveedor.length) {
-        catalogoProductosProveedor = await fetch("/api/productos").then(r => r.ok ? r.json() : []).catch(() => []);
+    if (!almacenesProveedorCache.length) {
+        almacenesProveedorCache = await fetch("/api/almacenes/mis-almacenes", { credentials: "include" })
+            .then(r => r.ok ? r.json() : []).catch(() => []);
     }
-    document.getElementById("ppProducto").innerHTML = '<option value="">Seleccione producto</option>' +
-        catalogoProductosProveedor.filter(x => x.activo !== false)
-            .map(x => `<option value="${x.id}">${escapeHtmlProveedor(x.nombre)}</option>`).join("");
+
+    const selectAlmacen = document.getElementById("ppAlmacen");
+    selectAlmacen.innerHTML = '<option value="">Todos los almacenes</option>' +
+        almacenesProveedorCache.filter(a => a.activo !== false)
+            .map(a => `<option value="${a.id}">${escapeHtmlProveedor(a.nombre)}</option>`).join("");
+    selectAlmacen.value = "";
+    selectAlmacen.onchange = () => cargarProductosProveedor();
 
     await cargarProductosProveedor();
     bootstrap.Modal.getOrCreateInstance(document.getElementById("modalProductosProveedor")).show();
 }
 
 async function cargarProductosProveedor() {
-    const filas = await (await fetch(`/api/proveedores/${proveedorProductosId}/productos`)).json();
-    document.getElementById("tablaProductosProveedor").innerHTML = filas.length ? filas.map(f => `
-        <tr>
-            <td class="fw-semibold">${escapeHtmlProveedor(f.productoNombre)} ${f.preferido ? '<span class="badge badge-soft-success ms-1">Preferido</span>' : ''}</td>
-            <td>${escapeHtmlProveedor(f.codigoProveedor || "-")}</td>
-            <td class="text-end">${f.precioReferencial == null ? "-" : "S/ " + Number(f.precioReferencial).toFixed(2)}</td>
-            <td class="text-end">${f.precioActual == null ? "-" : "S/ " + Number(f.precioActual).toFixed(2)}</td>
-            <td class="text-center">${f.tiempoEntregaDias ?? "-"}</td>
-            <td class="text-center">
-                <button class="btn btn-sm btn-outline-primary" onclick='editarProductoProveedor(${JSON.stringify(f)})'><i class="bi bi-pencil-square"></i></button>
-                <button class="btn btn-sm btn-outline-danger" onclick="quitarProductoProveedor(${f.id})"><i class="bi bi-x-lg"></i></button>
-            </td>
-        </tr>`).join("") : '<tr><td colspan="6" class="text-center text-muted">Este proveedor aún no tiene productos asociados.</td></tr>';
-}
+    const almacenId = document.getElementById("ppAlmacen")?.value || "";
+    const cuerpo = document.getElementById("tablaProductosProveedor");
+    cuerpo.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Cargando...</td></tr>';
 
-function limpiarFormProductoProveedor() {
-    ["ppId", "ppPrecio", "ppDias", "ppCodigo"].forEach(id => document.getElementById(id).value = "");
-    document.getElementById("ppProducto").value = "";
-    document.getElementById("ppProducto").disabled = false;
-    document.getElementById("ppPreferido").checked = false;
-}
-
-function editarProductoProveedor(f) {
-    document.getElementById("ppId").value = f.id;
-    document.getElementById("ppProducto").value = f.productoId;
-    document.getElementById("ppProducto").disabled = true;
-    document.getElementById("ppPrecio").value = f.precioReferencial ?? "";
-    document.getElementById("ppDias").value = f.tiempoEntregaDias ?? "";
-    document.getElementById("ppCodigo").value = f.codigoProveedor || "";
-    document.getElementById("ppPreferido").checked = !!f.preferido;
-}
-
-async function guardarProductoProveedor() {
-    const id = document.getElementById("ppId").value;
     try {
-        const res = await fetch(`/api/proveedores/${proveedorProductosId}/productos`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                id: id ? Number(id) : null,
-                productoId: document.getElementById("ppProducto").value,
-                precioReferencial: document.getElementById("ppPrecio").value,
-                tiempoEntregaDias: document.getElementById("ppDias").value,
-                codigoProveedor: document.getElementById("ppCodigo").value,
-                preferido: document.getElementById("ppPreferido").checked
-            })
-        });
-        const texto = await res.text();
-        if (!res.ok) throw new Error(texto);
-        limpiarFormProductoProveedor();
-        cargarProductosProveedor();
+        const url = `/api/proveedores/${proveedorProductosId}/productos`
+            + (almacenId ? `?almacenId=${almacenId}` : "");
+        const filas = await (await fetch(url, { credentials: "include" })).json();
+
+        cuerpo.innerHTML = filas.length ? filas.map(f => `
+            <tr>
+                <td class="fw-semibold">${escapeHtmlProveedor(f.productoNombre)}</td>
+                <td>${escapeHtmlProveedor(f.almacenNombre || "-")}</td>
+                <td class="text-center">${formatearFechaProveedor(f.fecha)}</td>
+                <td class="text-end">${f.cantidad == null ? "-" : Number(f.cantidad).toFixed(2)} ${escapeHtmlProveedor(f.unidadMedida || "")}</td>
+                <td class="text-end">${f.precioUnitario == null ? "-" : "S/ " + Number(f.precioUnitario).toFixed(2)}</td>
+                <td>${pintarProveedorAsignado(f)}</td>
+            </tr>`).join("")
+            : `<tr><td colspan="6" class="text-center text-muted">
+                   ${almacenId ? "No hay compras a este proveedor en el almacén seleccionado." : "Todavía no se le ha comprado nada a este proveedor."}
+               </td></tr>`;
     } catch (error) {
-        mostrarErrorProveedor(error.message);
+        console.error(error);
+        cuerpo.innerHTML = '<tr><td colspan="6" class="text-center text-danger">No se pudo cargar el historial de compras.</td></tr>';
     }
 }
 
-async function quitarProductoProveedor(id) {
-    const ok = await Swal.fire({ title: "¿Desvincular el producto?", icon: "warning", showCancelButton: true, confirmButtonText: "Sí", cancelButtonText: "No", confirmButtonColor: "#dc2626" });
-    if (!ok.isConfirmed) return;
-    await fetch(`/api/proveedores/${proveedorProductosId}/productos/${id}`, { method: "DELETE" });
-    cargarProductosProveedor();
+/** Avisa cuando el proveedor que tiene asignado el producto hoy ya no es este. */
+function pintarProveedorAsignado(fila) {
+    if (fila.asignadoCoincide) {
+        return '<span class="badge badge-soft-success">Este proveedor</span>';
+    }
+    const otro = fila.proveedorAsignadoNombre
+        ? escapeHtmlProveedor(fila.proveedorAsignadoNombre)
+        : "Sin proveedor";
+    return `<span class="badge badge-soft-warning" title="La última compra fue a este proveedor, pero en Auditoría de Stock el producto está asignado a otro">${otro}</span>`;
+}
+
+function formatearFechaProveedor(valor) {
+    if (!valor) return "-";
+    const fecha = new Date(valor);
+    return isNaN(fecha) ? "-" : fecha.toLocaleDateString("es-PE", { day: "2-digit", month: "2-digit", year: "numeric" });
 }

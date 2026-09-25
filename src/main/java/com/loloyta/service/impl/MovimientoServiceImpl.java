@@ -359,6 +359,10 @@ public class MovimientoServiceImpl implements MovimientoService {
                 item.setCantidad(cantidad);
                 item.setImporte(importe);
                 item.setMetodoPago(nombreEnum(d.getMetodoPago()));
+                // El proveedor de la compra, congelado: no se vuelve a consultar
+                // el que tenga el producto hoy.
+                item.setProveedorNombre(d.getProveedor() != null ? d.getProveedor().getNombre()
+                        : (oc.getProveedor() != null ? oc.getProveedor().getNombre() : null));
 
                 items.add(item);
                 total = total.add(importe);

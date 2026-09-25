@@ -136,18 +136,20 @@
                 <button class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <input type="hidden" id="ppId">
+                <p class="text-muted small mb-3">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Un producto aparece aquí cuando su última compra en ese almacén se le hizo a este proveedor.
+                    Quién surte cada producto se define en <strong>Auditoría de Stock</strong> y se confirma al cerrar una orden de compra.
+                </p>
                 <div class="row g-2 align-items-end mb-3">
-                    <div class="col-md-4"><label class="form-label">Producto</label><select id="ppProducto" class="form-select"></select></div>
-                    <div class="col-md-2"><label class="form-label">Precio ref. (S/)</label><input id="ppPrecio" type="number" min="0" step="0.01" class="form-control"></div>
-                    <div class="col-md-2"><label class="form-label">Entrega (días)</label><input id="ppDias" type="number" min="0" class="form-control"></div>
-                    <div class="col-md-2"><label class="form-label">Código proveedor</label><input id="ppCodigo" class="form-control" maxlength="50"></div>
-                    <div class="col-md-1 form-check ms-2 mb-2"><input id="ppPreferido" type="checkbox" class="form-check-input"><label class="form-check-label small" for="ppPreferido">Preferido</label></div>
-                    <div class="col-md-1"><button class="btn btn-primary w-100" onclick="guardarProductoProveedor()"><i class="bi bi-check-lg"></i></button></div>
+                    <div class="col-md-5">
+                        <label class="form-label">Almacén</label>
+                        <select id="ppAlmacen" class="form-select"><option value="">Todos los almacenes</option></select>
+                    </div>
                 </div>
                 <div class="table-responsive" style="max-height: 360px;">
                     <table class="table table-sm table-hover align-middle mb-0">
-                        <thead><tr><th>Producto</th><th>Código</th><th class="text-end">Precio ref.</th><th class="text-end">Precio actual</th><th class="text-center">Entrega</th><th class="text-center" style="width:110px;"></th></tr></thead>
+                        <thead><tr><th>Producto</th><th>Almacén</th><th class="text-center">Última compra</th><th class="text-end">Cantidad</th><th class="text-end">Precio pagado</th><th>Proveedor asignado hoy</th></tr></thead>
                         <tbody id="tablaProductosProveedor"></tbody>
                     </table>
                 </div>

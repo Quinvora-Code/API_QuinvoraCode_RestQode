@@ -64,6 +64,7 @@ function renderDetalleMovimiento(m) {
                 <td class="text-center">${item.unidadMedida ?? "-"}</td>
                 <td class="text-center">${formatearNumero(cantidad)}</td>
                 ${esMerma ? `<td class="text-start"><strong>${item.motivoMermaNombre ?? "-"}</strong><br><small class="text-muted">${item.motivoMermaDescripcion ?? ""}</small></td>` : ""}
+                ${esIngreso ? `<td>${item.proveedorNombre ?? "-"}</td>` : ""}
                 <td class="text-end">${formatearMoneda(precio)}</td>
                 ${esIngreso ? `<td class="text-center">${item.metodoPago ?? "-"}</td>` : ""}
                 <td class="text-end fw-semibold">${formatearMoneda(importe)}</td>
@@ -136,6 +137,7 @@ function renderDetalleMovimiento(m) {
                                 <th style="width: 110px;">Unidad</th>
                                 <th style="width: 120px;">Cantidad</th>
                                 ${esMerma ? `<th style="width: 220px;">Motivo</th>` : ""}
+                                ${esIngreso ? `<th style="width: 180px;">Proveedor</th>` : ""}
                                 <th style="width: 140px;">Precio</th>
                                 ${esIngreso ? `<th style="width: 160px;">Método de Pago</th>` : ""}
                                 <th style="width: 150px;">Importe</th>
@@ -144,7 +146,7 @@ function renderDetalleMovimiento(m) {
                         <tbody>
                             ${filasProductos || `
                                 <tr>
-                                    <td colspan="${esMerma ? (esIngreso ? 9 : 8) : (esIngreso ? 8 : 7)}" class="text-center py-4 text-muted">
+                                    <td colspan="${esMerma ? (esIngreso ? 10 : 8) : (esIngreso ? 9 : 7)}" class="text-center py-4 text-muted">
                                         No hay productos asociados a este movimiento.
                                     </td>
                                 </tr>
@@ -152,7 +154,7 @@ function renderDetalleMovimiento(m) {
                         </tbody>
                         <tfoot class="table-light">
                             <tr>
-                                <th colspan="${esMerma ? (esIngreso ? 8 : 7) : (esIngreso ? 7 : 6)}" class="text-end">Importe Total</th>
+                                <th colspan="${esMerma ? (esIngreso ? 9 : 7) : (esIngreso ? 8 : 6)}" class="text-end">Importe Total</th>
                                 <th class="text-end fs-6">${formatearMoneda(totalCalculadoJs)}</th>
                             </tr>
                         </tfoot>

@@ -23,6 +23,14 @@ public class CategoriaServiceImpl implements CategoriaService {
 
     @Override
     public Categorias guardar(Categorias categoria) {
+        String nombre = categoria.getNombre() == null ? "" : categoria.getNombre().trim();
+        if (nombre.isEmpty()) {
+            throw new RuntimeException("El nombre de la categoría es obligatorio.");
+        }
+        if (categoriaRepository.existsByNombreIgnoreCase(nombre)) {
+            throw new RuntimeException("Ya existe una categoría con ese nombre.");
+        }
+        categoria.setNombre(nombre);
         return categoriaRepository.save(categoria);
     }
 
@@ -36,7 +44,14 @@ public class CategoriaServiceImpl implements CategoriaService {
         Categorias cat = categoriaRepository.findById(id).orElse(null);
 
         if(cat != null){
-            cat.setNombre(categoria.getNombre());
+            String nombre = categoria.getNombre() == null ? "" : categoria.getNombre().trim();
+            if (nombre.isEmpty()) {
+                throw new RuntimeException("El nombre de la categoría es obligatorio.");
+            }
+            if (categoriaRepository.existsByNombreIgnoreCaseAndIdNot(nombre, id)) {
+                throw new RuntimeException("Ya existe una categoría con ese nombre.");
+            }
+            cat.setNombre(nombre);
             cat.setDescripcion(categoria.getDescripcion());
             cat.setActivo(categoria.isActivo());
             return categoriaRepository.save(cat);

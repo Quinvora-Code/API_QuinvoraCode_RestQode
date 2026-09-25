@@ -769,6 +769,7 @@ function validarCategoriaFormulario() {
     const nombreInput = document.getElementById("categoriaNombre");
     const error = document.getElementById("categoriaNombreError");
     const nombre = sanitizarTexto(nombreInput?.value || "");
+    const idActual = document.getElementById("categoriaIdForm")?.value || "";
 
     if (!nombre) {
         nombreInput?.classList.add("is-invalid");
@@ -779,6 +780,17 @@ function validarCategoriaFormulario() {
     if (nombre.length < 2 || nombre.length > 60) {
         nombreInput?.classList.add("is-invalid");
         if (error) error.textContent = "Debe tener entre 2 y 60 caracteres.";
+        return false;
+    }
+
+    const yaExiste = categoriasCrud.some(c =>
+        String(c.id) !== String(idActual) &&
+        normalizarTexto(c.nombre || "") === normalizarTexto(nombre)
+    );
+
+    if (yaExiste) {
+        nombreInput?.classList.add("is-invalid");
+        if (error) error.textContent = "Ya existe una categoría con ese nombre.";
         return false;
     }
 

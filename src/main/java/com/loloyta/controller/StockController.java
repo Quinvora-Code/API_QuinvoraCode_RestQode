@@ -78,11 +78,15 @@ public class StockController {
             @PathVariable Long almacenId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
-            @RequestParam(required = false) String busqueda) {
+            @RequestParam(required = false) String busqueda,
+            @RequestParam(required = false) Long proveedorId,
+            @RequestParam(required = false, defaultValue = "false") Boolean sinProveedor) {
 
         return spPaginacion.paginar("sp_stock_auditoria_paginado", page, size,
                 almacenId,
-                SpPaginacionRepository.textoOpcional(busqueda));
+                SpPaginacionRepository.textoOpcional(busqueda),
+                SpPaginacionRepository.idOpcional(proveedorId),
+                Boolean.TRUE.equals(sinProveedor) ? 1 : 0);
     }
 
     @GetMapping("/almacen/{almacenId}")

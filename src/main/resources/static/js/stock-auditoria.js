@@ -34,6 +34,16 @@ async function cargarCatalogosAuditoriaStock() {
                     select.innerHTML += `<option value="${a.id}">${escapeHtmlAuditoria(a.nombre)}</option>`;
                 });
         }
+
+        const selectProveedor = document.getElementById("auditoriaProveedorId");
+        if (selectProveedor) {
+            selectProveedor.innerHTML = `<option value="">Todos los proveedores</option><option value="__SIN_PROVEEDOR__">Sin proveedor</option>`;
+            proveedoresAuditoriaGlobal
+                .filter(p => p.activo !== false)
+                .forEach(p => {
+                    selectProveedor.innerHTML += `<option value="${p.id}">${escapeHtmlAuditoria(p.nombre)}</option>`;
+                });
+        }
     } catch (error) {
         console.error(error);
         mostrarErrorAuditoriaStock("No se pudieron cargar los catálogos.");
@@ -65,23 +75,44 @@ function configurarEventosAuditoriaStock() {
     });
 
     document.getElementById("buscadorAuditoriaStock")?.addEventListener("input", filtrarAuditoriaStock);
+    document.getElementById("auditoriaProveedorId")?.addEventListener("change", function () {
+        const almacenId = document.getElementById("auditoriaAlmacenId")?.value;
+        if (!almacenId) return;
+        if (!paginadorAuditoria) {
+            cargarAuditoriaStockPorAlmacen(almacenId);
+            return;
+        }
+        const proveedorId = this.value === "__SIN_PROVEEDOR__" ? "" : this.value;
+        paginadorAuditoria.filtrar({
+            almacenId,
+            proveedorId: proveedorId || "",
+            sinProveedor: this.value === "__SIN_PROVEEDOR__"
+        });
+    });
 }
 
 function cargarAuditoriaStockPorAlmacen(almacenId) {
+    const proveedorSeleccionado = document.getElementById("auditoriaProveedorId")?.value || "";
+    const sinProveedor = proveedorSeleccionado === "__SIN_PROVEEDOR__";
+    const proveedorId = sinProveedor ? "" : proveedorSeleccionado;
+
     if (!paginadorAuditoria) {
         paginadorAuditoria = TablaPaginada.crear({
             tabla: 'tablaAuditoriaStock',
             etiqueta: 'productos',
             mensajeVacio: 'No hay productos que coincidan con la búsqueda.',
             iconoVacio: 'bi-box-seam',
-            filasFijas: 10,          // la auditoria mantiene su numero de filas
-            url: ({ page, size, busqueda, almacenId }) =>
-                `/api/stock/auditoria-paginada/${almacenId}?page=${page}&size=${size}&busqueda=${busqueda}`,
-            filtros: { almacenId },
+            filasFijas: 10,
+            url: ({ page, size, busqueda, almacenId, proveedorId, sinProveedor }) => {
+                let url = `/api/stock/auditoria-paginada/${almacenId}?page=${page}&size=${size}&busqueda=${busqueda}`;
+                if (proveedorId) url += `&proveedorId=${encodeURIComponent(proveedorId)}`;
+                if (sinProveedor) url += '&sinProveedor=true';
+                return url;
+            },
+            filtros: { almacenId, proveedorId, sinProveedor },
             render: filaAuditoria,
             transformar: aplicarCambioPendiente,
             onDatos: (data) => {
-                // misma referencia que usa el paginador: al mutar una fila, pintar() la refleja
                 auditoriaProductosGlobal = paginadorAuditoria.contenido;
                 actualizarResumenAuditoriaStock(data.totalElements);
             }
@@ -90,7 +121,7 @@ function cargarAuditoriaStockPorAlmacen(almacenId) {
         return;
     }
 
-    paginadorAuditoria.filtrar({ almacenId });
+    paginadorAuditoria.filtrar({ almacenId, proveedorId, sinProveedor });
 }
 
 /** Sobrepone al dato del servidor lo que el usuario ya cambio en esta sesion. */

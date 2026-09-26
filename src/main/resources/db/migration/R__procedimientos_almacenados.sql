@@ -133,10 +133,12 @@ GO
 -- estan asignados al almacen auditado.
 -- ---------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.sp_stock_auditoria_paginado
-    @p_almacen_id BIGINT,
-    @p_busqueda   NVARCHAR(180),
-    @p_limit      INT,
-    @p_offset     INT
+    @p_almacen_id    BIGINT,
+    @p_busqueda      NVARCHAR(180),
+    @p_proveedor_id  BIGINT,
+    @p_sin_proveedor BIT,
+    @p_limit         INT,
+    @p_offset        INT
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -163,6 +165,13 @@ BEGIN
            OR p.nombre      LIKE @v_busqueda
            OR p.descripcion LIKE @v_busqueda
            OR c.nombre      LIKE @v_busqueda)
+      AND (
+            @p_sin_proveedor = 0
+            AND (@p_proveedor_id IS NULL OR @p_proveedor_id = 0 OR pr.id = @p_proveedor_id)
+          OR
+            @p_sin_proveedor = 1
+            AND pr.id IS NULL
+          )
     ORDER BY p.nombre ASC
     OFFSET @p_offset ROWS FETCH NEXT @p_limit ROWS ONLY
     OPTION (RECOMPILE);
@@ -460,6 +469,43 @@ BEGIN
       AND (ISNULL(@p_producto, N'') = N'' OR p.nombre LIKE @v_producto)
       AND (@p_almacen_id IS NULL OR @p_almacen_id = 0 OR a.id = @p_almacen_id)
     GROUP BY p.id, p.nombre, a.id, a.nombre, p.precio_actual
+    ORDER BY gasto_total DESC
+    OFFSET @p_offset ROWS FETCH NEXT @p_limit ROWS ONLY
+    OPTION (RECOMPILE);
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_gastos_proveedor_paginado
+    @p_desde      DATETIME2(6),
+    @p_hasta      DATETIME2(6),
+    @p_proveedor_id BIGINT,
+    @p_almacen_id BIGINT,
+    @p_limit      INT,
+    @p_offset     INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT
+        pr.id                                AS proveedor_id,
+        pr.nombre                            AS proveedor_nombre,
+        a.id                                 AS almacen_id,
+        a.nombre                             AS almacen_nombre,
+        SUM(m.cantidad)                      AS cantidad_salida,
+        SUM(m.cantidad * p.precio_actual)    AS gasto_total,
+        COUNT(DISTINCT p.id)                 AS productos_afectados,
+        COUNT(*) OVER ()                     AS total_registros
+    FROM dbo.movimientos m
+    INNER JOIN dbo.productos p ON p.id = m.producto_id
+    INNER JOIN dbo.almacenes a ON a.id = m.almacen_id
+    LEFT JOIN dbo.stock s ON s.producto_id = p.id AND s.almacen_id = m.almacen_id
+    LEFT JOIN dbo.proveedores pr ON pr.id = s.proveedor_id
+    WHERE m.tipo = N'SALIDA'
+      AND (@p_desde IS NULL OR m.fecha >= @p_desde)
+      AND (@p_hasta IS NULL OR m.fecha <= @p_hasta)
+      AND (@p_proveedor_id IS NULL OR @p_proveedor_id = 0 OR pr.id = @p_proveedor_id)
+      AND (@p_almacen_id IS NULL OR @p_almacen_id = 0 OR a.id = @p_almacen_id)
+    GROUP BY pr.id, pr.nombre, a.id, a.nombre
     ORDER BY gasto_total DESC
     OFFSET @p_offset ROWS FETCH NEXT @p_limit ROWS ONLY
     OPTION (RECOMPILE);

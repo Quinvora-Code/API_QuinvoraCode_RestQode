@@ -476,36 +476,39 @@ END
 GO
 
 CREATE OR ALTER PROCEDURE dbo.sp_gastos_proveedor_paginado
-    @p_desde      DATETIME2(6),
-    @p_hasta      DATETIME2(6),
+    @p_desde       DATETIME2(6),
+    @p_hasta       DATETIME2(6),
     @p_proveedor_id BIGINT,
-    @p_almacen_id BIGINT,
-    @p_limit      INT,
-    @p_offset     INT
+    @p_almacen_id  BIGINT,
+    @p_limit       INT,
+    @p_offset      INT
 AS
 BEGIN
     SET NOCOUNT ON;
 
     SELECT
-        pr.id                                AS proveedor_id,
-        pr.nombre                            AS proveedor_nombre,
-        a.id                                 AS almacen_id,
-        a.nombre                             AS almacen_nombre,
-        SUM(m.cantidad)                      AS cantidad_salida,
-        SUM(m.cantidad * p.precio_actual)    AS gasto_total,
-        COUNT(DISTINCT p.id)                 AS productos_afectados,
-        COUNT(*) OVER ()                     AS total_registros
+        COALESCE(pr.id, 0)                                  AS proveedor_id,
+        COALESCE(pr.nombre, N'Sin proveedor')               AS proveedor_nombre,
+        a.id                                               AS almacen_id,
+        a.nombre                                           AS almacen_nombre,
+        SUM(COALESCE(doc.importe_total,
+                     doc.cantidad * doc.precio_unitario,
+                     0))                                   AS gasto_total,
+        COUNT(DISTINCT oc.id)                              AS veces_compradas,
+        COUNT(DISTINCT doc.producto_id)                    AS productos_afectados,
+        COUNT(*) OVER ()                                   AS total_registros
     FROM dbo.movimientos m
-    INNER JOIN dbo.productos p ON p.id = m.producto_id
-    INNER JOIN dbo.almacenes a ON a.id = m.almacen_id
-    LEFT JOIN dbo.stock s ON s.producto_id = p.id AND s.almacen_id = m.almacen_id
-    LEFT JOIN dbo.proveedores pr ON pr.id = s.proveedor_id
-    WHERE m.tipo = N'SALIDA'
+    INNER JOIN dbo.ordenes_compra oc ON oc.id = m.orden_compra_id
+    LEFT JOIN dbo.proveedores pr ON pr.id = oc.proveedor_id
+    LEFT JOIN dbo.almacenes a ON a.id = oc.almacen_id
+    LEFT JOIN dbo.detalle_orden_compra doc ON doc.orden_compra_id = oc.id
+    WHERE m.tipo = N'INGRESO'
+      AND (oc.estado IS NULL OR oc.estado <> N'ANULADA')
       AND (@p_desde IS NULL OR m.fecha >= @p_desde)
       AND (@p_hasta IS NULL OR m.fecha <= @p_hasta)
-      AND (@p_proveedor_id IS NULL OR @p_proveedor_id = 0 OR pr.id = @p_proveedor_id)
+      AND (@p_proveedor_id IS NULL OR @p_proveedor_id = 0 OR COALESCE(pr.id, 0) = @p_proveedor_id)
       AND (@p_almacen_id IS NULL OR @p_almacen_id = 0 OR a.id = @p_almacen_id)
-    GROUP BY pr.id, pr.nombre, a.id, a.nombre
+    GROUP BY COALESCE(pr.id, 0), COALESCE(pr.nombre, N'Sin proveedor'), a.id, a.nombre
     ORDER BY gasto_total DESC
     OFFSET @p_offset ROWS FETCH NEXT @p_limit ROWS ONLY
     OPTION (RECOMPILE);

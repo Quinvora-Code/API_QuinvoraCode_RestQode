@@ -133,10 +133,11 @@ function renderTablaGastosProveedores(items) {
 
     items.forEach(item => {
         const tr = document.createElement('tr');
+        const vecesCompradas = Number(item.vecesCompradas ?? item.veces_compradas ?? 0);
         tr.innerHTML = `
             <td class="text-start fw-semibold">${escapeHtmlGastos(item.proveedorNombre || 'Sin proveedor')}</td>
             <td>${escapeHtmlGastos(item.almacenNombre || '-')}</td>
-            <td>${Number(item.cantidadSalida || 0)}</td>
+            <td>${vecesCompradas}</td>
             <td>${formatearMonedaGastos(item.totalGasto)}</td>
             <td>${Number(item.productosAfectados || 0)}</td>
             <td><button class="btn btn-sm btn-outline-primary" onclick="verProveedor(${item.proveedorId || 0})">Ver</button></td>

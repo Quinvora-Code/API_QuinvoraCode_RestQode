@@ -103,7 +103,7 @@ public class ReporteController {
 
             resultado.getContent().forEach(fila -> {
                 fila.put("totalGasto", fila.remove("gastoTotal"));
-                fila.put("cantidadSalida", fila.remove("cantidadSalida"));
+                fila.put("vecesCompradas", fila.getOrDefault("vecesCompradas", fila.get("veces_compradas")));
                 fila.put("productosAfectados", fila.getOrDefault("productosAfectados", fila.get("productos_afectados")));
             });
 

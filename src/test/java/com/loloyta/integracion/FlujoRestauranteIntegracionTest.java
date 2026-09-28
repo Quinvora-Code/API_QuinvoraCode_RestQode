@@ -130,6 +130,8 @@ class FlujoRestauranteIntegracionTest {
         assertEquals("Modern_Spanish_100_CI_AI", jdbc.queryForObject(
                 "SELECT CAST(DATABASEPROPERTYEX(DB_NAME(), 'Collation') AS NVARCHAR(128))", String.class),
                 "Collation sin distinguir mayusculas ni tildes");
+        assertEquals("America/Lima", java.util.TimeZone.getDefault().getID(),
+                "Las fechas se guardan en hora de Peru, no en la del servidor");
 
         // ---------- 2. Configuracion: descontar insumos del almacen de cocina ----------
         parametro("inventario.descontar_por_receta", "true");

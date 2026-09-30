@@ -130,6 +130,11 @@ public class VistaController {
         return "gastos-productos";
     }
 
+    @GetMapping("/gastos-proveedores")
+    public String gastosProveedores() {
+        return "gastos-proveedores";
+    }
+
     @GetMapping("/perfil")
     public String perfil() {
         return "perfil";

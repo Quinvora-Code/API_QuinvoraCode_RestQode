@@ -14,6 +14,7 @@ const permisosPorRuta = {
     "/usuarios": "USUARIOS_VER",
     "/roles": "ROLES_VER",
     "/gastos-productos": "GASTOSPRODUCTOS_VER",
+    "/gastos-proveedores": "GASTOSPROVEEDORES_VER",
     "/reportes": "STOCK_VER",
     "/ventas-restaurante": "VENTAS_VER",
     "/admin/carta/carta": "CARTA_VER",
@@ -211,15 +212,17 @@ function cargar(event, url, element = null) {
 				if (url.includes("stock-auditoria") && typeof initStockAuditoria === "function") initStockAuditoria();
 				
 				// Reportes - cargar script dinámicamente
-				if (url.includes("gastos-productos")) {
+				if (url.includes("gastos-productos") || url.includes("gastos-proveedores")) {
+					const nombreScript = url.includes("gastos-proveedores") ? 'gastos-proveedores.js' : 'gastos-productos.js';
 					const script = document.createElement('script');
-					script.src = '/js/gastos-productos.js';
+					script.src = '/js/' + nombreScript;
 					script.onload = () => {
 						setTimeout(() => {
-							if (typeof initGastosProductos === "function") initGastosProductos();
+							if (url.includes("gastos-proveedores") && typeof initGastosProveedores === "function") initGastosProveedores();
+							if (url.includes("gastos-productos") && typeof initGastosProductos === "function") initGastosProductos();
 						}, 200);
 					};
-					script.onerror = (e) => console.error('Error cargando gastos-productos.js:', e);
+					script.onerror = (e) => console.error('Error cargando script de reportes:', e);
 					document.head.appendChild(script);
 				}
 				

@@ -51,17 +51,60 @@ public class ReporteController {
                 idAlmacen = Long.valueOf(almacenId);
             }
 
-            // Una sola llamada al SP resuelve pagina + total (antes eran dos consultas)
             PaginaDto<Map<String, Object>> resultado = spPaginacion.paginar(
                     "sp_gastos_productos_paginado", page, size,
                     desde, hasta,
                     "TODOS".equals(productoNombre) ? "" : productoNombre,
                     idAlmacen);
 
-            // Se conservan los nombres de campo que ya consume la vista
             resultado.getContent().forEach(fila -> {
                 fila.put("totalGasto", fila.remove("gastoTotal"));
                 fila.put("totalCantidad", fila.remove("cantidadSalida"));
+            });
+
+            return ResponseEntity.ok(resultado);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.badRequest().body("ERROR DEL SERVIDOR: " + e.getMessage());
+        }
+    }
+
+    @GetMapping("/gastos-proveedores")
+    public ResponseEntity<?> gastosPorProveedor(
+            @RequestParam(required = false) String fechaDesde,
+            @RequestParam(required = false) String fechaHasta,
+            @RequestParam(required = false) Long proveedorId,
+            @RequestParam(required = false) String almacenId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        try {
+            LocalDateTime desde = parseFecha(fechaDesde, false);
+            if (desde == null) {
+                desde = LocalDateTime.of(1970, 1, 1, 0, 0);
+            }
+
+            LocalDateTime hasta = parseFecha(fechaHasta, true);
+            if (hasta == null) {
+                hasta = LocalDateTime.of(2100, 12, 31, 23, 59, 59);
+            }
+
+            Long idAlmacen = 0L;
+            if (almacenId != null && !almacenId.trim().isEmpty() && !almacenId.equals("null")) {
+                idAlmacen = Long.valueOf(almacenId);
+            }
+
+            PaginaDto<Map<String, Object>> resultado = spPaginacion.paginar(
+                    "sp_gastos_proveedor_paginado", page, size,
+                    desde, hasta,
+                    SpPaginacionRepository.idOpcional(proveedorId),
+                    idAlmacen);
+
+            resultado.getContent().forEach(fila -> {
+                fila.put("totalGasto", fila.remove("gastoTotal"));
+                fila.put("vecesCompradas", fila.getOrDefault("vecesCompradas", fila.get("veces_compradas")));
+                fila.put("productosAfectados", fila.getOrDefault("productosAfectados", fila.get("productos_afectados")));
             });
 
             return ResponseEntity.ok(resultado);

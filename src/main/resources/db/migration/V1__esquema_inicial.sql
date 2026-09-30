@@ -1073,6 +1073,7 @@ INSERT INTO dbo.[permisos] ([accion], [activo], [codigo], [descripcion], [modulo
 (N'VER', 1, N'CONFIGURACION_VER',   N'Configurar empresa, sedes, series y parametros',       N'Sistema',            SYSDATETIME()),
 (N'VER', 1, N'AUDITORIA_VER',       N'Consultar la auditoria de cambios',                    N'Sistema',            SYSDATETIME()),
 (N'VER', 1, N'SESIONES_VER',        N'Ver y cerrar sesiones activas',                        N'Sistema',            SYSDATETIME()),
-(N'VER', 1, N'REPORTES_VER',        N'Acceder al centro de reportes',                        N'Reportes',           SYSDATETIME()),
-(N'VER', 1, N'GASTOSPRODUCTOS_VER', N'Ver el reporte de gastos por producto',                N'Reportes',           SYSDATETIME()),
-(N'VER', 1, N'DASHBOARD_VER',       N'Ver el panel de inicio',                               N'Inicio',             SYSDATETIME());
+(N'VER', 1, N'REPORTES_VER',          N'Acceder al centro de reportes',                        N'Reportes',           SYSDATETIME()),
+(N'VER', 1, N'GASTOSPRODUCTOS_VER',   N'Ver el reporte de gastos por producto',                N'Reportes',           SYSDATETIME()),
+(N'VER', 1, N'GASTOSPROVEEDORES_VER', N'Ver el reporte de gastos por proveedor',             N'Reportes',           SYSDATETIME()),
+(N'VER', 1, N'DASHBOARD_VER',         N'Ver el panel de inicio',                               N'Inicio',             SYSDATETIME());

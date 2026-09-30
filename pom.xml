@@ -6,7 +6,8 @@
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
 		<version>4.0.3</version>
-		<relativePath/> </parent>
+		<relativePath/>
+	</parent>
 	<groupId>com.loloyta</groupId>
 	<artifactId>System-Loloyta</artifactId>
 	<version>0.0.1-SNAPSHOT</version>

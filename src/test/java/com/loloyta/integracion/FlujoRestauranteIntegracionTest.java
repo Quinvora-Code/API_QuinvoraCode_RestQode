@@ -122,11 +122,15 @@ class FlujoRestauranteIntegracionTest {
     @Test
     void cicloCompletoDeUnaCuenta() throws Exception {
         // ---------- 1. Instalacion desde cero ----------
-        assertEquals(3, jdbc.queryForObject(
+        assertEquals(4, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history WHERE version IS NOT NULL AND success = 1", Integer.class),
-                "Deben aplicarse V1 (esquema), V2 (reposicion sugerida) y V3 (proveedor por producto) sobre la base vacia");
-        assertEquals(26, jdbc.queryForObject("SELECT COUNT(*) FROM sys.procedures WHERE name LIKE 'sp[_]%'", Integer.class),
-                "Deben instalarse los 26 procedimientos almacenados");
+                "Deben aplicarse V1 (esquema), V2 (reposicion), V3 (proveedor por producto) y V4 (permiso) sobre la base vacia");
+        // V1 no se puede tocar nunca mas: produccion ya la aplico con este checksum
+        assertEquals(1353826602L, jdbc.queryForObject(
+                "SELECT checksum FROM flyway_schema_history WHERE version = '1'", Long.class),
+                "V1 es inmutable: si cambia, Flyway se niega a arrancar en produccion");
+        assertEquals(27, jdbc.queryForObject("SELECT COUNT(*) FROM sys.procedures WHERE name LIKE 'sp[_]%'", Integer.class),
+                "Deben instalarse los 27 procedimientos almacenados");
         assertEquals("Modern_Spanish_100_CI_AI", jdbc.queryForObject(
                 "SELECT CAST(DATABASEPROPERTYEX(DB_NAME(), 'Collation') AS NVARCHAR(128))", String.class),
                 "Collation sin distinguir mayusculas ni tildes");

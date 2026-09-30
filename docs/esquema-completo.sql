@@ -15,7 +15,7 @@
    1. Ejecuta docs/instalacion-inicial.sql: catalogos base, permisos, rol
       ADMINISTRADOR y el usuario admin.
    2. Inicia la aplicacion apuntando a esta base. Flyway reconoce el esquema
-      (queda marcado en la version 3) y solo crea los 26 procedimientos almacenados.
+      (queda marcado en la version 4) y solo crea los procedimientos almacenados.
 
    CONVENCIONES
    - Textos en NVARCHAR (tildes y enies), fechas en DATETIME2, booleanos en BIT.
@@ -1040,7 +1040,7 @@ CREATE INDEX [fk_movimientos_proveedor] ON dbo.[movimientos] ([proveedor_id]);
 
 -- ---------------------------------------------------------------------
 --  CONTROL DE VERSIONES (Flyway)
---  Deja la base marcada en la version 3, que es la estructura de arriba.
+--  Deja la base marcada en la version 4, que es la estructura de arriba.
 --  Asi la aplicacion no intenta volver a crear lo que ya existe y solo
 --  instala los procedimientos almacenados al iniciar.
 -- ---------------------------------------------------------------------
@@ -1063,4 +1063,4 @@ CREATE INDEX [flyway_schema_history_s_idx] ON dbo.[flyway_schema_history] ([succ
 INSERT INTO dbo.[flyway_schema_history]
     ([installed_rank], [version], [description], [type], [script], [checksum], [installed_by], [execution_time], [success])
 VALUES
-    (1, N'3', N'Esquema creado con esquema-completo.sql', N'BASELINE', N'Esquema creado con esquema-completo.sql', NULL, SUSER_SNAME(), 0, 1);
+    (1, N'4', N'Esquema creado con esquema-completo.sql', N'BASELINE', N'Esquema creado con esquema-completo.sql', NULL, SUSER_SNAME(), 0, 1);

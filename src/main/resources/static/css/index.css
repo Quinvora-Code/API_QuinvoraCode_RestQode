@@ -1208,7 +1208,7 @@ topbar-nav-link[data-permiso] {
 
 /* Marca y Logo */
 .sidebar-brand {
-    height: 70px;
+    height: 100px;
     display: flex;
     align-items: center;
     padding: 0 20px;
@@ -1216,8 +1216,21 @@ topbar-nav-link[data-permiso] {
     overflow: hidden;
     white-space: nowrap;
 }
-.sidebar-logo { width: 35px; height: 35px; border-radius: 50%; object-fit: cover; margin-right: 10px; }
-.sidebar-brand-text { font-weight: 700; font-size: 1.1rem; color: var(--sidebar-active); }
+.sidebar-logo {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin-right: 10px;
+}
+
+.sidebar-brand-text {
+    font-weight: 500;
+    font-size: 1.5rem;
+    color: var(--sidebar-active);
+    letter-spacing: 2px;
+
+}
 
 /* Contenedor del Menú */
 .sidebar-menu-container {

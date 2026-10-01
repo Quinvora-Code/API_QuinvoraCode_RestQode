@@ -27,6 +27,9 @@ import java.util.Map;
 @RequestMapping("/api/reportes/centro")
 public class ReporteCentroController {
 
+    /** Sin este permiso no se entra al centro de reportes, tenga lo que tenga el rol. */
+    private static final String PERMISO_BASE = "REPORTES_VER";
+
     @Autowired
     private SpPaginacionRepository spPaginacion;
 
@@ -39,6 +42,7 @@ public class ReporteCentroController {
     /** Catalogo de reportes disponibles: alimenta el selector de la vista. */
     @GetMapping("/catalogo")
     public List<Map<String, Object>> catalogo() {
+        autorizacionService.validarPermiso(PERMISO_BASE);
         return List.of(
                 Map.of("id", "inventario",
                         "nombre", "Inventario valorizado",
@@ -88,6 +92,9 @@ public class ReporteCentroController {
             @RequestParam(required = false) String busqueda,
             @RequestParam(required = false) String subtipo) {
 
+        // Entrar al centro de reportes y ver ese reporte en concreto son dos
+        // permisos distintos: hacen falta los dos.
+        autorizacionService.validarPermiso(PERMISO_BASE);
         autorizacionService.validarPermiso(permisoDe(tipo));
 
         LocalDateTime inicio = inicioDelDia(desde);
@@ -129,6 +136,9 @@ public class ReporteCentroController {
             @RequestParam(required = false) String busqueda,
             @RequestParam(required = false) String subtipo) {
 
+        // Entrar al centro de reportes y ver ese reporte en concreto son dos
+        // permisos distintos: hacen falta los dos.
+        autorizacionService.validarPermiso(PERMISO_BASE);
         autorizacionService.validarPermiso(permisoDe(tipo));
 
         LocalDateTime inicio = inicioDelDia(desde);

@@ -12,7 +12,7 @@ public interface UsuarioService {
 
     UsuarioResponse actualizarComoAdministrador(Long id, Long rolId, String nombre, String apellido,
             String correo, String dni, String telefono,
-            String username, Boolean activo,
+            String username, String password, Boolean activo,
             Boolean puedeSalidaEntreAlmacenes,
             java.util.List<Long> almacenIds);
 

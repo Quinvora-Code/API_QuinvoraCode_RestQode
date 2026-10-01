@@ -51,7 +51,7 @@ public class UsuarioServiceImpl implements UsuarioService {
     @Override
     public UsuarioResponse actualizarComoAdministrador(Long id, Long rolId, String nombre, String apellido,
                                                        String correo, String dni, String telefono,
-                                                       String username, Boolean activo,
+                                                       String username, String password, Boolean activo,
                                                        Boolean puedeSalidaEntreAlmacenes,
                                                        List<Long> almacenIds) {
 
@@ -88,6 +88,12 @@ public class UsuarioServiceImpl implements UsuarioService {
         
         usuario.setPuedeSalidaEntreAlmacenes(puedeSalidaEntreAlmacenes != null ? puedeSalidaEntreAlmacenes : true);
         usuario.setAlmacenes(almacenesAsignados);
+
+        // La clave solo se toca si el administrador escribio una nueva:
+        // dejar el campo vacio significa "conservar la actual".
+        if (password != null && !password.isBlank()) {
+            usuario.setPassword(passwordEncoder.encode(password));
+        }
 
         return toResponse(usuarioRepository.save(usuario));
     }

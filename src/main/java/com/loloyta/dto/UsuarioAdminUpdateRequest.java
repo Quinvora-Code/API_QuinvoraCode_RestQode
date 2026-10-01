@@ -10,10 +10,15 @@ public class UsuarioAdminUpdateRequest {
     private String dni;
     private String telefono;
     private String username;
+    /** Solo se usa cuando el administrador quiere cambiarla; vacia deja la actual. */
+    private String password;
     private Boolean activo;
     private Long rolId;
     private Boolean puedeSalidaEntreAlmacenes;
     private List<Long> almacenIds;
+
+    public String getPassword() { return password; }
+    public void setPassword(String password) { this.password = password; }
 
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }

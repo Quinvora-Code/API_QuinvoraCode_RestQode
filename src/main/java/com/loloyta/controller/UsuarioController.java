@@ -69,6 +69,7 @@ public class UsuarioController {
     	        request.getDni(),
     	        request.getTelefono(),
     	        request.getUsername(),
+    	        request.getPassword(),
     	        request.getActivo(),
     	        request.getPuedeSalidaEntreAlmacenes(),
     	        request.getAlmacenIds()

@@ -113,11 +113,44 @@ async function guardarReserva() {
     }
 }
 
+// Lo que ve el usuario al cambiar el estado de una reserva.
+// Las dos que cierran la reserva se confirman; las otras son reversibles.
+const AVISO_RESERVA = {
+    CONFIRMADA: { hecho: 'Reserva confirmada.' },
+    SENTADA:    { hecho: 'Se registró la llegada del cliente.' },
+    NO_ASISTIO: { hecho: 'Marcada como no asistió.',
+                  pregunta: '¿Marcar que el cliente no asistió?',
+                  detalle: 'La reserva se cierra y la mesa queda libre.',
+                  boton: 'Sí, no asistió' },
+    CANCELADA:  { hecho: 'Reserva cancelada.',
+                  pregunta: '¿Cancelar la reserva?',
+                  detalle: 'La reserva se cierra y la mesa queda libre.',
+                  boton: 'Sí, cancelar' }
+};
+
 async function cambiarEstadoReserva(id, estado) {
+    const aviso = AVISO_RESERVA[estado] || {};
+
+    if (aviso.pregunta) {
+        const confirmacion = await Swal.fire({
+            title: aviso.pregunta,
+            text: aviso.detalle,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: aviso.boton,
+            cancelButtonText: 'Volver',
+            reverseButtons: true,
+            focusCancel: true
+        });
+
+        if (!confirmacion.isConfirmed) return;
+    }
+
     try {
         const res = await fetch(`/api/reservas/${id}/estado`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ estado }) });
         if (!res.ok) throw new Error(await res.text());
         paginadorReservas.recargar();
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: aviso.hecho || 'Reserva actualizada.', showConfirmButton: false, timer: 1800 });
     } catch (error) {
         Swal.fire({ icon: 'error', title: 'No se pudo actualizar', text: error.message });
     }

@@ -44,6 +44,7 @@ async function cerrarSesionRemota(id) {
     if (!ok.isConfirmed) return;
     const res = await fetch(`/api/sesiones/${id}/cerrar`, { method: 'POST' });
     if (!res.ok) Swal.fire({ icon: 'error', title: 'Sesión', text: await res.text() });
+    else Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Sesión cerrada', showConfirmButton: false, timer: 1400 });
     cargarSesiones();
 }
 

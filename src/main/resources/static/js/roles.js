@@ -18,7 +18,7 @@
         const res = await fetch("/api/roles", { credentials: "include" });
 
         if (!res.ok) {
-            alert("No se pudieron cargar los roles.");
+            mostrarErrorRol(await leerMensajeErrorRol(res) || "No se pudieron cargar los roles.");
             return;
         }
 
@@ -99,7 +99,7 @@
         });
 
         if (!res.ok) {
-            alert("No se pudieron cargar los permisos del rol.");
+            mostrarErrorRol("No se pudieron cargar los permisos del rol.");
             return;
         }
 
@@ -164,60 +164,95 @@
 
     async function guardarPermisosRol() {
         if (!rolSeleccionadoId || !rolSeleccionado) {
-            alert("Selecciona un rol primero.");
+            mostrarInfoRol("Selecciona un rol primero.");
             return;
         }
 
 		const esRolProtegido = ["ADMINISTRADOR"].includes(String(rolSeleccionado.nombre || "").toUpperCase());
 		if (esRolProtegido) {
-		    alert("No se pueden modificar los permisos de este rol.");
+		    mostrarInfoRol("No se pueden modificar los permisos de este rol.");
 		    return;
 		}
 
         const checks = document.querySelectorAll(".permiso-check:checked");
         const ids = [...checks].map(c => Number(c.value));
 
-        const res = await fetch(`/api/permisos/rol/${rolSeleccionadoId}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({
-                permisoIds: ids
-            })
-        });
+        // Cambiar permisos afecta a todos los que tengan el rol, no solo a uno
+        const ok = await confirmarSwalRol(
+            "¿Guardar los permisos?",
+            ids.length === 0
+                ? `El rol ${rolSeleccionado.nombre} se quedará sin ningún permiso: quien lo tenga no podrá entrar a ninguna sección.`
+                : `El rol ${rolSeleccionado.nombre} quedará con ${ids.length} permiso(s). El cambio afecta a todos los usuarios que lo tengan asignado.`,
+            "Sí, guardar");
 
-        if (!res.ok) {
-            alert("No se pudo guardar.");
-            return;
+        if (!ok) return;
+
+        try {
+            mostrarCargandoRol("Guardando permisos...");
+
+            const res = await fetch(`/api/permisos/rol/${rolSeleccionadoId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({
+                    permisoIds: ids
+                })
+            });
+
+            if (!res.ok) {
+                throw new Error(await leerMensajeErrorRol(res) || "No se pudo guardar.");
+            }
+
+            await cargarPermisosPorRol(rolSeleccionadoId, false);
+            mostrarExitoRol("Permisos actualizados correctamente.");
+        } catch (error) {
+            cerrarCargandoRol();
+            mostrarErrorRol(error.message || "No se pudo guardar.");
         }
-
-        await cargarPermisosPorRol(rolSeleccionadoId, false);
-        alert("Permisos actualizados correctamente.");
     }
 
     async function guardarNombreRol() {
         if (!rolSeleccionadoId || !rolSeleccionado) {
-            alert("Selecciona un rol primero.");
+            mostrarInfoRol("Selecciona un rol primero.");
             return;
         }
 
         const nombre = document.getElementById("nombreRolInput")?.value?.trim();
 
         if (!nombre) {
-            alert("Ingresa un nombre válido.");
+            mostrarInfoRol("Ingresa un nombre válido.");
             return;
         }
 
-        const res = await fetch(`/api/roles/${rolSeleccionadoId}/nombre`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({ nombre })
-        });
+        if (nombre === rolSeleccionado.nombre) {
+            mostrarInfoRol("El nombre no ha cambiado.");
+            return;
+        }
 
-        if (!res.ok) {
-            const text = await res.text();
-            alert(text || "No se pudo actualizar el nombre del rol.");
+        const ok = await confirmarSwalRol(
+            "¿Renombrar el rol?",
+            `"${rolSeleccionado.nombre}" pasará a llamarse "${nombre}".`,
+            "Sí, renombrar");
+
+        if (!ok) return;
+
+        let res;
+        try {
+            mostrarCargandoRol("Renombrando el rol...");
+
+            res = await fetch(`/api/roles/${rolSeleccionadoId}/nombre`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({ nombre })
+            });
+
+            if (!res.ok) {
+                throw new Error(await leerMensajeErrorRol(res) || "No se pudo actualizar el nombre del rol.");
+            }
+        } catch (error) {
+            cerrarCargandoRol();
+            mostrarErrorRol(error.message || "No se pudo actualizar el nombre del rol.");
             return;
         }
 
@@ -238,7 +273,7 @@
             subtitulo.textContent = `Configurando permisos para el rol ${actualizado.nombre}.`;
         }
 
-        alert("Nombre del rol actualizado correctamente.");
+        mostrarExitoRol("Nombre del rol actualizado correctamente.");
     }
 
     function abrirModalRol() {
@@ -289,6 +324,88 @@
 
         if (btn) {
             btn.click();
+        }
+
+        mostrarExitoRol(`Rol "${data.nombre}" creado correctamente.`);
+    }
+
+    /* -----------------------------------------------------------------
+     *  Avisos
+     *  Lo que se escribe en el modal de "nuevo rol" se avisa dentro del
+     *  propio modal; el resto usa SweetAlert como todo el sistema.
+     * --------------------------------------------------------------- */
+
+    function mostrarCargandoRol(titulo = "Procesando...") {
+        Swal.fire({
+            title: titulo,
+            text: "Por favor espera",
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            showConfirmButton: false,
+            didOpen: () => Swal.showLoading()
+        });
+    }
+
+    function cerrarCargandoRol() {
+        Swal.close();
+    }
+
+    function mostrarExitoRol(mensaje = "Operación realizada correctamente") {
+        Swal.fire({
+            title: "¡Buen trabajo!",
+            text: mensaje,
+            icon: "success",
+            timer: 1800,
+            showConfirmButton: false
+        });
+    }
+
+    function mostrarErrorRol(mensaje = "Ocurrió un error") {
+        Swal.fire({
+            title: "Error",
+            text: mensaje,
+            icon: "error",
+            confirmButtonText: "Entendido"
+        });
+    }
+
+    function mostrarInfoRol(mensaje = "Verifica la información") {
+        Swal.fire({
+            title: "Atención",
+            text: mensaje,
+            icon: "warning",
+            confirmButtonText: "Entendido"
+        });
+    }
+
+    async function confirmarSwalRol(titulo, texto, confirmText = "Sí, continuar") {
+        const result = await Swal.fire({
+            title: titulo,
+            text: texto,
+            icon: "question",
+            showCancelButton: true,
+            confirmButtonText: confirmText,
+            cancelButtonText: "Volver",
+            reverseButtons: true,
+            focusCancel: true
+        });
+
+        return result.isConfirmed;
+    }
+
+    /** El servidor responde el error en texto plano, no en JSON. */
+    async function leerMensajeErrorRol(response) {
+        try {
+            const texto = await response.text();
+            if (!texto) return null;
+            try {
+                const data = JSON.parse(texto);
+                return data?.message || data?.error || texto;
+            } catch {
+                return texto;
+            }
+        } catch {
+            return null;
         }
     }
 

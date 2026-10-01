@@ -2,6 +2,7 @@ package com.loloyta.controller;
 
 import com.loloyta.dto.PaginaDto;
 import com.loloyta.repository.SpPaginacionRepository;
+import com.loloyta.service.AutorizacionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,6 +23,9 @@ public class ReporteController {
     @Autowired
     private SpPaginacionRepository spPaginacion;
 
+    @Autowired
+    private AutorizacionService autorizacionService;
+
     @GetMapping("/gastos-productos")
     public ResponseEntity<?> gastosPorProducto(
             @RequestParam(required = false) String fechaDesde,
@@ -30,6 +34,8 @@ public class ReporteController {
             @RequestParam(required = false) String almacenId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
+
+        autorizacionService.validarPermiso("GASTOSPRODUCTOS_VER");
 
         try {
             LocalDateTime desde = parseFecha(fechaDesde, false);
@@ -78,6 +84,8 @@ public class ReporteController {
             @RequestParam(required = false) String almacenId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
+
+        autorizacionService.validarPermiso("GASTOSPROVEEDORES_VER");
 
         try {
             LocalDateTime desde = parseFecha(fechaDesde, false);

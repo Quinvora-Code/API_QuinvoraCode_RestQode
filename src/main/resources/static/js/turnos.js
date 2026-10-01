@@ -136,11 +136,40 @@ async function guardarTurno() {
     }
 }
 
+// Marcar una ausencia se confirma: queda en el historial del trabajador.
+// Entrada y salida se registran directo, que es lo que se hace a diario.
+const AVISO_TURNO = {
+    entrada: { hecho: 'Entrada registrada.' },
+    salida:  { hecho: 'Salida registrada.' },
+    ausente: { hecho: 'Turno marcado como ausencia.',
+               pregunta: '¿Marcar ausencia?',
+               detalle: 'Queda registrado en el historial del trabajador.',
+               boton: 'Sí, marcar ausencia' }
+};
+
 async function accionTurno(id, accion) {
+    const aviso = AVISO_TURNO[accion] || {};
+
+    if (aviso.pregunta) {
+        const confirmacion = await Swal.fire({
+            title: aviso.pregunta,
+            text: aviso.detalle,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: aviso.boton,
+            cancelButtonText: 'Volver',
+            reverseButtons: true,
+            focusCancel: true
+        });
+
+        if (!confirmacion.isConfirmed) return;
+    }
+
     try {
         const res = await fetch(`/api/turnos/${id}/${accion}`, { method: 'POST' });
         if (!res.ok) throw new Error(await res.text());
         paginadorTurnos.recargar();
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: aviso.hecho || 'Turno actualizado.', showConfirmButton: false, timer: 1800 });
     } catch (error) {
         Swal.fire({ icon: 'error', title: 'Turno', text: error.message });
     }

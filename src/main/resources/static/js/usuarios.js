@@ -160,7 +160,7 @@ async function editarUsuario(id) {
 
     const res = await fetch(`/api/usuarios/${id}`, { credentials: "include" });
     if (!res.ok) {
-        alert("No se pudo cargar el usuario.");
+        mostrarErrorUsuario(await leerMensajeErrorUsuario(res) || "No se pudo cargar el usuario.");
         return;
     }
 
@@ -212,6 +212,9 @@ async function guardarUsuario() {
 	};
 
     try {
+        ocultarAlertaUsuario();
+        mostrarCargandoUsuario(id ? "Guardando cambios..." : "Creando usuario...");
+
         let res;
 
         if (!id) {
@@ -230,32 +233,55 @@ async function guardarUsuario() {
             });
         }
 
-        const text = await res.text();
-        const data = text ? JSON.parse(text) : null;
-
         if (!res.ok) {
-            throw new Error(data?.message || data?.error || "No se pudo guardar el usuario.");
+            throw new Error(await leerMensajeErrorUsuario(res) || "No se pudo guardar el usuario.");
         }
 
+        const cambioClave = Boolean(payload.password);
         modalUsuario.hide();
         await cargarUsuarios();
+
+        mostrarExitoUsuario(id
+            ? (cambioClave ? "Usuario actualizado y contraseña cambiada." : "Usuario actualizado correctamente.")
+            : "Usuario creado correctamente.");
     } catch (error) {
+        cerrarCargandoUsuario();
+        // El mensaje se deja dentro del modal, que sigue abierto con los datos escritos
         mostrarAlertaUsuario(error.message || "No se pudo guardar el usuario.");
     }
 }
 
 async function cambiarEstadoUsuario(id, activo) {
-    const res = await fetch(`/api/usuarios/${id}/estado?activo=${activo}`, {
-        method: "PATCH",
-        credentials: "include"
-    });
+    const usuario = usuariosGlobal.find(u => String(u.id) === String(id));
+    const nombre = usuario ? `${usuario.nombre || ""} ${usuario.apellido || ""}`.trim() : "este usuario";
 
-    if (!res.ok) {
-        alert("No se pudo actualizar el estado.");
-        return;
+    const ok = await confirmarSwalUsuario(
+        activo ? "¿Activar el usuario?" : "¿Desactivar el usuario?",
+        activo
+            ? `${nombre} volverá a poder iniciar sesión.`
+            : `${nombre} no podrá iniciar sesión hasta que lo actives de nuevo.`,
+        activo ? "Sí, activar" : "Sí, desactivar");
+
+    if (!ok) return;
+
+    try {
+        mostrarCargandoUsuario(activo ? "Activando usuario..." : "Desactivando usuario...");
+
+        const res = await fetch(`/api/usuarios/${id}/estado?activo=${activo}`, {
+            method: "PATCH",
+            credentials: "include"
+        });
+
+        if (!res.ok) {
+            throw new Error(await leerMensajeErrorUsuario(res) || "No se pudo actualizar el estado.");
+        }
+
+        await cargarUsuarios();
+        mostrarExitoUsuario(activo ? "Usuario activado." : "Usuario desactivado.");
+    } catch (error) {
+        cerrarCargandoUsuario();
+        mostrarErrorUsuario(error.message || "No se pudo actualizar el estado.");
     }
-
-    await cargarUsuarios();
 }
 
 function configurarBuscadorUsuarios() {
@@ -270,6 +296,78 @@ function configurarBuscadorUsuarios() {
 const buscarUsuariosEnServidor = conRetardo((texto) => {
     paginadorUsuarios?.buscar(texto);
 });
+
+/* ---------------------------------------------------------------------
+ *  Avisos
+ *  Los errores de validacion del formulario se quedan dentro del modal,
+ *  para no tapar lo que el usuario acaba de escribir. Todo lo demas usa
+ *  SweetAlert, igual que el resto del sistema.
+ * ------------------------------------------------------------------- */
+
+function mostrarCargandoUsuario(titulo = "Procesando...") {
+    Swal.fire({
+        title: titulo,
+        text: "Por favor espera",
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false,
+        didOpen: () => Swal.showLoading()
+    });
+}
+
+function cerrarCargandoUsuario() {
+    Swal.close();
+}
+
+function mostrarExitoUsuario(mensaje = "Operación realizada correctamente") {
+    Swal.fire({
+        title: "¡Buen trabajo!",
+        text: mensaje,
+        icon: "success",
+        timer: 1800,
+        showConfirmButton: false
+    });
+}
+
+function mostrarErrorUsuario(mensaje = "Ocurrió un error") {
+    Swal.fire({
+        title: "Error",
+        text: mensaje,
+        icon: "error",
+        confirmButtonText: "Entendido"
+    });
+}
+
+async function confirmarSwalUsuario(titulo, texto, confirmText = "Sí, continuar") {
+    const result = await Swal.fire({
+        title: titulo,
+        text: texto,
+        icon: "question",
+        showCancelButton: true,
+        confirmButtonText: confirmText,
+        cancelButtonText: "Volver",
+        reverseButtons: true,
+        focusCancel: true
+    });
+
+    return result.isConfirmed;
+}
+
+/** El servidor responde el error en texto plano, no en JSON. */
+async function leerMensajeErrorUsuario(response) {
+    try {
+        const texto = await response.text();
+        if (!texto) return null;
+        try {
+            const data = JSON.parse(texto);
+            return data?.message || data?.error || texto;
+        } catch {
+            return texto;
+        }
+    } catch {
+        return null;
+    }
+}
 
 function mostrarAlertaUsuario(msg) {
     const box = document.getElementById("usuarioAlert");

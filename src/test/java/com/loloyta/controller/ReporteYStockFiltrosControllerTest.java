@@ -2,6 +2,7 @@ package com.loloyta.controller;
 
 import com.loloyta.dto.PaginaDto;
 import com.loloyta.repository.SpPaginacionRepository;
+import com.loloyta.service.AutorizacionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,6 +28,10 @@ class ReporteYStockFiltrosControllerTest {
     @Mock
     private SpPaginacionRepository spPaginacionRepository;
 
+    /** El reporte exige permiso; el simulado lo concede sin hacer nada. */
+    @Mock
+    private AutorizacionService autorizacionService;
+
     private StockController stockController;
     private ReporteController reporteController;
 
@@ -36,6 +41,7 @@ class ReporteYStockFiltrosControllerTest {
         reporteController = new ReporteController();
         ReflectionTestUtils.setField(stockController, "spPaginacion", spPaginacionRepository);
         ReflectionTestUtils.setField(reporteController, "spPaginacion", spPaginacionRepository);
+        ReflectionTestUtils.setField(reporteController, "autorizacionService", autorizacionService);
     }
 
     @Test
@@ -68,6 +74,7 @@ class ReporteYStockFiltrosControllerTest {
         );
 
         assertEquals(200, response.getStatusCode().value());
+        verify(autorizacionService).validarPermiso("GASTOSPROVEEDORES_VER");
         verify(spPaginacionRepository).paginar(
                 anyString(), anyInt(), anyInt(), any(), any(), any(), any());
     }

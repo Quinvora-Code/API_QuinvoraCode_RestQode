@@ -178,25 +178,44 @@ function rehacer() {
     }
 }
 
-function restablecer() {
-    if(confirm("¿Descartar todos los cambios no guardados?")) cargarMesasAdmin();
+async function restablecer() {
+    const ok = await confirmarSwalPlano(
+        "¿Descartar los cambios?",
+        "El plano volverá a como estaba la última vez que se guardó.",
+        "Sí, descartar");
+
+    if (ok) cargarMesasAdmin();
 }
 
-function cancelarTodo() {
-    if(confirm("¿Deseas salir sin guardar los cambios?")) window.location.reload();
+async function cancelarTodo() {
+    const ok = await confirmarSwalPlano(
+        "¿Salir sin guardar?",
+        "Se perderá todo lo que hayas movido desde el último guardado.",
+        "Sí, salir");
+
+    if (ok) window.location.reload();
 }
 
-function guardarPlano() {
-    fetch('/api/mesas-restaurante/guardar-plano', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(mesasGlobal)
-    }).then(res => {
-        if(res.ok) {
-            alert("Plano guardado exitosamente");
-            cargarMesasAdmin(); // Reinicia el historial
+async function guardarPlano() {
+    try {
+        mostrarCargandoPlano("Guardando el plano...");
+
+        const res = await fetch('/api/mesas-restaurante/guardar-plano', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(mesasGlobal)
+        });
+
+        if (!res.ok) {
+            throw new Error(await leerMensajeErrorPlano(res) || "No se pudo guardar el plano.");
         }
-    });
+
+        cargarMesasAdmin(); // Reinicia el historial
+        mostrarExitoPlano("Plano guardado correctamente.");
+    } catch (error) {
+        cerrarCargandoPlano();
+        mostrarErrorPlano(error.message || "No se pudo guardar el plano.");
+    }
 }
 
 function crearNuevaMesa() {
@@ -207,9 +226,88 @@ function crearNuevaMesa() {
     }).then(() => cargarMesasAdmin());
 }
 
-function eliminarMesa(id) {
-    if(confirm('¿Seguro que deseas eliminar esta mesa permanentemente?')) {
-        fetch(`/api/mesas-restaurante/${id}`, { method: 'DELETE' })
-            .then(() => cargarMesasAdmin());
+async function eliminarMesa(id) {
+    const ok = await confirmarSwalPlano(
+        "¿Eliminar la mesa?",
+        "Se borra de forma permanente y no se puede deshacer.",
+        "Sí, eliminar");
+
+    if (!ok) return;
+
+    try {
+        mostrarCargandoPlano("Eliminando la mesa...");
+
+        const res = await fetch(`/api/mesas-restaurante/${id}`, { method: 'DELETE' });
+        if (!res.ok) {
+            throw new Error(await leerMensajeErrorPlano(res) || "No se pudo eliminar la mesa.");
+        }
+
+        await cargarMesasAdmin();
+        mostrarExitoPlano("Mesa eliminada.");
+    } catch (error) {
+        cerrarCargandoPlano();
+        mostrarErrorPlano(error.message || "No se pudo eliminar la mesa.");
+    }
+}
+
+/* ---------------------------------------------------------------------
+ *  Avisos del editor de plano
+ * ------------------------------------------------------------------- */
+
+function mostrarCargandoPlano(titulo = "Procesando...") {
+    Swal.fire({
+        title: titulo,
+        text: "Por favor espera",
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false,
+        didOpen: () => Swal.showLoading()
+    });
+}
+
+function cerrarCargandoPlano() {
+    Swal.close();
+}
+
+function mostrarExitoPlano(mensaje = "Operación realizada correctamente") {
+    Swal.fire({
+        title: "¡Buen trabajo!",
+        text: mensaje,
+        icon: "success",
+        timer: 1800,
+        showConfirmButton: false
+    });
+}
+
+function mostrarErrorPlano(mensaje = "Ocurrió un error") {
+    Swal.fire({
+        title: "Error",
+        text: mensaje,
+        icon: "error",
+        confirmButtonText: "Entendido"
+    });
+}
+
+async function confirmarSwalPlano(titulo, texto, confirmText = "Sí, continuar") {
+    const result = await Swal.fire({
+        title: titulo,
+        text: texto,
+        icon: "question",
+        showCancelButton: true,
+        confirmButtonText: confirmText,
+        cancelButtonText: "Volver",
+        reverseButtons: true,
+        focusCancel: true
+    });
+
+    return result.isConfirmed;
+}
+
+async function leerMensajeErrorPlano(response) {
+    try {
+        const texto = await response.text();
+        return texto || null;
+    } catch {
+        return null;
     }
 }

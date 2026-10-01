@@ -8,6 +8,7 @@ const permisosPorRuta = {
     "/mermas": "MERMAS_VER",
 	"/proveedores": "PROVEEDORES_VER",
     "/stock": "STOCK_VER",
+    "/stock-auditoria": "STOCK_VER",
     "/movimientos": "MOVIMIENTOS_VER",
     "/almacenes": "ALMACENES_VER",
     "/locales": "LOCALES_VER",
@@ -15,7 +16,7 @@ const permisosPorRuta = {
     "/roles": "ROLES_VER",
     "/gastos-productos": "GASTOSPRODUCTOS_VER",
     "/gastos-proveedores": "GASTOSPROVEEDORES_VER",
-    "/reportes": "STOCK_VER",
+    "/reportes": "REPORTES_VER",
     "/ventas-restaurante": "VENTAS_VER",
     "/admin/carta/carta": "CARTA_VER",
     "/caja": "CAJA_VER",
@@ -25,7 +26,10 @@ const permisosPorRuta = {
     "/reservas": "RESERVAS_VER",
     "/turnos": "TURNOS_VER",
     "/auditoria": "AUDITORIA_VER",
-    "/sesiones": "SESIONES_VER"
+    "/sesiones": "SESIONES_VER",
+    "/mesas": "MESAS_VER",
+    "/cocina": "COCINA_VER",
+    "/gestion-mesas": "CARTA_VER"
 };
 
 async function mostrarNotificacionesStock() {
@@ -879,6 +883,46 @@ function aplicarPermisosEnVista() {
         const permiso = el.dataset.permiso;
         el.style.display = tienePermiso(permiso) ? "" : "none";
     });
+    depurarMenuLateral();
+}
+
+/**
+ * Deja el menu sin restos de lo que el rol no puede ver.
+ *
+ * Ocultar las opciones no alcanza: quedaban desplegables que se abrian vacios y
+ * titulos de seccion sin nada debajo. Un almacenero no tiene por que leer
+ * "Punto de Venta" si no puede entrar a ninguna de sus pantallas.
+ */
+function depurarMenuLateral() {
+    const contenedor = document.querySelector(".sidebar-menu-container");
+    if (!contenedor) return;
+
+    const oculto = el => el.style.display === "none";
+
+    // Un desplegable sin ninguna opcion visible no tiene razon de existir
+    contenedor.querySelectorAll(".sidebar-item").forEach(grupo => {
+        const opciones = [...grupo.querySelectorAll(".sidebar-submenu [data-permiso]")];
+        const visibles = opciones.filter(opcion => !oculto(opcion));
+        grupo.style.display = opciones.length > 0 && visibles.length === 0 ? "none" : "";
+    });
+
+    // Un titulo de seccion vive mientras algo de lo que cuelga de el siga visible
+    let titulo = null;
+    let tieneContenido = false;
+    const resolver = () => {
+        if (titulo) titulo.style.display = tieneContenido ? "" : "none";
+    };
+
+    [...contenedor.children].forEach(hijo => {
+        if (hijo.classList.contains("sidebar-subtitle")) {
+            resolver();
+            titulo = hijo;
+            tieneContenido = false;
+            return;
+        }
+        if (!oculto(hijo)) tieneContenido = true;
+    });
+    resolver();
 }
 
 function obtenerSesionUsuario() {
@@ -1113,7 +1157,7 @@ function mostrarInfoSesion() {
     const sesion = obtenerSesionUsuario();
 
     if (!sesion) {
-        cerrarSesion();
+        salirDeLaSesion();
         return;
     }
 
@@ -1130,7 +1174,30 @@ function mostrarInfoSesion() {
     cargar({ preventDefault() {} }, "/perfil");
 }
 
-function cerrarSesion() {
+async function cerrarSesion() {
+    const confirmacion = await Swal.fire({
+        title: "¿Cerrar sesión?",
+        text: "Tendrás que volver a ingresar tu usuario y contraseña.",
+        icon: "question",
+        showCancelButton: true,
+        confirmButtonText: "Sí, cerrar sesión",
+        cancelButtonText: "Volver",
+        reverseButtons: true,
+        focusCancel: true
+    });
+
+    if (!confirmacion.isConfirmed) return;
+
+    // Avisarle al servidor: si no, la sesion sigue figurando como activa en la
+    // pantalla de Sesiones hasta que expire sola.
+    await fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => {});
+
+    sessionStorage.removeItem("sesionUsuario");
+    window.location.href = "/login";
+}
+
+/** Salida sin preguntar, para cuando la sesion ya no es valida. */
+function salirDeLaSesion() {
     sessionStorage.removeItem("sesionUsuario");
     window.location.href = "/login";
 }

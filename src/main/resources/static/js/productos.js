@@ -703,11 +703,29 @@ function setGuardandoUI(guardando) {
 async function toggleActivo(id, estadoActual) {
     const accion = estadoActual ? "desactivar" : "activar";
 
-    if (!confirm(`¿Seguro que deseas ${accion} este producto?`)) return;
+    const confirmacion = await Swal.fire({
+        title: estadoActual ? "¿Desactivar el producto?" : "¿Activar el producto?",
+        text: estadoActual
+            ? "Dejará de aparecer para registrar ingresos, salidas y mermas."
+            : "Volverá a estar disponible en todas las pantallas.",
+        icon: "question",
+        showCancelButton: true,
+        confirmButtonText: estadoActual ? "Sí, desactivar" : "Sí, activar",
+        cancelButtonText: "Volver",
+        reverseButtons: true,
+        focusCancel: true
+    });
 
-    await fetch(`/api/productos/${id}/toggle-activo`, {
+    if (!confirmacion.isConfirmed) return;
+
+    const res = await fetch(`/api/productos/${id}/toggle-activo`, {
         method: 'PATCH'
     });
+
+    if (!res.ok) {
+        mostrarToast(`No se pudo ${accion} el producto.`, "warning");
+        return;
+    }
 
     await cargarProductosCrud();
     mostrarToast(`Producto ${accion === "activar" ? "activado" : "desactivado"} correctamente.`, "success");

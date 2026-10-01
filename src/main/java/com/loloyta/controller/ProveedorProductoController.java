@@ -19,11 +19,11 @@ public class ProveedorProductoController {
         this.autorizacionService = autorizacionService;
     }
 
-    /** Productos cuya ultima compra se le hizo a este proveedor. */
+    /** Productos que tienen asignado este proveedor en Inventario Actual. */
     @GetMapping
     public List<Map<String, Object>> listar(@PathVariable Long proveedorId,
                                             @RequestParam(required = false) Long almacenId) {
         autorizacionService.validarPermiso("PROVEEDORES_VER");
-        return service.listarComprasPorProveedor(proveedorId, almacenId);
+        return service.listarPorProveedor(proveedorId, almacenId);
     }
 }

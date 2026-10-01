@@ -8,6 +8,7 @@ import com.loloyta.model.Stock;
 import com.loloyta.repository.DetalleOrdenCompraRepository;
 import com.loloyta.repository.MovimientoRepository;
 import com.loloyta.repository.StockRepository;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,61 +18,64 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Lo que cada proveedor surte hoy, leido del historico de compras.
+ * Lo que cada proveedor surte, tal como quedo configurado en Inventario Actual.
  *
- * No es una configuracion aparte: quien define el proveedor de un producto es
- * Auditoria de Stock, y quien lo confirma es la orden de compra. Aqui solo se
- * consulta el resultado.
+ * Quien define el proveedor de un producto es Auditoria de Stock (o la propia
+ * orden de compra al confirmarse). Aqui solo se consulta ese resultado, y a cada
+ * fila se le agrega cuando fue la ultima vez que se le compro.
  */
 @Service
 public class ProveedorProductoService {
 
+    private final StockRepository stockRepository;
     private final MovimientoRepository movimientoRepository;
     private final DetalleOrdenCompraRepository detalleOrdenCompraRepository;
-    private final StockRepository stockRepository;
 
-    public ProveedorProductoService(MovimientoRepository movimientoRepository,
-                                    DetalleOrdenCompraRepository detalleOrdenCompraRepository,
-                                    StockRepository stockRepository) {
+    public ProveedorProductoService(StockRepository stockRepository,
+                                    MovimientoRepository movimientoRepository,
+                                    DetalleOrdenCompraRepository detalleOrdenCompraRepository) {
+        this.stockRepository = stockRepository;
         this.movimientoRepository = movimientoRepository;
         this.detalleOrdenCompraRepository = detalleOrdenCompraRepository;
-        this.stockRepository = stockRepository;
     }
 
     /**
-     * Un producto aparece en la lista de un proveedor cuando su ultima compra en
-     * ese almacen se le hizo a el. La fila avisa si el proveedor asignado hoy en
-     * Auditoria ya no es el de esa ultima compra.
+     * Productos asignados a este proveedor, uno por almacen.
      *
      * @param almacenId null trae todos los almacenes
      */
     @Transactional(readOnly = true)
-    public List<Map<String, Object>> listarComprasPorProveedor(Long proveedorId, Long almacenId) {
-        List<Movimiento> compras = movimientoRepository.findUltimasComprasPorProveedor(proveedorId, almacenId);
+    public List<Map<String, Object>> listarPorProveedor(Long proveedorId, Long almacenId) {
+        return stockRepository.findPorProveedor(proveedorId, almacenId).stream().map(fila -> {
+            Producto producto = fila.getProducto();
+            Movimiento ultima = ultimaCompra(producto, fila.getAlmacenes() == null ? null : fila.getAlmacenes().getId());
 
-        return compras.stream().map(m -> {
-            Producto producto = m.getProducto();
-            Proveedor asignado = producto == null || m.getAlmacen() == null ? null
-                    : stockRepository.findByAlmacenesIdAndProductoId(m.getAlmacen().getId(), producto.getId())
-                        .map(Stock::getProveedor).orElse(null);
+            Map<String, Object> datos = new LinkedHashMap<>();
+            datos.put("productoId", producto == null ? null : producto.getId());
+            datos.put("productoNombre", producto == null ? "(producto eliminado)" : producto.getNombre());
+            datos.put("unidadMedida", producto == null ? null : producto.getUnidadMedida());
+            datos.put("almacenId", fila.getAlmacenes() == null ? null : fila.getAlmacenes().getId());
+            datos.put("almacenNombre", fila.getAlmacenes() == null ? "-" : fila.getAlmacenes().getNombre());
+            datos.put("stockActual", fila.getCantidad());
 
-            Map<String, Object> fila = new LinkedHashMap<>();
-            fila.put("productoId", producto != null ? producto.getId() : null);
-            fila.put("productoNombre", producto != null ? producto.getNombre() : "(producto eliminado)");
-            fila.put("unidadMedida", producto != null ? producto.getUnidadMedida() : null);
-            fila.put("almacenId", m.getAlmacen() != null ? m.getAlmacen().getId() : null);
-            fila.put("almacenNombre", m.getAlmacen() != null ? m.getAlmacen().getNombre() : "-");
-            fila.put("fecha", m.getFecha());
-            fila.put("cantidad", m.getCantidad());
-            fila.put("precioUnitario", precioDeLaCompra(m, producto));
-            fila.put("ordenId", m.getOrdenCompra() != null ? m.getOrdenCompra().getId() : null);
-            fila.put("proveedorAsignadoNombre", asignado != null ? asignado.getNombre() : null);
-            fila.put("asignadoCoincide", asignado != null && asignado.getId().equals(proveedorId));
-            return fila;
+            // La ultima compra puede no existir todavia, o haber sido a otro proveedor
+            Proveedor compradoA = ultima == null ? null : ultima.getProveedor();
+            datos.put("fechaUltimaCompra", ultima == null ? null : ultima.getFecha());
+            datos.put("cantidadUltimaCompra", ultima == null ? null : ultima.getCantidad());
+            datos.put("precioUltimaCompra", ultima == null ? null : precioDeLaCompra(ultima, producto));
+            datos.put("ultimaCompraProveedorNombre", compradoA == null ? null : compradoA.getNombre());
+            datos.put("ultimaCompraEsDeEste", compradoA != null && compradoA.getId().equals(proveedorId));
+            return datos;
         }).toList();
     }
 
-    /** El precio que se pago en esa compra, no el precio que tiene hoy el producto. */
+    private Movimiento ultimaCompra(Producto producto, Long almacenId) {
+        if (producto == null || almacenId == null) return null;
+        return movimientoRepository.findUltimaCompra(producto.getId(), almacenId, PageRequest.of(0, 1))
+                .stream().findFirst().orElse(null);
+    }
+
+    /** El precio que se pago en esa compra, no el que tiene hoy el producto. */
     private BigDecimal precioDeLaCompra(Movimiento movimiento, Producto producto) {
         if (movimiento.getOrdenCompra() == null || producto == null) {
             return producto == null ? null : producto.getPrecioActual();

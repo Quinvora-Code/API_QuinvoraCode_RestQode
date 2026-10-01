@@ -386,13 +386,15 @@ class FlujoRestauranteIntegracionTest {
                 Long.class, almacen.getId(), lomo.getId()),
                 "Auditoria de Stock se queda con el proveedor al que realmente se le compro");
 
-        // "Productos que ofrece" sale del historico, no de una configuracion aparte
+        // "Productos que ofrece" lista lo asignado en Inventario Actual, con el dato
+        // de la ultima compra al costado
         String ofrece = ok(get("/api/proveedores/" + carnesDelNorte + "/productos")
                 .param("almacenId", String.valueOf(almacen.getId())), null);
         assertEquals("LOMO FINO", JsonPath.read(ofrece, "$[0].productoNombre"), ofrece);
-        assertEquals(0, new BigDecimal("32.5000").compareTo(decimal(ofrece, "$[0].precioUnitario")),
+        assertEquals("Almacen Cocina", JsonPath.read(ofrece, "$[0].almacenNombre"), ofrece);
+        assertEquals(0, new BigDecimal("32.5000").compareTo(decimal(ofrece, "$[0].precioUltimaCompra")),
                 "Muestra el precio que se pago en esa compra: " + ofrece);
-        assertTrue((Boolean) JsonPath.read(ofrece, "$[0].asignadoCoincide"), ofrece);
+        assertTrue((Boolean) JsonPath.read(ofrece, "$[0].ultimaCompraEsDeEste"), ofrece);
 
         // Filtrado por un almacen donde no se compro nada: la tabla sale vacia
         Almacenes barra = new Almacenes("Almacen Barra", LocalDateTime.now(), true, "Local");
@@ -401,7 +403,22 @@ class FlujoRestauranteIntegracionTest {
         assertEquals(0, ((java.util.List<?>) JsonPath.read(
                 ok(get("/api/proveedores/" + carnesDelNorte + "/productos")
                         .param("almacenId", String.valueOf(otroAlmacen)), null), "$")).size(),
-                "El filtro por almacen separa lo que se compro en cada uno");
+                "El filtro por almacen separa lo asignado en cada uno");
+
+        // Un producto asignado pero nunca comprado tambien aparece, sin fecha
+        Long sinCompras = jdbc.queryForObject("SELECT MAX(id) FROM proveedores WHERE ruc = '20100000001'", Long.class);
+        jdbc.update("UPDATE stock SET proveedor_id = ? WHERE almacen_id = ? AND producto_id = ?",
+                sinCompras, otroAlmacen, lomo.getId());
+        jdbc.update("INSERT INTO stock (cantidad, almacen_id, producto_id, proveedor_id, politica_automatica, fecha_creacion) "
+                + "SELECT 0, ?, ?, ?, 1, SYSDATETIME() WHERE NOT EXISTS "
+                + "(SELECT 1 FROM stock WHERE almacen_id = ? AND producto_id = ?)",
+                otroAlmacen, lomo.getId(), sinCompras, otroAlmacen, lomo.getId());
+        String sinHistorial = ok(get("/api/proveedores/" + carnesDelNorte + "/productos")
+                .param("almacenId", String.valueOf(otroAlmacen)), null);
+        assertEquals(1, ((java.util.List<?>) JsonPath.read(sinHistorial, "$")).size(),
+                "Lo asignado se ve aunque nunca se le haya comprado: " + sinHistorial);
+        assertNull(JsonPath.read(sinHistorial, "$[0].fechaUltimaCompra"), sinHistorial);
+        assertFalse((Boolean) JsonPath.read(sinHistorial, "$[0].ultimaCompraEsDeEste"), sinHistorial);
 
         // Se le compra el mismo producto a otro proveedor: el historico viejo no se toca
         String segunda = ok(post("/api/ordenes-compra"), """
@@ -417,9 +434,9 @@ class FlujoRestauranteIntegracionTest {
         assertEquals(carnesDelNorte, jdbc.queryForObject(
                 "SELECT proveedor_id FROM movimientos WHERE orden_compra_id = ?", Long.class, ordenConProveedor),
                 "La compra vieja sigue diciendo a quien se le compro entonces");
-        assertEquals(0, ((java.util.List<?>) JsonPath.read(
+        assertEquals(1, ((java.util.List<?>) JsonPath.read(
                 ok(get("/api/proveedores/" + carnesDelNorte + "/productos"), null), "$")).size(),
-                "El lomo ya no lo surte Carnes del Norte: su ultima compra fue a otro");
+                "En el almacen de cocina el lomo paso a Friaje; a Carnes del Norte solo le queda el otro almacen");
         assertEquals("LOMO FINO", JsonPath.read(
                 ok(get("/api/proveedores/" + friaje + "/productos"), null), "$[0].productoNombre"),
                 "Ahora aparece en la lista del proveedor nuevo");

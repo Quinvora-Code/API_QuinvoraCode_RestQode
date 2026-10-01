@@ -15,6 +15,14 @@ public interface StockRepository extends JpaRepository<Stock, Long> {
 
     List<Stock> findByAlmacenesId(Long almacenId);
 
+    /** Productos que tienen asignado este proveedor en Inventario Actual. */
+    @Query("SELECT s FROM Stock s " +
+            "WHERE s.proveedor.id = :proveedorId " +
+            "AND (:almacenId IS NULL OR s.almacenes.id = :almacenId) " +
+            "ORDER BY s.producto.nombre ASC")
+    List<Stock> findPorProveedor(@Param("proveedorId") Long proveedorId,
+                                 @Param("almacenId") Long almacenId);
+
     List<Stock> findByProductoId(Long productoId);
     
     void deleteByAlmacenesIdAndProductoId(Long almacenId, Long productoId);

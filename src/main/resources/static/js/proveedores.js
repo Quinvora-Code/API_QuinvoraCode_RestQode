@@ -492,12 +492,12 @@ async function leerMensajeErrorProveedor(response) {
     }
 }
 
-// ---------------- Productos que ofrece (leido del historico de compras) ----------------
+// ---------------- Productos que ofrece ----------------
 //
-// Esta pantalla no configura nada: un producto aparece en la lista de un
-// proveedor cuando su ultima compra en ese almacen se le hizo a el. Quien
-// define el proveedor de cada producto es Auditoria de Stock, y la orden de
-// compra lo confirma al cerrarse.
+// Esta pantalla no configura nada: muestra los productos que tienen asignado
+// este proveedor en Inventario Actual (o en Auditoria de Stock), separados por
+// almacen. A cada fila se le agrega cuando fue la ultima compra, que puede no
+// existir todavia o haber sido a otro proveedor.
 
 let proveedorProductosId = null;
 let almacenesProveedorCache = [];
@@ -536,13 +536,15 @@ async function cargarProductosProveedor() {
             <tr>
                 <td class="fw-semibold">${escapeHtmlProveedor(f.productoNombre)}</td>
                 <td>${escapeHtmlProveedor(f.almacenNombre || "-")}</td>
-                <td class="text-center">${formatearFechaProveedor(f.fecha)}</td>
-                <td class="text-end">${f.cantidad == null ? "-" : Number(f.cantidad).toFixed(2)} ${escapeHtmlProveedor(f.unidadMedida || "")}</td>
-                <td class="text-end">${f.precioUnitario == null ? "-" : "S/ " + Number(f.precioUnitario).toFixed(2)}</td>
-                <td>${pintarProveedorAsignado(f)}</td>
+                <td class="text-end">${f.stockActual == null ? "-" : Number(f.stockActual).toFixed(2)} <small class="text-muted">${escapeHtmlProveedor(f.unidadMedida || "")}</small></td>
+                <td class="text-center">${formatearFechaProveedor(f.fechaUltimaCompra)}</td>
+                <td class="text-end">${f.precioUltimaCompra == null ? "-" : "S/ " + Number(f.precioUltimaCompra).toFixed(2)}</td>
+                <td>${pintarUltimaCompra(f)}</td>
             </tr>`).join("")
             : `<tr><td colspan="6" class="text-center text-muted">
-                   ${almacenId ? "No hay compras a este proveedor en el almacén seleccionado." : "Todavía no se le ha comprado nada a este proveedor."}
+                   ${almacenId
+                        ? "Este proveedor no tiene productos asignados en el almacén seleccionado."
+                        : "Este proveedor todavía no tiene productos asignados. Se asignan en Inventario Actual."}
                </td></tr>`;
     } catch (error) {
         console.error(error);
@@ -550,15 +552,19 @@ async function cargarProductosProveedor() {
     }
 }
 
-/** Avisa cuando el proveedor que tiene asignado el producto hoy ya no es este. */
-function pintarProveedorAsignado(fila) {
-    if (fila.asignadoCoincide) {
+/** Quien surtio la ultima compra: este proveedor, otro, nadie o no consta. */
+function pintarUltimaCompra(fila) {
+    if (fila.ultimaCompraEsDeEste) {
         return '<span class="badge badge-soft-success">Este proveedor</span>';
     }
-    const otro = fila.proveedorAsignadoNombre
-        ? escapeHtmlProveedor(fila.proveedorAsignadoNombre)
-        : "Sin proveedor";
-    return `<span class="badge badge-soft-warning" title="La última compra fue a este proveedor, pero en Auditoría de Stock el producto está asignado a otro">${otro}</span>`;
+    if (!fila.fechaUltimaCompra) {
+        return '<span class="text-muted small">Sin compras aún</span>';
+    }
+    if (!fila.ultimaCompraProveedorNombre) {
+        // Compras anteriores a que la orden guardara el proveedor por producto
+        return '<span class="text-muted small" title="La compra es anterior al registro de proveedor por producto">No registrado</span>';
+    }
+    return `<span class="badge badge-soft-warning" title="Está asignado a este proveedor, pero la última compra se le hizo a otro">${escapeHtmlProveedor(fila.ultimaCompraProveedorNombre)}</span>`;
 }
 
 function formatearFechaProveedor(valor) {

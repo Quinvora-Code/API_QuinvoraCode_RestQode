@@ -16,23 +16,19 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
     List<Movimiento> findByOrdenCompraId(Long ordenId);
 
     /**
-     * Ultima compra de cada producto por almacen, quedandose solo con las que se
-     * le hicieron a este proveedor. Responde "que le estoy comprando hoy a este
-     * proveedor" segun el historico, no segun una configuracion aparte.
+     * Ultima compra de un producto en un almacen, sea de quien sea.
+     * Sirve para contar cuando se le compro por ultima vez y detectar si ese
+     * dia se le compro a un proveedor distinto del que tiene asignado hoy.
      */
     @Query("SELECT m FROM Movimiento m " +
             "WHERE m.tipo = com.loloyta.model.enums.TipoMovimiento.INGRESO " +
             "AND m.ordenCompra IS NOT NULL " +
-            "AND m.proveedor.id = :proveedorId " +
-            "AND (:almacenId IS NULL OR m.almacen.id = :almacenId) " +
-            "AND m.id = (SELECT MAX(m2.id) FROM Movimiento m2 " +
-            "            WHERE m2.tipo = com.loloyta.model.enums.TipoMovimiento.INGRESO " +
-            "            AND m2.ordenCompra IS NOT NULL " +
-            "            AND m2.producto.id = m.producto.id " +
-            "            AND m2.almacen.id = m.almacen.id) " +
-            "ORDER BY m.fecha DESC")
-    List<Movimiento> findUltimasComprasPorProveedor(@Param("proveedorId") Long proveedorId,
-                                                    @Param("almacenId") Long almacenId);
+            "AND m.producto.id = :productoId " +
+            "AND m.almacen.id = :almacenId " +
+            "ORDER BY m.id DESC")
+    List<Movimiento> findUltimaCompra(@Param("productoId") Long productoId,
+                                      @Param("almacenId") Long almacenId,
+                                      org.springframework.data.domain.Pageable pagina);
 
     List<Movimiento> findBySalidaId(Long salidaId);
 

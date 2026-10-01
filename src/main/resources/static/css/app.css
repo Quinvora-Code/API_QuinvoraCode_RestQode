@@ -2017,7 +2017,10 @@ body {
 
 .tabla-paginada .tabla-paginada-body {
     flex: 1 1 auto;
-    overflow: hidden !important;
+    /* En alto manda el paginador, por eso se oculta; a lo ancho se deja
+       desplazar, si no las ultimas columnas se cortan en pantallas chicas. */
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
     border-radius: 0;
 }
 

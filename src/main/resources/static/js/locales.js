@@ -51,7 +51,7 @@ function filaLocal(l) {
             </td>
             <td>${formatearFechaLocal(l.fechaCreacion)}</td>
             <td class="td-acciones">
-                <div class="d-flex justify-content-center gap-2 flex-wrap">
+                <div class="d-flex justify-content-center gap-2 flex-nowrap">
                     <button class="btn btn-sm btn-outline-primary" title="Editar" onclick="editarLocal(${l.id})">
                         <i class="bi bi-pencil-square"></i>
                     </button>

@@ -49,7 +49,7 @@ function filaProveedor(p) {
             </td>
             <td>${formatearFechaProveedor(p.fechaCreacion)}</td>
             <td class="td-acciones">
-                <div class="d-flex justify-content-center gap-2 flex-wrap">
+                <div class="d-flex justify-content-center gap-2 flex-nowrap">
                     <button class="btn btn-sm btn-outline-secondary" title="Productos que ofrece"
                             onclick='abrirProductosProveedor(${p.id}, ${JSON.stringify(p.nombre || "")})'>
                         <i class="bi bi-box-seam"></i>

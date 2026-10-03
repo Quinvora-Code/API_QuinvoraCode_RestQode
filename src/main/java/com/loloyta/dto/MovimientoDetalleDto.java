@@ -33,6 +33,14 @@ public class MovimientoDetalleDto {
     private String almacenDestinoNombre;
     private List<MovimientoDetalleItemDto> detallesTraspaso;
 
+    // Cuando el movimiento es el ajuste de una anulacion
+    private String anulacionDocumentoTipo;
+    private Long anulacionDocumentoId;
+    private LocalDateTime anulacionDocumentoFecha;
+    private String anulacionMotivo;
+    private String anulacionUsuarioNombre;
+    private LocalDateTime anulacionFecha;
+
     private Integer totalItems;
     private BigDecimal importeTotalCalculado;
 
@@ -250,4 +258,22 @@ public class MovimientoDetalleDto {
     public void setProductos(List<MovimientoDetalleItemDto> productos) {
         this.productos = productos;
     }
+
+    public String getAnulacionDocumentoTipo() { return anulacionDocumentoTipo; }
+    public void setAnulacionDocumentoTipo(String v) { this.anulacionDocumentoTipo = v; }
+
+    public Long getAnulacionDocumentoId() { return anulacionDocumentoId; }
+    public void setAnulacionDocumentoId(Long v) { this.anulacionDocumentoId = v; }
+
+    public LocalDateTime getAnulacionDocumentoFecha() { return anulacionDocumentoFecha; }
+    public void setAnulacionDocumentoFecha(LocalDateTime v) { this.anulacionDocumentoFecha = v; }
+
+    public String getAnulacionMotivo() { return anulacionMotivo; }
+    public void setAnulacionMotivo(String v) { this.anulacionMotivo = v; }
+
+    public String getAnulacionUsuarioNombre() { return anulacionUsuarioNombre; }
+    public void setAnulacionUsuarioNombre(String v) { this.anulacionUsuarioNombre = v; }
+
+    public LocalDateTime getAnulacionFecha() { return anulacionFecha; }
+    public void setAnulacionFecha(LocalDateTime v) { this.anulacionFecha = v; }
 }

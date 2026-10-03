@@ -195,12 +195,14 @@ public class OrdenCompraServiceImpl implements OrdenCompraService {
             stock.setUltimaActualizacion(LocalDateTime.now());
             stockRepository.save(stock);
             
-            stockLoteService.crearLote(
+            // La linea recuerda su lote: es lo que permite anular sin adivinar
+            d.setLote(stockLoteService.crearLote(
                     d.getProducto().getId(),
                     orden.getAlmacenes().getId(),
                     d.getCantidad(),
                     d.getPrecioUnitario()
-            );
+            ));
+            detalleRepository.save(d);
 
             Movimiento mov = new Movimiento();
             mov.setUsuario(authService.obtenerUsuarioAutenticado());
@@ -212,6 +214,7 @@ public class OrdenCompraServiceImpl implements OrdenCompraService {
             mov.setAlmacen(orden.getAlmacenes());
             mov.setProducto(d.getProducto());
             mov.setProveedor(proveedorCompra);
+            mov.setPrecioUnitario(d.getPrecioUnitario());
 
             movimientoRepository.save(mov);
         }

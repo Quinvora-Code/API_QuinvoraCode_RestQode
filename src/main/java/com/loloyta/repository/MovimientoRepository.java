@@ -16,6 +16,19 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
     List<Movimiento> findByOrdenCompraId(Long ordenId);
 
     /**
+     * Movimientos de esos productos en ese almacen posteriores a una fecha.
+     * Sirve para avisar que el documento a anular ya tiene actividad encima:
+     * cuanto mas atras queda, menos probable es que la mercaderia vuelva.
+     */
+    @Query("SELECT COUNT(m) FROM Movimiento m " +
+            "WHERE m.almacen.id = :almacenId AND m.fecha > :desde AND m.anulado = false " +
+            "AND m.producto.id IN :productoIds " +
+            "AND m.tipo <> com.loloyta.model.enums.TipoMovimiento.AJUSTE")
+    long contarPosteriores(@Param("almacenId") Long almacenId,
+                           @Param("desde") LocalDateTime desde,
+                           @Param("productoIds") List<Long> productoIds);
+
+    /**
      * Ultima compra de un producto en un almacen, sea de quien sea.
      * Sirve para contar cuando se le compro por ultima vez y detectar si ese
      * dia se le compro a un proveedor distinto del que tiene asignado hoy.
@@ -60,6 +73,7 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
     @Query("SELECT new com.loloyta.dto.MovimientoFlatDto(" +
             "m.id, m.tipo, m.fecha, m.cantidad, " +
             "COALESCE(" +
+            "  m.precioUnitario, " +
             "  (SELECT MAX(doc.precioUnitario) FROM DetalleOrdenCompra doc WHERE doc.ordenCompra.id = oc.id AND doc.producto.id = p.id), " +
             "  (SELECT MAX(ds.precioUnitario) FROM DetalleSalida ds WHERE ds.salida.id = s.id AND ds.producto.id = p.id), " +
             "  (SELECT MAX(dm.precioUnitario) FROM DetalleMerma dm WHERE dm.merma.id = me.id AND dm.producto.id = p.id), " +
@@ -77,7 +91,7 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
 
     @Query("SELECT new com.loloyta.dto.ProductoGastoDto(p.id, p.nombre, a.id, a.nombre, p.precioActual, SUM(m.cantidad * p.precioActual), SUM(m.cantidad)) " +
             "FROM Movimiento m JOIN m.producto p JOIN m.almacen a " +
-            "WHERE m.tipo = com.loloyta.model.enums.TipoMovimiento.SALIDA " +
+            "WHERE m.tipo = com.loloyta.model.enums.TipoMovimiento.SALIDA AND m.anulado = false " +
             "AND (m.fecha >= :fechaDesde AND m.fecha <= :fechaHasta) " +
             "AND (:productoNombre = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :productoNombre, '%'))) " +
             "AND (:almacenId IS NULL OR a.id = :almacenId) " +
@@ -90,7 +104,7 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
                                                                  Pageable pageable);
 
     @Query("SELECT COUNT(DISTINCT CONCAT(p.id, '-', a.id)) FROM Movimiento m JOIN m.producto p JOIN m.almacen a " +
-            "WHERE m.tipo = com.loloyta.model.enums.TipoMovimiento.SALIDA " +
+            "WHERE m.tipo = com.loloyta.model.enums.TipoMovimiento.SALIDA AND m.anulado = false " +
             "AND (m.fecha >= :fechaDesde AND m.fecha <= :fechaHasta) " +
             "AND (:productoNombre = '' OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :productoNombre, '%'))) " +
             "AND (:almacenId IS NULL OR a.id = :almacenId)")
@@ -108,7 +122,7 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
      * Cuenta lo que sale del almacen (despachos, consumo por receta y mermas).
      */
     @Query("SELECT m.producto.id, CAST(m.fecha AS date), SUM(m.cantidad) FROM Movimiento m " +
-           "WHERE m.almacen.id = :almacenId AND m.fecha >= :desde " +
+           "WHERE m.almacen.id = :almacenId AND m.fecha >= :desde AND m.anulado = false " +
            "AND m.tipo IN (com.loloyta.model.enums.TipoMovimiento.SALIDA, " +
            "               com.loloyta.model.enums.TipoMovimiento.CONSUMO, " +
            "               com.loloyta.model.enums.TipoMovimiento.MERMA) " +

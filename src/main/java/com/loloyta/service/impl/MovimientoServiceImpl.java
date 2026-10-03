@@ -65,6 +65,12 @@ public class MovimientoServiceImpl implements MovimientoService {
     @Autowired
     private DetalleMermaRepository detalleMermaRepository;
 
+    @Autowired
+    private com.loloyta.repository.MermaRepository mermaRepository;
+
+    @Autowired
+    private com.loloyta.repository.AnulacionRepository anulacionRepository;
+
     @Override
     public List<Movimiento> listar() {
         return repository.findAll();
@@ -506,6 +512,53 @@ public class MovimientoServiceImpl implements MovimientoService {
             }
         }
 
+        // El ajuste de una anulacion no cuelga de ningun documento: su historia
+        // esta en la tabla de anulaciones y en el detalle del propio movimiento.
+        else if (primero.getTipo() == TipoMovimiento.AJUSTE
+                && primero.getReferenciaTipo() != null
+                && primero.getReferenciaTipo().startsWith("ANULACION_")) {
+
+            String tipoDocumento = primero.getReferenciaTipo().substring("ANULACION_".length());
+            dto.setAnulacionDocumentoTipo(tipoDocumento);
+            dto.setAnulacionDocumentoId(primero.getReferenciaId());
+
+            anulacionRepository.findByDocumentoTipoAndDocumentoId(
+                    com.loloyta.model.enums.TipoDocumentoAnulable.valueOf(tipoDocumento),
+                    primero.getReferenciaId()).ifPresent(a -> {
+                dto.setAnulacionMotivo(a.getMotivo());
+                dto.setAnulacionFecha(a.getFecha());
+                dto.setAnulacionUsuarioNombre(nombreCompleto(a.getUsuario()));
+            });
+
+            dto.setAnulacionDocumentoFecha(fechaDelDocumentoAnulado(tipoDocumento, primero.getReferenciaId()));
+
+            for (Movimiento mov : grupo) {
+                for (DetalleMovimiento d : detalleMovimientoRepository.findByMovimientoId(mov.getId())) {
+                    Producto p = d.getProducto();
+                    BigDecimal cantidad = mov.getCantidad() != null ? mov.getCantidad() : d.getCantidad();
+                    BigDecimal precio = mov.getPrecioUnitario() != null ? mov.getPrecioUnitario()
+                            : (p.getPrecioActual() == null ? BigDecimal.ZERO : p.getPrecioActual());
+
+                    MovimientoDetalleItemDto item = new MovimientoDetalleItemDto();
+                    item.setProductoId(p.getId());
+                    item.setProductoNombre(p.getNombre());
+                    item.setDescripcion(p.getDescripcion());
+                    item.setCategoria(p.getCategoria() != null ? p.getCategoria().getNombre() : null);
+                    item.setUnidadMedida(p.getUnidadMedida());
+                    item.setStockMinimo(p.getStockMinimo());
+                    item.setActivo(p.getActivo());
+                    item.setPrecioActual(precio);
+                    item.setCantidad(cantidad);
+                    item.setImporte(cantidad.multiply(precio));
+                    item.setStockAntesOrigen(d.getStockAntesOrigen());
+                    item.setStockDespuesOrigen(d.getStockDespuesOrigen());
+
+                    items.add(item);
+                    total = total.add(cantidad.multiply(precio));
+                }
+            }
+        }
+
         dto.setProductos(items);
         dto.setImporteTotalCalculado(total);
 
@@ -513,6 +566,24 @@ public class MovimientoServiceImpl implements MovimientoService {
     }
 
     /** Los DTOs exponen estados y tipos como texto para el front. */
+    /** La fecha del documento que se anulo, para contar cuando ocurrio el error. */
+    private LocalDateTime fechaDelDocumentoAnulado(String tipo, Long id) {
+        if (id == null) return null;
+        return switch (tipo) {
+            case "ORDEN_COMPRA" -> ordenCompraRepository.findById(id).map(OrdenCompra::getFecha).orElse(null);
+            case "SALIDA" -> salidaRepository.findById(id).map(Salida::getFecha).orElse(null);
+            case "MERMA" -> mermaRepository.findById(id).map(Merma::getFecha).orElse(null);
+            default -> null;
+        };
+    }
+
+    private static String nombreCompleto(Usuario u) {
+        if (u == null) return null;
+        String completo = ((u.getNombre() == null ? "" : u.getNombre()) + " "
+                + (u.getApellido() == null ? "" : u.getApellido())).trim();
+        return completo.isBlank() ? u.getUsername() : completo;
+    }
+
     private static String nombreEnum(Enum<?> valor) {
         return valor == null ? null : valor.name();
     }

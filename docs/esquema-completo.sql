@@ -1,6 +1,6 @@
 /* =============================================================================
    Loloyta: esqueleto completo de la base de datos (SQL Server / Azure SQL Database)
-   48 tablas con sus llaves primarias, indices y las 86 claves foraneas.
+   49 tablas con sus llaves primarias, indices y las 88 claves foraneas.
    Estructura vacia: no incluye ningun dato.
 
    COMO EJECUTARLO
@@ -15,7 +15,7 @@
    1. Ejecuta docs/instalacion-inicial.sql: catalogos base, permisos, rol
       ADMINISTRADOR y el usuario admin.
    2. Inicia la aplicacion apuntando a esta base. Flyway reconoce el esquema
-      (queda marcado en la version 4) y solo crea los procedimientos almacenados.
+      (queda marcado en la version 7) y solo crea los procedimientos almacenados.
 
    CONVENCIONES
    - Textos en NVARCHAR (tildes y enies), fechas en DATETIME2, booleanos en BIT.
@@ -285,6 +285,7 @@ CREATE TABLE dbo.[detalle_orden_compra] (
     [usuario_actualizacion_id] BIGINT NULL,
     [justificacion] NVARCHAR(300) NULL,  -- por que se pidio esta cantidad
     [proveedor_id] BIGINT NULL,  -- a quien se le compra este producto en particular
+    [lote_id] BIGINT NULL,  -- el lote que creo esta linea al confirmarse
     CONSTRAINT [PK_detalle_orden_compra] PRIMARY KEY ([id]),
     CONSTRAINT [CK_detalle_orden_compra_metodo_pago] CHECK ([metodo_pago] IN (N'EFECTIVO', N'TARJETA', N'TRANSFERENCIA', N'YAPE', N'PLIN', N'CREDITO'))
 );
@@ -399,6 +400,8 @@ CREATE TABLE dbo.[movimientos] (
     [usuario_creacion_id] BIGINT NULL,
     [usuario_actualizacion_id] BIGINT NULL,
     [proveedor_id] BIGINT NULL,  -- proveedor congelado al confirmar la compra
+    [anulado] BIT NOT NULL CONSTRAINT [DF_movimientos_anulado] DEFAULT 0,  -- el documento que lo origino fue anulado
+    [precio_unitario] DECIMAL(14,4) NULL,  -- lo que costaba la unidad cuando ocurrio
     CONSTRAINT [PK_movimientos] PRIMARY KEY ([id]),
     CONSTRAINT [CK_movimientos_tipo] CHECK ([tipo] IN (N'INGRESO', N'SALIDA', N'TRASPASO', N'MERMA', N'CONSUMO', N'AJUSTE'))
 );
@@ -1028,11 +1031,41 @@ ALTER TABLE dbo.[usuario_almacen] WITH CHECK ADD CONSTRAINT [FKi9sqexhbqftvvko3f
 ALTER TABLE dbo.[usuarios] WITH CHECK ADD CONSTRAINT [FKqf5elo4jcq7qrt83oi0qmenjo] FOREIGN KEY ([rol_id]) REFERENCES dbo.[roles] ([id]);
 
 -- ---------------------------------------------------------------------
+--  Anulacion de documentos confirmados
+--  Un movimiento no se edita ni se borra: si hubo un error, el documento
+--  se anula y queda constancia de quien, cuando y por que.
+-- ---------------------------------------------------------------------
+CREATE TABLE dbo.[anulaciones] (
+    [id] BIGINT IDENTITY(1, 1) NOT NULL,
+    [documento_tipo] NVARCHAR(20) NOT NULL,
+    [documento_id] BIGINT NOT NULL,
+    [motivo] NVARCHAR(300) NOT NULL,
+    [fecha] DATETIME2(6) NOT NULL,
+    [usuario_id] BIGINT NULL,
+    [fecha_creacion] DATETIME2(6) NULL,
+    [fecha_actualizacion] DATETIME2(6) NULL,
+    [usuario_creacion_id] BIGINT NULL,
+    [usuario_actualizacion_id] BIGINT NULL,
+    CONSTRAINT [PK_anulaciones] PRIMARY KEY ([id]),
+    CONSTRAINT [CK_anulaciones_documento_tipo] CHECK ([documento_tipo] IN (N'ORDEN_COMPRA', N'SALIDA', N'MERMA'))
+);
+
+CREATE UNIQUE INDEX [uk_anulaciones_documento] ON dbo.[anulaciones] ([documento_tipo], [documento_id]);
+
+CREATE INDEX [idx_movimientos_anulado] ON dbo.[movimientos] ([anulado]);
+
+ALTER TABLE dbo.[anulaciones] WITH CHECK ADD CONSTRAINT [fk_anulaciones_usuario] FOREIGN KEY ([usuario_id]) REFERENCES dbo.[usuarios] ([id]);
+
+-- ---------------------------------------------------------------------
 --  Proveedor a nivel de producto en la compra
 -- ---------------------------------------------------------------------
 ALTER TABLE dbo.[detalle_orden_compra] WITH CHECK ADD CONSTRAINT [fk_detalle_orden_proveedor] FOREIGN KEY ([proveedor_id]) REFERENCES dbo.[proveedores] ([id]);
 
 CREATE INDEX [fk_detalle_orden_proveedor] ON dbo.[detalle_orden_compra] ([proveedor_id]);
+
+ALTER TABLE dbo.[detalle_orden_compra] WITH CHECK ADD CONSTRAINT [fk_detalle_orden_lote] FOREIGN KEY ([lote_id]) REFERENCES dbo.[stock_lote] ([lote_id]);
+
+CREATE INDEX [fk_detalle_orden_lote] ON dbo.[detalle_orden_compra] ([lote_id]);
 
 ALTER TABLE dbo.[movimientos] WITH CHECK ADD CONSTRAINT [fk_movimientos_proveedor] FOREIGN KEY ([proveedor_id]) REFERENCES dbo.[proveedores] ([id]);
 
@@ -1040,7 +1073,7 @@ CREATE INDEX [fk_movimientos_proveedor] ON dbo.[movimientos] ([proveedor_id]);
 
 -- ---------------------------------------------------------------------
 --  CONTROL DE VERSIONES (Flyway)
---  Deja la base marcada en la version 4, que es la estructura de arriba.
+--  Deja la base marcada en la version 7, que es la estructura de arriba.
 --  Asi la aplicacion no intenta volver a crear lo que ya existe y solo
 --  instala los procedimientos almacenados al iniciar.
 -- ---------------------------------------------------------------------
@@ -1063,4 +1096,4 @@ CREATE INDEX [flyway_schema_history_s_idx] ON dbo.[flyway_schema_history] ([succ
 INSERT INTO dbo.[flyway_schema_history]
     ([installed_rank], [version], [description], [type], [script], [checksum], [installed_by], [execution_time], [success])
 VALUES
-    (1, N'4', N'Esquema creado con esquema-completo.sql', N'BASELINE', N'Esquema creado con esquema-completo.sql', NULL, SUSER_SNAME(), 0, 1);
+    (1, N'7', N'Esquema creado con esquema-completo.sql', N'BASELINE', N'Esquema creado con esquema-completo.sql', NULL, SUSER_SNAME(), 0, 1);

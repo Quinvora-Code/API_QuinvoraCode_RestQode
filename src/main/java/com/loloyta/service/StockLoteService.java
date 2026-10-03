@@ -6,7 +6,8 @@ import java.math.BigDecimal;
 
 public interface StockLoteService {
 
-    void crearLote(Long productoId, Long almacenId, BigDecimal cantidad, BigDecimal costoUnitario);
+    /** Devuelve el lote creado: la compra necesita recordar cual fue. */
+    com.loloyta.model.StockLote crearLote(Long productoId, Long almacenId, BigDecimal cantidad, BigDecimal costoUnitario);
 
     void consumirLoteEspecifico(Long loteId, BigDecimal cantidad, TipoMovimiento tipoMovimiento, Long referenciaId);
 

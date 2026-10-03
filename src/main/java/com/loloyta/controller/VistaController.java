@@ -29,6 +29,9 @@ public class VistaController {
 
     @GetMapping("/movimientos")
     public String verMovimientos(){return "movimientos";}
+
+    @GetMapping("/anulaciones")
+    public String verAnulaciones(){return "anulaciones";}
     
     @GetMapping("/salidas")
     public String salidas() {

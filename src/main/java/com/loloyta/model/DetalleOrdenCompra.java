@@ -49,11 +49,23 @@ public class DetalleOrdenCompra extends EntidadAuditable {
     @JoinColumn(name = "proveedor_id")
     private Proveedor proveedor;
 
+    /**
+     * El lote que creo esta linea al confirmarse la compra. Sin este dato,
+     * anular tendria que adivinar cual de los lotes del producto fue, y dos
+     * compras al mismo precio son indistinguibles.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "lote_id")
+    private StockLote lote;
+
     public String getJustificacion() { return justificacion; }
     public void setJustificacion(String justificacion) { this.justificacion = justificacion; }
 
     public Proveedor getProveedor() { return proveedor; }
     public void setProveedor(Proveedor proveedor) { this.proveedor = proveedor; }
+
+    public StockLote getLote() { return lote; }
+    public void setLote(StockLote lote) { this.lote = lote; }
 
     public DetalleOrdenCompra() {
     }

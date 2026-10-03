@@ -42,7 +42,7 @@ public class StockLoteServiceImpl implements StockLoteService {
 
     @Override
     @Transactional
-    public void crearLote(Long productoId, Long almacenId, BigDecimal cantidad, BigDecimal costoUnitario) {
+    public StockLote crearLote(Long productoId, Long almacenId, BigDecimal cantidad, BigDecimal costoUnitario) {
         Producto producto = productoRepository.findById(productoId).orElseThrow();
         Almacenes almacen = almacenesRepository.findById(almacenId).orElseThrow();
 
@@ -59,7 +59,7 @@ public class StockLoteServiceImpl implements StockLoteService {
         lote.setCodigoLote("LT-P" + producto.getId() + "-" + FORMATO_LOTE.format(ahora));
         lote.setActivo(true);
 
-        stockLoteRepository.save(lote);
+        return stockLoteRepository.save(lote);
     }
 
     @Override

@@ -75,7 +75,29 @@ public class Movimiento extends EntidadAuditable {
     @JoinColumn(name = "proveedor_id")
     private Proveedor proveedor;
 
+    /**
+     * El documento que lo origino fue anulado. El movimiento se queda en el
+     * historial como constancia, pero los reportes y el calculo de consumo
+     * dejan de sumarlo.
+     */
+    @Column(nullable = false)
+    private Boolean anulado = false;
+
+    /**
+     * Lo que costaba la unidad cuando ocurrio el movimiento. Sin esto, los
+     * reportes valorizan el pasado con el precio de hoy y el historial cambia
+     * cada vez que cambia la lista de precios.
+     */
+    @Column(name = "precio_unitario", precision = 14, scale = 4)
+    private java.math.BigDecimal precioUnitario;
+
     public Movimiento() {}
+
+    public Boolean getAnulado() { return anulado; }
+    public void setAnulado(Boolean anulado) { this.anulado = anulado; }
+
+    public java.math.BigDecimal getPrecioUnitario() { return precioUnitario; }
+    public void setPrecioUnitario(java.math.BigDecimal precioUnitario) { this.precioUnitario = precioUnitario; }
 
     public Proveedor getProveedor() { return proveedor; }
     public void setProveedor(Proveedor proveedor) { this.proveedor = proveedor; }

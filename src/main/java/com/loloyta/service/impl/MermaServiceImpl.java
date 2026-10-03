@@ -166,6 +166,7 @@ public class MermaServiceImpl implements MermaService {
             mov.setFecha(LocalDateTime.now());
             mov.setAlmacen(merma.getAlmacen());
             mov.setProducto(d.getProducto());
+            mov.setPrecioUnitario(d.getPrecioUnitario());
 
             movimientoRepository.save(mov);
         }

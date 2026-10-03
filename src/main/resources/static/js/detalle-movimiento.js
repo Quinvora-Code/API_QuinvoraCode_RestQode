@@ -43,6 +43,7 @@ function renderDetalleMovimiento(m) {
     const esIngreso = tipoUpper === "INGRESO";
     const esMerma = tipoUpper === "MERMA";
     const esTraspaso = tipoUpper === "TRASPASO";
+    const esAnulacion = tipoUpper === "AJUSTE" && Boolean(m.anulacionDocumentoTipo);
 
     const filasProductos = productos.map((item, index) => {
         const cantidad = Number(item.cantidad || 0);
@@ -65,6 +66,9 @@ function renderDetalleMovimiento(m) {
                 <td class="text-center">${formatearNumero(cantidad)}</td>
                 ${esMerma ? `<td class="text-start"><strong>${item.motivoMermaNombre ?? "-"}</strong><br><small class="text-muted">${item.motivoMermaDescripcion ?? ""}</small></td>` : ""}
                 ${esIngreso ? `<td>${item.proveedorNombre ?? "-"}</td>` : ""}
+                ${esAnulacion ? `
+                    <td class="text-end">${formatearNumero(item.stockAntesOrigen)}</td>
+                    <td class="text-end fw-semibold">${formatearNumero(item.stockDespuesOrigen)}</td>` : ""}
                 <td class="text-end">${formatearMoneda(precio)}</td>
                 ${esIngreso ? `<td class="text-center">${item.metodoPago ?? "-"}</td>` : ""}
                 <td class="text-end fw-semibold">${formatearMoneda(importe)}</td>
@@ -118,7 +122,7 @@ function renderDetalleMovimiento(m) {
             </div>
         </div>
 
-        ${esTraspaso ? "" : renderDocumentoRelacionado(m)}
+        ${esAnulacion ? renderAnulacion(m) : esTraspaso ? "" : renderDocumentoRelacionado(m)}
 
         ${esTraspaso ? tablaTraspasoHtml : `
             <div class="card border-0 shadow-sm">
@@ -138,6 +142,9 @@ function renderDetalleMovimiento(m) {
                                 <th style="width: 120px;">Cantidad</th>
                                 ${esMerma ? `<th style="width: 220px;">Motivo</th>` : ""}
                                 ${esIngreso ? `<th style="width: 180px;">Proveedor</th>` : ""}
+                                ${esAnulacion ? `
+                                    <th style="width: 130px;">Stock antes</th>
+                                    <th style="width: 130px;">Stock después</th>` : ""}
                                 <th style="width: 140px;">Precio</th>
                                 ${esIngreso ? `<th style="width: 160px;">Método de Pago</th>` : ""}
                                 <th style="width: 150px;">Importe</th>
@@ -146,7 +153,7 @@ function renderDetalleMovimiento(m) {
                         <tbody>
                             ${filasProductos || `
                                 <tr>
-                                    <td colspan="${esMerma ? (esIngreso ? 10 : 8) : (esIngreso ? 9 : 7)}" class="text-center py-4 text-muted">
+                                    <td colspan="${(esMerma ? (esIngreso ? 10 : 8) : (esIngreso ? 9 : 7)) + (esAnulacion ? 2 : 0)}" class="text-center py-4 text-muted">
                                         No hay productos asociados a este movimiento.
                                     </td>
                                 </tr>
@@ -154,7 +161,7 @@ function renderDetalleMovimiento(m) {
                         </tbody>
                         <tfoot class="table-light">
                             <tr>
-                                <th colspan="${esMerma ? (esIngreso ? 9 : 7) : (esIngreso ? 8 : 6)}" class="text-end">Importe Total</th>
+                                <th colspan="${(esMerma ? (esIngreso ? 9 : 7) : (esIngreso ? 8 : 6)) + (esAnulacion ? 2 : 0)}" class="text-end">Importe Total</th>
                                 <th class="text-end fs-6">${formatearMoneda(totalCalculadoJs)}</th>
                             </tr>
                         </tfoot>
@@ -233,6 +240,58 @@ function renderTablaTraspaso(m) {
             </div>
         </div>
     `;
+}
+
+const NOMBRE_DOCUMENTO_ANULADO = {
+    ORDEN_COMPRA: { nombre: "Ingreso (Orden de compra)", icono: "bi-box-arrow-in-down" },
+    SALIDA:       { nombre: "Salida",                     icono: "bi-box-arrow-up" },
+    MERMA:        { nombre: "Merma",                      icono: "bi-trash3" }
+};
+
+/**
+ * Lo que cuenta un ajuste de anulación: qué documento se corrigió, cuándo
+ * ocurrió el error, quién lo anuló y por qué. El "cómo quedó" va en la tabla
+ * de productos, con el stock antes y después.
+ */
+function renderAnulacion(m) {
+    const doc = NOMBRE_DOCUMENTO_ANULADO[m.anulacionDocumentoTipo]
+        || { nombre: m.anulacionDocumentoTipo, icono: "bi-file-earmark" };
+
+    return `
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white fw-semibold">
+                <i class="bi bi-arrow-counterclockwise me-2 text-danger"></i>Corrección por anulación
+            </div>
+            <div class="card-body">
+                <div class="alert alert-warning py-2 small mb-3">
+                    Este movimiento no es una operación de almacén: es la devolución que hizo el sistema
+                    al anular un documento. El documento original sigue en el historial, marcado como anulado.
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <small class="text-muted d-block">Documento anulado</small>
+                        <strong><i class="bi ${doc.icono} me-1"></i>${doc.nombre} #${m.anulacionDocumentoId ?? "-"}</strong>
+                    </div>
+                    <div class="col-md-4">
+                        <small class="text-muted d-block">Se registró el</small>
+                        <strong>${formatearFechaHora(m.anulacionDocumentoFecha)}</strong>
+                    </div>
+                    <div class="col-md-4">
+                        <small class="text-muted d-block">Se anuló el</small>
+                        <strong>${formatearFechaHora(m.anulacionFecha)}</strong>
+                    </div>
+                    <div class="col-md-4">
+                        <small class="text-muted d-block">Anulado por</small>
+                        <strong>${m.anulacionUsuarioNombre ?? "-"}</strong>
+                    </div>
+                    <div class="col-md-8">
+                        <small class="text-muted d-block">Motivo</small>
+                        <strong>${m.anulacionMotivo ?? "-"}</strong>
+                    </div>
+                </div>
+            </div>
+        </div>`;
 }
 
 function renderDocumentoRelacionado(m) {

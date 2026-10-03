@@ -10,6 +10,7 @@ const permisosPorRuta = {
     "/stock": "STOCK_VER",
     "/stock-auditoria": "STOCK_VER",
     "/movimientos": "MOVIMIENTOS_VER",
+    "/anulaciones": "MOVIMIENTOS_ANULAR",
     "/almacenes": "ALMACENES_VER",
     "/locales": "LOCALES_VER",
     "/usuarios": "USUARIOS_VER",
@@ -210,6 +211,7 @@ function cargar(event, url, element = null) {
                 if (url.includes("locales") && typeof initLocales === "function") initLocales();
                 if (url.includes("mermas") && typeof initMermas === "function") initMermas();
                 if (url.includes("proveedores") && typeof initProveedores === "function") initProveedores();
+                if (url.includes("anulaciones") && typeof initAnulaciones === "function") initAnulaciones();
                 if (url.includes("roles") && typeof initRoles === "function") initRoles();
 				if (url.includes("usuarios") && typeof initUsuarios === "function") initUsuarios();
                 if (url.includes("perfil") && typeof inicializarVistaPerfil === "function") inicializarVistaPerfil();

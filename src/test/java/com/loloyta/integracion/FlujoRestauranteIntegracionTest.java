@@ -122,9 +122,9 @@ class FlujoRestauranteIntegracionTest {
     @Test
     void cicloCompletoDeUnaCuenta() throws Exception {
         // ---------- 1. Instalacion desde cero ----------
-        assertEquals(4, jdbc.queryForObject(
+        assertEquals(7, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history WHERE version IS NOT NULL AND success = 1", Integer.class),
-                "Deben aplicarse V1 (esquema), V2 (reposicion), V3 (proveedor por producto) y V4 (permiso) sobre la base vacia");
+                "Deben aplicarse V1 a V7 sobre la base vacia");
         // V1 no se puede tocar nunca mas: produccion ya la aplico con este checksum
         assertEquals(1353826602L, jdbc.queryForObject(
                 "SELECT checksum FROM flyway_schema_history WHERE version = '1'", Long.class),
@@ -440,6 +440,101 @@ class FlujoRestauranteIntegracionTest {
         assertEquals("LOMO FINO", JsonPath.read(
                 ok(get("/api/proveedores/" + friaje + "/productos"), null), "$[0].productoNombre"),
                 "Ahora aparece en la lista del proveedor nuevo");
+
+        // ---------- 18. Anular un documento confirmado: el stock vuelve, el rastro queda ----------
+        BigDecimal stockAntesDeAnular = jdbc.queryForObject(
+                "SELECT cantidad FROM stock WHERE almacen_id = ? AND producto_id = ?",
+                BigDecimal.class, almacen.getId(), lomo.getId());
+
+        // Sin el permiso no se entra, aunque se conozca la URL
+        Rol rolAlmacenero = new Rol();
+        rolAlmacenero.setNombre("ALMACENERO");
+        rolAlmacenero.setDescripcion("Rol de prueba sin permiso de anular");
+        rolAlmacenero.setEsSistema(false);
+        rolAlmacenero.setActivo(true);
+        rolAlmacenero = rolRepository.save(rolAlmacenero);
+        Long almaceneroId = crearUsuario("almacenero.test", rolAlmacenero).getId();
+
+        MockHttpSession sesionDelAdmin = sesionAdmin;
+        sesionAdmin = new MockHttpSession();
+        sesionAdmin.setAttribute(UsuarioActual.SESSION_USER_ID, almaceneroId);
+        assertTrue(error(get("/api/anulaciones/anulables"), null).contains("permisos"),
+                "Un rol sin MOVIMIENTOS_ANULAR no entra al modulo");
+        sesionAdmin = sesionDelAdmin;
+
+        // La ultima compra (3 unidades a Friaje) aparece como anulable
+        String anulables = ok(get("/api/anulaciones/anulables").param("tipo", "ORDEN_COMPRA"), null);
+        assertTrue(((Integer) JsonPath.read(anulables, "$.totalElements")) >= 1, anulables);
+
+        // El motivo es obligatorio
+        assertTrue(error(post("/api/anulaciones"), """
+                {"documentoTipo": "ORDEN_COMPRA", "documentoId": %d, "motivo": "ups"}
+                """.formatted(ordenSegunda)).contains("motivo"), "Sin motivo no se anula");
+
+        ok(post("/api/anulaciones"), """
+                {"documentoTipo": "ORDEN_COMPRA", "documentoId": %d, "motivo": "El proveedor facturo de mas"}
+                """.formatted(ordenSegunda));
+
+        assertEquals(0, stockAntesDeAnular.subtract(new BigDecimal("3")).compareTo(
+                jdbc.queryForObject("SELECT cantidad FROM stock WHERE almacen_id = ? AND producto_id = ?",
+                        BigDecimal.class, almacen.getId(), lomo.getId())),
+                "El stock vuelve a como estaba antes de esa compra");
+        assertEquals("ANULADA", jdbc.queryForObject(
+                "SELECT estado FROM ordenes_compra WHERE id = ?", String.class, ordenSegunda));
+
+        // El movimiento no se borra: queda marcado, y al lado su ajuste
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM movimientos WHERE orden_compra_id = ? AND anulado = 1",
+                Integer.class, ordenSegunda),
+                "El movimiento original sigue ahi, marcado como anulado");
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM movimientos WHERE tipo = 'AJUSTE' AND referencia_tipo = 'ANULACION_ORDEN_COMPRA' AND referencia_id = ?",
+                Integer.class, ordenSegunda),
+                "Y se agrego el ajuste que explica la devolucion");
+
+        // No se puede anular dos veces
+        assertTrue(error(post("/api/anulaciones"), """
+                {"documentoTipo": "ORDEN_COMPRA", "documentoId": %d, "motivo": "Otra vez no"}
+                """.formatted(ordenSegunda)).contains("ya fue anulado"), "Un documento se anula una sola vez");
+
+        // Queda constancia de quien y por que
+        String historialAnulaciones = ok(get("/api/anulaciones/historial"), null);
+        assertEquals("El proveedor facturo de mas", JsonPath.read(historialAnulaciones, "$[0].motivo"), historialAnulaciones);
+
+        // Dos compras del mismo producto a precios distintos: cada una tiene su lote
+        assertEquals(2, jdbc.queryForObject(
+                "SELECT COUNT(DISTINCT lote_id) FROM detalle_orden_compra WHERE orden_compra_id IN (?, ?) AND lote_id IS NOT NULL",
+                Integer.class, ordenConProveedor, ordenSegunda),
+                "Cada linea de compra recuerda el lote que creo");
+        assertEquals(0, new BigDecimal("41.00").compareTo(jdbc.queryForObject(
+                "SELECT costo_unitario FROM stock_lote WHERE lote_id = "
+                + "(SELECT lote_id FROM detalle_orden_compra WHERE orden_compra_id = ?)",
+                BigDecimal.class, ordenSegunda)),
+                "El lote de la segunda compra guarda su propio costo");
+
+        // Al anular la ultima compra, el precio del producto vuelve al anterior
+        assertEquals(0, new BigDecimal("32.5000").compareTo(jdbc.queryForObject(
+                "SELECT precio_actual FROM productos WHERE id = ?", BigDecimal.class, lomo.getId())),
+                "La compra anulada costaba 41; el precio vuelve a los 32.50 de la compra previa");
+
+        // El ajuste se valoriza con lo que costo esa compra (41), no con el
+        // precio al que volvio el producto (32.50)
+        assertEquals(0, new BigDecimal("41.0000").compareTo(jdbc.queryForObject(
+                "SELECT precio_unitario FROM movimientos WHERE tipo = 'AJUSTE' AND referencia_id = ?",
+                BigDecimal.class, ordenSegunda)),
+                "La mercaderia que salio costaba 41: asi debe valorizarse el ajuste");
+
+        // El listado avisa cuanto se movio despues de cada documento
+        String conActividad = ok(get("/api/anulaciones/anulables").param("tipo", "ORDEN_COMPRA"), null);
+        assertTrue(((Integer) JsonPath.read(conActividad, "$.content[0].movimientosPosteriores")) > 0,
+                "La primera compra tiene movimientos encima: el supervisor debe verlo antes de anular: " + conActividad);
+
+        // Pasado el plazo ya no se anula: se corrige con un ajuste de inventario
+        parametro("anulacion.horas_limite", "0");
+        assertTrue(error(post("/api/anulaciones"), """
+                {"documentoTipo": "ORDEN_COMPRA", "documentoId": %d, "motivo": "Fuera de plazo"}
+                """.formatted(ordenConProveedor)).contains("ajuste de inventario"),
+                "Fuera del plazo el sistema manda a hacer un ajuste");
     }
 
     // ---------------- apoyo ----------------

@@ -457,13 +457,14 @@ BEGIN
         a.id                                 AS almacen_id,
         a.nombre                             AS almacen_nombre,
         p.precio_actual                      AS precio_actual,
-        SUM(m.cantidad * p.precio_actual)    AS gasto_total,
+        SUM(m.cantidad * COALESCE(m.precio_unitario, p.precio_actual))    AS gasto_total,
         SUM(m.cantidad)                      AS cantidad_salida,
         COUNT(*) OVER ()                     AS total_registros
     FROM dbo.movimientos m
     INNER JOIN dbo.productos p ON p.id = m.producto_id
     INNER JOIN dbo.almacenes a ON a.id = m.almacen_id
     WHERE m.tipo = N'SALIDA'
+      AND m.anulado = 0   -- lo anulado no se suma
       AND (@p_desde IS NULL OR m.fecha >= @p_desde)
       AND (@p_hasta IS NULL OR m.fecha <= @p_hasta)
       AND (ISNULL(@p_producto, N'') = N'' OR p.nombre LIKE @v_producto)
@@ -503,6 +504,7 @@ BEGIN
     LEFT JOIN dbo.almacenes a ON a.id = oc.almacen_id
     LEFT JOIN dbo.detalle_orden_compra doc ON doc.orden_compra_id = oc.id
     WHERE m.tipo = N'INGRESO'
+      AND m.anulado = 0   -- lo anulado no se suma
       AND (oc.estado IS NULL OR oc.estado <> N'ANULADA')
       AND (@p_desde IS NULL OR m.fecha >= @p_desde)
       AND (@p_hasta IS NULL OR m.fecha <= @p_hasta)
@@ -612,13 +614,14 @@ BEGIN
         p.unidad_medida                      AS unidad_medida,
         SUM(m.cantidad)                      AS cantidad_perdida,
         p.precio_actual                      AS precio_actual,
-        SUM(m.cantidad * p.precio_actual)    AS perdida_total,
+        SUM(m.cantidad * COALESCE(m.precio_unitario, p.precio_actual))    AS perdida_total,
         COUNT(*)                             AS ocurrencias,
         COUNT(*) OVER ()                     AS total_registros
     FROM dbo.movimientos m
     INNER JOIN dbo.productos p ON p.id = m.producto_id
     INNER JOIN dbo.almacenes a ON a.id = m.almacen_id
     WHERE m.tipo = N'MERMA'
+      AND m.anulado = 0   -- lo anulado no se suma
       AND (@p_desde IS NULL OR m.fecha >= @p_desde)
       AND (@p_hasta IS NULL OR m.fecha <= @p_hasta)
       AND (@p_almacen_id IS NULL OR @p_almacen_id = 0 OR a.id = @p_almacen_id)
@@ -655,14 +658,17 @@ BEGIN
         ad.nombre                            AS almacen_destino_nombre,
         m.cantidad                           AS cantidad,
         p.unidad_medida                      AS unidad_medida,
-        (m.cantidad * p.precio_actual)       AS valorizado,
+        (m.cantidad * COALESCE(m.precio_unitario, p.precio_actual))       AS valorizado,
         CONCAT(ISNULL(u.nombre, N''), N' ', ISNULL(u.apellido, N'')) AS usuario_nombre,
+        m.anulado                            AS anulado,
         COUNT(*) OVER ()                     AS total_registros
     FROM dbo.movimientos m
     INNER JOIN dbo.productos p  ON p.id  = m.producto_id
     INNER JOIN dbo.almacenes a  ON a.id  = m.almacen_id
     LEFT  JOIN dbo.almacenes ad ON ad.id = m.almacen_destino_id
     LEFT  JOIN dbo.usuarios  u  ON u.id  = m.usuario_id
+    -- El historial muestra tambien lo anulado: para eso se anula, para dejar
+    -- rastro. Quien no debe sumarlo es el resumen, no el listado.
     WHERE (@p_desde IS NULL OR m.fecha >= @p_desde)
       AND (@p_hasta IS NULL OR m.fecha <= @p_hasta)
       AND (ISNULL(@p_tipo, N'') = N'' OR m.tipo = @p_tipo)
@@ -690,7 +696,7 @@ BEGIN
 
     SELECT
         COUNT(*)                                                        AS total_movimientos,
-        ISNULL(SUM(m.cantidad * p.precio_actual), 0)                    AS valorizado_total,
+        ISNULL(SUM(m.cantidad * COALESCE(m.precio_unitario, p.precio_actual)), 0)                    AS valorizado_total,
         SUM(CASE WHEN m.tipo = N'INGRESO' THEN 1 ELSE 0 END)            AS total_ingresos,
         SUM(CASE WHEN m.tipo = N'SALIDA'  THEN 1 ELSE 0 END)            AS total_salidas,
         SUM(CASE WHEN m.tipo = N'MERMA'   THEN 1 ELSE 0 END)            AS total_mermas
@@ -699,6 +705,7 @@ BEGIN
     INNER JOIN dbo.almacenes a  ON a.id  = m.almacen_id
     LEFT  JOIN dbo.almacenes ad ON ad.id = m.almacen_destino_id
     WHERE (@p_desde IS NULL OR m.fecha >= @p_desde)
+      AND m.anulado = 0   -- lo anulado no se suma
       AND (@p_hasta IS NULL OR m.fecha <= @p_hasta)
       AND (ISNULL(@p_tipo, N'') = N'' OR m.tipo = @p_tipo)
       AND (@p_almacen_id IS NULL OR @p_almacen_id = 0
@@ -725,13 +732,14 @@ BEGIN
 
     SELECT
         COUNT(DISTINCT p.id)                         AS productos_distintos,
-        ISNULL(SUM(m.cantidad * p.precio_actual), 0) AS gasto_total,
+        ISNULL(SUM(m.cantidad * COALESCE(m.precio_unitario, p.precio_actual)), 0) AS gasto_total,
         ISNULL(SUM(m.cantidad), 0)                   AS unidades_totales,
         COUNT(*)                                     AS salidas_registradas
     FROM dbo.movimientos m
     INNER JOIN dbo.productos p ON p.id = m.producto_id
     INNER JOIN dbo.almacenes a ON a.id = m.almacen_id
     WHERE m.tipo = N'SALIDA'
+      AND m.anulado = 0   -- lo anulado no se suma
       AND (@p_desde IS NULL OR m.fecha >= @p_desde)
       AND (@p_hasta IS NULL OR m.fecha <= @p_hasta)
       AND (ISNULL(@p_producto, N'') = N'' OR p.nombre LIKE @v_producto)

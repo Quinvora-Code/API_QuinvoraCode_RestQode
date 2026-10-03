@@ -2,10 +2,10 @@
    Loloyta: datos iniciales (SQL Server / Azure SQL Database)
    Deja el sistema listo para usarse, SIN datos del restaurante:
      - Empresa y sede principal
-     - 18 parametros del sistema (IGV, cocina, inventario, caja, compras, alertas)
+     - 19 parametros del sistema (IGV, cocina, inventario, caja, compras, alertas)
      - 9 unidades de medida y sus conversiones (KG a G, LTS a ML)
      - Cliente generico y series de comprobantes (T001, B001, F001)
-     - Los 27 permisos y el rol ADMINISTRADOR con todos ellos
+     - Los 28 permisos y el rol ADMINISTRADOR con todos ellos
      - El usuario administrador (usuario: admin)
 
    ANTES DE EJECUTAR
@@ -69,7 +69,8 @@ BEGIN TRY
         (N''compras.factor_seguridad'',           N''1.65'',   N''NUMERO'',   N''COMPRAS'',      N''Colchon ante consumo irregular (1.65 cubre el 95% de los casos)''),
         (N''alertas.ordenes_pendientes'',         N''5'',      N''NUMERO'',   N''ALERTAS'',      N''Ordenes de compra pendientes a partir de las cuales se avisa''),
         (N''alertas.gasto_diario_factor'',        N''2'',      N''NUMERO'',   N''ALERTAS'',      N''Cuantas veces el gasto promedio diario se considera inusual''),
-        (N''alertas.salidas_dia_factor'',         N''2'',      N''NUMERO'',   N''ALERTAS'',      N''Cuantas veces el promedio de salidas diarias se considera inusual'')
+        (N''alertas.salidas_dia_factor'',         N''2'',      N''NUMERO'',   N''ALERTAS'',      N''Cuantas veces el promedio de salidas diarias se considera inusual''),
+        (N''anulacion.horas_limite'',             N''48'',     N''NUMERO'',   N''ALMACEN'',      N''Horas que un documento confirmado sigue siendo anulable'')
     ) AS v(clave, valor, tipo, grupo, descripcion)
     WHERE NOT EXISTS (SELECT 1 FROM dbo.configuracion c WHERE c.clave = v.clave);
     -- 3. Unidades de medida y conversiones
@@ -130,6 +131,7 @@ BEGIN TRY
         (N''VER'', N''REPORTES_VER'',        N''Acceder al centro de reportes'',                        N''Reportes''),
         (N''VER'', N''GASTOSPRODUCTOS_VER'', N''Ver el reporte de gastos por producto'',                N''Reportes''),
         (N''VER'', N''GASTOSPROVEEDORES_VER'', N''Ver el reporte de gastos por proveedor'',               N''Reportes''),
+        (N''VER'', N''MOVIMIENTOS_ANULAR'',   N''Anular documentos confirmados y devolver el stock'',    N''Almacen''),
         (N''VER'', N''CONFIGURACION_VER'',   N''Configurar empresa, sedes, series y parametros'',       N''Sistema''),
         (N''VER'', N''AUDITORIA_VER'',       N''Consultar la auditoria de cambios'',                    N''Sistema''),
         (N''VER'', N''SESIONES_VER'',        N''Ver y cerrar sesiones activas'',                        N''Sistema'')

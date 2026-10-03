@@ -326,6 +326,7 @@ public class SalidaServiceImpl implements SalidaService {
             mov.setProducto(d.getProducto());
 
             mov.setAreasDestino(salida.getAreasDestino());
+            mov.setPrecioUnitario(d.getPrecioUnitario());
 
             movimientoRepository.save(mov);
 

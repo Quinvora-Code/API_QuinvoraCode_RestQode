@@ -2,8 +2,7 @@
  *  Un clic, una sola vez
  *  ---------------------------------------------------------------------
  *  Evita el doble registro por doble clic. Al pulsar un boton se bloquea
- *  y se libera recien cuando termina lo que haya disparado: la peticion
- *  al servidor, o el dialogo de confirmacion si lo hubo.
+ *  y se libera recien cuando termina la peticion que haya disparado.
  *
  *  Los botones de registro muestran ademas un indicador de carga. Los de
  *  accion de las tablas solo se bloquean, sin animacion, porque son
@@ -100,11 +99,6 @@
         }
     }
 
-    /** Hay un dialogo abierto: el trabajo todavia no termino. */
-    function hayDialogoAbierto() {
-        return document.querySelector(".swal2-container") !== null;
-    }
-
     function revisar() {
         for (const guardia of [...guardias]) {
             const transcurrido = Date.now() - guardia.desde;
@@ -118,7 +112,10 @@
                 liberar(guardia);
                 continue;
             }
-            if (transcurrido >= ESPERA_MINIMA && peticionesVivas === 0 && !hayDialogoAbierto()) {
+            // No se mira si hay un dialogo abierto a proposito: mientras lo hay,
+            // su fondo ya impide pulsar el boton de abajo, y cualquier rastro
+            // que SweetAlert deje en el DOM dejaria el boton muerto 15 segundos.
+            if (transcurrido >= ESPERA_MINIMA && peticionesVivas === 0) {
                 liberar(guardia);
             }
         }

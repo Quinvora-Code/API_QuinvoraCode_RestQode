@@ -3,8 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistema Loloyta</title>
-    <!-- Icono de la marca: pestana del navegador, escritorio y pantalla de inicio del celular -->
+    <title>RestQode</title>
     <link rel="icon" href="/favicon.ico" sizes="48x48">
     <link rel="icon" type="image/png" sizes="32x32" href="/img/icono-32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/img/icono-16.png">
@@ -34,19 +33,15 @@
 
 		<div class="header-actions d-flex align-items-center gap-4 ms-auto">
 
-			<!-- Único Botón de Notificaciones (Bootstrap Nativo) -->
 			<div class="dropdown mt-1">
 				<button class="btn btn-link p-0 position-relative shadow-none border-0" data-bs-toggle="dropdown" aria-expanded="false" style="font-size: 1.4rem; color: #1a2b4c;">
 					<i class="bi bi-bell-fill"></i>
-					<!-- El globo rojo: Usamos el ID original que busca tu JS -->
 					<span id="badgeNotificaciones" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger border border-white" style="font-size: 0.65rem; padding: 0.25em 0.5em;">
                 0
             </span>
 				</button>
 
-				<!-- Menú Desplegable de Notificaciones -->
 				<div class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-3 p-2 mt-3" id="panelNotificaciones" style="width: 320px; max-height: 400px; overflow-y: auto; background: #fffdfb;">
-					<!-- Aquí tu app.js inyectará los productos con stock bajo -->
 				</div>
 			</div>
 
